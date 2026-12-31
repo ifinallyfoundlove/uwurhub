@@ -72,4 +72,20 @@ return function(window)
 	onChange("changelogs_open", function()
 		popupModals.Changelogs(window)
 	end)
+
+	onChange("rbc_materials_open", function()
+		popupModals.RbcMaterials(window)
+	end)
+
+	onChange("rbc_beepriority_open", function()
+		popupModals.RbcBeePriority(window)
+	end)
+
+	onChange("rbc_upgrades_open", function()
+		popupModals.RbcUpgrades(window)
+	end)
+
+	onChange("amulet_cog_open", function()
+		popupModals.CogAmulet(window)
+	end)
 end

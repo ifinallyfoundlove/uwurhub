@@ -792,6 +792,38 @@
     "summary": "Builds the Stickers UI tab with multi-select dropdowns for stacker and discard stickers."
   },
   {
+    "id": "rbcMat",
+    "name": "RbcMaterialsTab",
+    "path": "src/ui/RbcMaterialsTab.luau",
+    "category": "ui",
+    "summary": "Modal schema for per-material RBC auto-use settings.",
+    "lines": 27
+  },
+  {
+    "id": "rbcBee",
+    "name": "RbcBeePriorityTab",
+    "path": "src/ui/RbcBeePriorityTab.luau",
+    "category": "ui",
+    "summary": "Modal schema for RBC bee selection priority.",
+    "lines": 37
+  },
+  {
+    "id": "rbcUpg",
+    "name": "RbcUpgradesTab",
+    "path": "src/ui/RbcUpgradesTab.luau",
+    "category": "ui",
+    "summary": "Modal schema for RBC cog upgrade filters.",
+    "lines": 37
+  },
+  {
+    "id": "cogAmu",
+    "name": "CogAmuletTab",
+    "path": "src/ui/CogAmuletTab.luau",
+    "category": "ui",
+    "summary": "Modal schema for Cog Amulet replacement thresholds.",
+    "lines": 34
+  },
+  {
     "id": "aV",
     "name": "PopupModals",
     "path": "src/ui/PopupModals.luau",

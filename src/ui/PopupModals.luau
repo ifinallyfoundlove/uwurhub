@@ -20,9 +20,14 @@ return {
 		Modules.SmileyConditionsTab(),
 		"Will always collect if smiley expires in less than 6 seconds"
 	),
+	RbcMaterials = wrapSchemaModal(Modules.RbcMaterialsTab()),
+	RbcBeePriority = wrapSchemaModal(Modules.RbcBeePriorityTab()),
+	RbcUpgrades = wrapSchemaModal(Modules.RbcUpgradesTab()),
+	CogAmulet = wrapSchemaModal(Modules.CogAmuletTab()),
 
 	Schemas = {
 		Modules.BloomPrioritiesTab(),
+		Modules.CogAmuletTab(),
 		Modules.DupedTokensTab(),
 		Modules.FarmingPrioritiesTab(),
 		Modules.LobPrioritiesTab(),
@@ -30,6 +35,9 @@ return {
 		Modules.MemoryMatchBlacklistTab(),
 		Modules.PetalPrioritiesTab(),
 		Modules.PriorityTokensTab(),
+		Modules.RbcBeePriorityTab(),
+		Modules.RbcMaterialsTab(),
+		Modules.RbcUpgradesTab(),
 		Modules.SmileyConditionsTab(),
 		Modules.StickersTab(),
 	},

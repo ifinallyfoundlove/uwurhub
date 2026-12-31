@@ -10240,6 +10240,197 @@ do
 	end
 end
 
+-- [RbcMaterialsTab] src/ui/RbcMaterialsTab.luau
+do
+	local function __mod()
+		-- @module RbcMaterialsTab: Modal schema for configuring per-material auto-use settings during Robo Bear Challenge
+		local ui = Modules.UiSchema()
+		local materialsData = Modules.AutoMaterials()
+
+		local folders = {}
+
+		for _, material in materialsData.List do
+			local materialName = material.Name
+			local prefix = "rbc_mat_" .. materialsData.ConfigPrefix(materialName)
+			local unitLabel = if material.Seconds then "secs" else "mins"
+
+			table.insert(folders, ui.Folder(materialName, {
+				ui.Switch(materialName, prefix, false),
+				ui.Slider("Minimum Round", prefix .. "_min_round", 1, 25, 15, {
+					Scale = true,
+					Indent = true,
+					ShowIf = { Id = prefix },
+				}),
+				ui.Slider(`Interval ({unitLabel})`, prefix .. "_interval", material.Seconds or 1, 60, material.DefaultInterval, {
+					Scale = true,
+					Indent = true,
+					ShowIf = { Id = prefix },
+				}),
+			}))
+		end
+
+		return ui.Tab("RBC Materials", "", folders)
+	end
+	Modules.RbcMaterialsTab = function()
+		local cached = Modules.cache.RbcMaterialsTab
+		if not cached then
+			cached = { value = __mod() }
+			Modules.cache.RbcMaterialsTab = cached
+		end
+		return cached.value
+	end
+end
+
+-- [RbcBeePriorityTab] src/ui/RbcBeePriorityTab.luau
+do
+	local function __mod()
+		-- @module RbcBeePriorityTab: Modal schema for configuring bee selection priority during Robo Bear Challenge
+		local ui = Modules.UiSchema()
+
+		local beeList = {
+			"Digital Bee",
+			"Precise Bee",
+			"Spicy Bee",
+			"Tadpole Bee",
+			"Buoyant Bee",
+			"Fuzzy Bee",
+			"Vector Bee",
+			"Bear Bee",
+			"Gummy Bee",
+			"Vicious Bee",
+			"Festive Bee",
+			"Tabby Bee",
+			"Photon Bee",
+			"Crimson Bee",
+			"Cobalt Bee",
+		}
+
+		local folders = {}
+		local maxPriority = #beeList
+
+		for index, beeName in beeList do
+			local key = "rbc_bee_" .. string.lower((beeName:gsub("%s+", "_")))
+			table.insert(folders, ui.Folder(beeName, {
+				ui.Switch("Prioritize", key, true),
+				ui.Slider("Priority", key .. "_prio", 1, maxPriority, index, {
+					Scale = true,
+					Indent = true,
+					ShowIf = { Id = key },
+				}),
+			}))
+		end
+
+		return ui.Tab("RBC Bee Priority", "", folders)
+	end
+	Modules.RbcBeePriorityTab = function()
+		local cached = Modules.cache.RbcBeePriorityTab
+		if not cached then
+			cached = { value = __mod() }
+			Modules.cache.RbcBeePriorityTab = cached
+		end
+		return cached.value
+	end
+end
+
+-- [RbcUpgradesTab] src/ui/RbcUpgradesTab.luau
+do
+	local function __mod()
+		-- @module RbcUpgradesTab: Modal schema for configuring custom cog upgrade filters during Robo Bear Challenge
+		local ui = Modules.UiSchema()
+
+		local upgradeCategories = {
+			{ Key = "pollen", Label = "Pollen" },
+			{ Key = "red_pollen", Label = "Red Pollen" },
+			{ Key = "blue_pollen", Label = "Blue Pollen" },
+			{ Key = "white_pollen", Label = "White Pollen" },
+			{ Key = "bee_attack", Label = "Bee Attack" },
+			{ Key = "convert_rate", Label = "Convert Rate" },
+			{ Key = "capacity", Label = "Capacity" },
+			{ Key = "crit_chance", Label = "Critical Chance" },
+			{ Key = "crit_power", Label = "Critical Power" },
+			{ Key = "ability_rate", Label = "Bee Ability Rate" },
+			{ Key = "instant_conv", Label = "Instant Conversion" },
+		}
+
+		local folders = {
+			ui.Folder("General", {
+				ui.Slider("Max Cog Cost", "rbc_upg_max_cost", 1, 500, 100, { Scale = true }),
+				ui.Slider("Minimum Round", "rbc_upg_min_round", 1, 25, 1, { Scale = true }),
+			}),
+		}
+
+		for _, upg in upgradeCategories do
+			local id = "rbc_upg_" .. upg.Key
+			table.insert(folders, ui.Folder(upg.Label, {
+				ui.Switch("Buy " .. upg.Label, id, true),
+				ui.Slider("Priority", id .. "_prio", 1, #upgradeCategories, 1, {
+					Scale = true,
+					Indent = true,
+					ShowIf = { Id = id },
+				}),
+			}))
+		end
+
+		return ui.Tab("RBC Upgrades", "", folders)
+	end
+	Modules.RbcUpgradesTab = function()
+		local cached = Modules.cache.RbcUpgradesTab
+		if not cached then
+			cached = { value = __mod() }
+			Modules.cache.RbcUpgradesTab = cached
+		end
+		return cached.value
+	end
+end
+
+-- [CogAmuletTab] src/ui/CogAmuletTab.luau
+do
+	local function __mod()
+		-- @module CogAmuletTab: Modal schema for configuring minimum stat thresholds for Cog Amulet replacement
+		local ui = Modules.UiSchema()
+
+		local stats = {
+			{ Key = "pollen", Label = "Pollen %", Max = 25, Default = 10 },
+			{ Key = "red_pollen", Label = "Red Pollen %", Max = 40, Default = 15 },
+			{ Key = "blue_pollen", Label = "Blue Pollen %", Max = 40, Default = 15 },
+			{ Key = "white_pollen", Label = "White Pollen %", Max = 40, Default = 15 },
+			{ Key = "bee_attack", Label = "Bee Attack", Max = 10, Default = 2 },
+			{ Key = "red_attack", Label = "Red Bee Attack", Max = 15, Default = 3 },
+			{ Key = "blue_attack", Label = "Blue Bee Attack", Max = 15, Default = 3 },
+			{ Key = "convert_rate", Label = "Convert Rate %", Max = 40, Default = 15 },
+			{ Key = "capacity", Label = "Capacity %", Max = 30, Default = 10 },
+			{ Key = "crit_chance", Label = "Critical Chance %", Max = 10, Default = 2 },
+			{ Key = "crit_power", Label = "Critical Power %", Max = 50, Default = 15 },
+			{ Key = "ability_rate", Label = "Bee Ability Rate %", Max = 10, Default = 3 },
+			{ Key = "instant_conv", Label = "Instant Conversion %", Max = 15, Default = 5 },
+		}
+
+		local folders = {}
+
+		for _, stat in stats do
+			local id = "cog_amulet_" .. stat.Key
+			table.insert(folders, ui.Folder(stat.Label, {
+				ui.Switch("Require " .. stat.Label, id, false),
+				ui.Slider("Minimum", id .. "_min", 0, stat.Max, stat.Default, {
+					Scale = true,
+					Indent = true,
+					ShowIf = { Id = id },
+				}),
+			}))
+		end
+
+		return ui.Tab("Cog Amulet", "", folders)
+	end
+	Modules.CogAmuletTab = function()
+		local cached = Modules.cache.CogAmuletTab
+		if not cached then
+			cached = { value = __mod() }
+			Modules.cache.CogAmuletTab = cached
+		end
+		return cached.value
+	end
+end
+
 -- [PopupModals] src/ui/PopupModals.luau
 do
 	local function __mod()
@@ -10265,9 +10456,14 @@ do
 				Modules.SmileyConditionsTab(),
 				"Will always collect if smiley expires in less than 6 seconds"
 			),
+			RbcMaterials = wrapSchemaModal(Modules.RbcMaterialsTab()),
+			RbcBeePriority = wrapSchemaModal(Modules.RbcBeePriorityTab()),
+			RbcUpgrades = wrapSchemaModal(Modules.RbcUpgradesTab()),
+			CogAmulet = wrapSchemaModal(Modules.CogAmuletTab()),
 
 			Schemas = {
 				Modules.BloomPrioritiesTab(),
+				Modules.CogAmuletTab(),
 				Modules.DupedTokensTab(),
 				Modules.FarmingPrioritiesTab(),
 				Modules.LobPrioritiesTab(),
@@ -10275,6 +10471,9 @@ do
 				Modules.MemoryMatchBlacklistTab(),
 				Modules.PetalPrioritiesTab(),
 				Modules.PriorityTokensTab(),
+				Modules.RbcBeePriorityTab(),
+				Modules.RbcMaterialsTab(),
+				Modules.RbcUpgradesTab(),
 				Modules.SmileyConditionsTab(),
 				Modules.StickersTab(),
 			},
@@ -10366,6 +10565,22 @@ do
 
 			onChange("changelogs_open", function()
 				popupModals.Changelogs(window)
+			end)
+
+			onChange("rbc_materials_open", function()
+				popupModals.RbcMaterials(window)
+			end)
+
+			onChange("rbc_beepriority_open", function()
+				popupModals.RbcBeePriority(window)
+			end)
+
+			onChange("rbc_upgrades_open", function()
+				popupModals.RbcUpgrades(window)
+			end)
+
+			onChange("amulet_cog_open", function()
+				popupModals.CogAmulet(window)
 			end)
 		end
 	end
@@ -11515,6 +11730,13 @@ do
 					"White",
 					"Glitched",
 				}, nil, { Drives = true, Multiple = true }),
+				ui.Dropdown("Drives To Use", "rbc_use_drives", {
+					"Blue",
+					"Red",
+					"White",
+					"Glitched",
+				}, nil, { Drives = true, Multiple = true }),
+				ui.Slider("Minimum Round (Drive Use)", "rbc_use_drives_min", 1, 25, 10),
 				ui.Switch("Quit When Reached Round", "rbc_quit_at_round", false),
 				ui.Switch(
 					"Disable RBC When Reached Round",

@@ -16,6 +16,13 @@ return ui.Tab("RBC", "rbxassetid://113324128574355", {
 			"White",
 			"Glitched",
 		}, nil, { Drives = true, Multiple = true }),
+		ui.Dropdown("Drives To Use", "rbc_use_drives", {
+			"Blue",
+			"Red",
+			"White",
+			"Glitched",
+		}, nil, { Drives = true, Multiple = true }),
+		ui.Slider("Minimum Round (Drive Use)", "rbc_use_drives_min", 1, 25, 10),
 		ui.Switch("Quit When Reached Round", "rbc_quit_at_round", false),
 		ui.Switch(
 			"Disable RBC When Reached Round",
