@@ -118,6 +118,10 @@ do
 		localPlayer.PlayerGui.ScreenGui.Enabled = not enabled
 	end)
 
+	onConfigChange("disable_3d_rendering", function(enabled)
+		pcall(runService.Set3dRenderingEnabled, runService, not enabled)
+	end)
+
 	local savedProperties
 	local savedQualityLevel
 	local savedPollenPopUps

@@ -4802,6 +4802,10 @@ do
 				localPlayer.PlayerGui.ScreenGui.Enabled = not enabled
 			end)
 
+			onConfigChange("disable_3d_rendering", function(enabled)
+				pcall(runService.Set3dRenderingEnabled, runService, not enabled)
+			end)
+
 			local savedProperties
 			local savedQualityLevel
 			local savedPollenPopUps
@@ -11091,6 +11095,9 @@ do
 				ui.Switch("Hide Other Players", "hide_other_players", false),
 				ui.Switch("Hide BSS UI", "hide_bss_ui", false),
 				ui.Switch("Anti Lag", "hide_main", false),
+				ui.Switch("Disable 3D Rendering", "disable_3d_rendering", false, {
+					Tooltip = "Disables 3D world rendering to reduce CPU/GPU usage.",
+				}),
 			}, { Right = true, Enabled_D = true }),
 		})
 	end
@@ -13917,11 +13924,14 @@ do
 		local connections = Modules.ConnectionManager()
 		local tasks = Modules.ThreadManager()
 
-		local waitWhile = Modules.Services().WaitWhile
+		local services = Modules.Services()
+		local waitWhile = services.WaitWhile
+		local runService = services.RunService
 		local closeUi = Modules.WebSocketStub().Close
 
 		return function(screenGui)
 			state.Active = false
+			pcall(runService.Set3dRenderingEnabled, runService, true)
 			closeUi()
 
 			connections.DisconnectAll()

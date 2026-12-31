@@ -5,11 +5,14 @@ local hookedFunctions = Modules.TrackedItemsStore().List
 local connections = Modules.ConnectionManager()
 local tasks = Modules.ThreadManager()
 
-local waitWhile = Modules.Services().WaitWhile
+local services = Modules.Services()
+local waitWhile = services.WaitWhile
+local runService = services.RunService
 local closeUi = Modules.WebSocketStub().Close
 
 return function(screenGui)
 	state.Active = false
+	pcall(runService.Set3dRenderingEnabled, runService, true)
 	closeUi()
 
 	connections.DisconnectAll()
