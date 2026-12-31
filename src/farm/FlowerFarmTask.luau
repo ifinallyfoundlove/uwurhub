@@ -1,4 +1,5 @@
 -- @module FlowerFarmTask: Registers the flower farming task with avoid-pathing and random field roaming
+local taskQueue = Modules.TaskQueue()
 local gameState = Modules.SessionState()
 
 local isValidTarget = Modules.OverlapChecker()
@@ -12,7 +13,7 @@ local farmParticle = Modules.MovementController().FarmParticle
 local configState = Modules.ConfigManager().State
 local MAX_ATTEMPTS = 100
 
-ab.Add("flower", function(taskContext)
+taskQueue.Add("flower", function(taskContext)
 	local fieldName = gameState.FieldName
 	local fieldPosition = gameState.FieldPosition
 	local fieldSize = gameState.FieldSize
@@ -84,7 +85,7 @@ ab.Add("flower", function(taskContext)
 		end
 	end
 
-	taskContext.Priority = ab.Priorities.precise_avoid
+	taskContext.Priority = taskQueue.Priorities.precise_avoid
 	waitWhile(function()
 		return not taskContext.Cancelled and not taskContext.Cancelled2
 	end, 0.25)
@@ -92,5 +93,5 @@ ab.Add("flower", function(taskContext)
 	return true
 end, { "SkipFlower" })
 
-ab.EnabledTasks.flower = true
+taskQueue.EnabledTasks.flower = true
 return nil

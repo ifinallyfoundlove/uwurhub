@@ -1,4 +1,5 @@
 -- @module FeatureBootstrap: Initializes feature modules, hooks, and server connection handlers
+Modules.ItemCleanupLoop()
 Modules.AutoRejoin()
 Modules.MonsterTracker()
 Modules.ParticleTracker()

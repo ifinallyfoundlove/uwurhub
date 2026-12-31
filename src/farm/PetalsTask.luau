@@ -1,4 +1,5 @@
 -- @module PetalsTask: Collects petal tokens in the current field ordered by color priority and distance
+local taskQueue = Modules.TaskQueue()
 local configValues = Modules.ConfigManager().Values
 local playerState = Modules.SessionState()
 
@@ -9,7 +10,7 @@ local farmParticle = Modules.MovementController().FarmParticle
 local isInRange = Modules.WithinRangeXZ()
 local shouldAvoid = Modules.PathAvoidanceCheck()
 
-ab.Add("petals", function(task)
+taskQueue.Add("petals", function(task)
 	local forcePetals = macroTasks.Petals
 	if not configValues.petals and not forcePetals then
 		return true

@@ -1,8 +1,9 @@
 -- @module PreciseMaintainTask: Triggers the fallback precise task when Precision stacks need refreshing.
+local taskQueue = Modules.TaskQueue()
 local playerState = Modules.SessionState()
 local getBuffInfo = Modules.GameBridge().GetBuffInfo
 
-ab.Add("precise_maintain", function(taskData)
+taskQueue.Add("precise_maintain", function(taskData)
 	if not taskData.Precise then
 		return true
 	end
@@ -12,7 +13,7 @@ ab.Add("precise_maintain", function(taskData)
 		return true
 	end
 
-	for _, fallbackTask in ab.Fallback do
+	for _, fallbackTask in taskQueue.Fallback do
 		if fallbackTask.Name == "precise" then
 			playerState.Task2 = fallbackTask
 			return fallbackTask.FN(taskData)

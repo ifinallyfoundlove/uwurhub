@@ -1,4 +1,5 @@
 -- @module PreciseAvoidTask: Selects optimal Precise targets and populates avoid zones for Precision mark preservation.
+local taskQueue = Modules.TaskQueue()
 local playerState = Modules.SessionState()
 
 local state = Modules.ConfigManager().State
@@ -17,11 +18,11 @@ local coreStats = core.LocalPlayer.CoreStats
 local capacity = coreStats.Capacity
 local pollen = coreStats.Pollen
 
-ab.Add("precise_avoid", function(taskData)
+taskQueue.Add("precise_avoid", function(taskData)
 	if not next(preciseTargets) then
-		ab.EnabledTasks.precise_avoid = nil
-		ab.EnabledTasks.precise_maintain = nil
-		ab.EnabledTasks.precise = nil
+		taskQueue.EnabledTasks.precise_avoid = nil
+		taskQueue.EnabledTasks.precise_maintain = nil
+		taskQueue.EnabledTasks.precise = nil
 		return false
 	end
 

@@ -1,4 +1,5 @@
 -- @module FlameTask: Farm task that moves to optimal positions overlapping field flames
+local taskQueue = Modules.TaskQueue()
 local playerState = Modules.SessionState()
 
 local flames = Modules.TrackedItemsStore().Items.Flame
@@ -14,9 +15,9 @@ local farmParticle = Modules.MovementController().FarmParticle
 local flameRadius = 15
 local flameRadiusSq = flameRadius * flameRadius
 
-ab.Add("flames", function(taskArgs)
+taskQueue.Add("flames", function(taskArgs)
 	if not next(flames) then
-		ab.EnabledTasks.flames = nil
+		taskQueue.EnabledTasks.flames = nil
 		return true
 	end
 

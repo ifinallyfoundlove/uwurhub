@@ -1,4 +1,5 @@
 -- @module CloudTask: Farm task that collects active cloud tokens/boosts in the current field
+local taskQueue = Modules.TaskQueue()
 local playerState = Modules.SessionState()
 
 local clouds = Modules.TrackedItemsStore().Items.Cloud
@@ -21,9 +22,9 @@ local function hasCloudBoost()
 	return cloudBoostPlus ~= nil and now - cloudBoostPlus < 3
 end
 
-ab.Add("clouds", function(taskArgs)
+taskQueue.Add("clouds", function(taskArgs)
 	if not next(clouds) then
-		ab.EnabledTasks.clouds = nil
+		taskQueue.EnabledTasks.clouds = nil
 		return true
 	end
 

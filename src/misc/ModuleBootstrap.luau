@@ -1,4 +1,5 @@
 -- @module ModuleBootstrap: Loads and initializes feature, UI, and farm task modules
+Modules.SessionStatsTracker()
 Modules.AutoDigController()
 Modules.PlanterTimerLoop()
 Modules.VisualOptimizer()

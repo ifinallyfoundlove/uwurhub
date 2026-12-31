@@ -1,4 +1,5 @@
 -- @module PriorityTokensTab: Builds the Priority Tokens UI tab aggregating base, ability, loot, and treat tokens
+local ui = Modules.UiSchema()
 
 local baseTokens = Modules.TokenCatalog()
 local tokenCategories = Modules.PriorityTokenLists()
@@ -16,9 +17,9 @@ for _, categoryTokens in { baseTokens, tokenCategories.Ability, tokenCategories.
 	end
 end
 
-return ab.Tab("Priority Tokens", "", {
-	ab.Folder("Priority Tokens", {
-		ab.Dropdown("Priority Tokens", "priority_tokens", tokenNames, defaultTokens, {
+return ui.Tab("Priority Tokens", "", {
+	ui.Folder("Priority Tokens", {
+		ui.Dropdown("Priority Tokens", "priority_tokens", tokenNames, defaultTokens, {
 			Multiple = true,
 		}),
 	}),
