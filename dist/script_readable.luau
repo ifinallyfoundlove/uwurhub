@@ -12204,7 +12204,7 @@ do
 			scrollFrame.ScrollBarThickness = 5
 			scrollFrame.ScrollBarImageTransparency = 1
 			scrollFrame.ScrollingDirection = Enum.ScrollingDirection.Y
-			scrollFrame.VerticalScrollBarInset = Enum.VerticalScrollBarInset.None
+			scrollFrame.VerticalScrollBarInset = Enum.ScrollBarInset.None
 			scrollFrame.Position = UDim2.fromOffset(SIDEBAR_WIDTH, HEADER_HEIGHT)
 			scrollFrame.Size = UDim2.new(1, -SIDEBAR_WIDTH, 1, -HEADER_HEIGHT)
 			addPadding(scrollFrame, { Bottom = 5 })
