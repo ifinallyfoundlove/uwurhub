@@ -2,7 +2,7 @@
 
 Modules.DiscordCopyAction()
 Modules.FarmStateBindings()
-Modules.StubModuleX()
+Modules.WebhookSender()
 Modules.StubModuleY()
 Modules.StubModuleZ()
 Modules.StubModuleUnderscore()

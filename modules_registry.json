@@ -385,11 +385,11 @@
   },
   {
     "id": "X",
-    "name": "StubModuleX",
-    "path": "src/misc/StubModuleX.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Empty placeholder module returning nil."
+    "name": "WebhookSender",
+    "path": "src/core/WebhookSender.luau",
+    "category": "core",
+    "lines": 225,
+    "summary": "Sends Discord webhook notifications, test embeds, and periodic status reports."
   },
   {
     "id": "Y",
