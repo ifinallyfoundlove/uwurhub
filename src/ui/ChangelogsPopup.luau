@@ -38,4 +38,10 @@ return function(context)
 			addTextLine(contentBox, `• {change}`, false)
 		end
 	end
+
+	popup.Instance.Destroying:Once(function()
+		if activePopup == popup.Instance then
+			activePopup = nil
+		end
+	end)
 end

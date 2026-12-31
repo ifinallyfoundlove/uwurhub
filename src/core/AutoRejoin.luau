@@ -206,7 +206,7 @@ local function onDisconnectMessage(errorMessage)
 					Body = httpService:JSONEncode({
 						username = "uwurhub",
 						avatar_url = getUrl("icon.png"),
-						content = if mentionId then `<@{mentionId}> {errorMessage}` else errorMessage,
+						content = if type(mentionId) == "string" and mentionId ~= "" then `<@{mentionId}> {errorMessage}` else errorMessage,
 					}),
 				}, "Failed to send disconnect webhook")
 			end

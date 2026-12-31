@@ -113,7 +113,9 @@ return function(uiContext, mode)
 
 	local function refreshGrid()
 		local selectedMap = Config.Values[configKey]
-		local _isTable = type(selectedMap) == "table"
+		if type(selectedMap) ~= "table" then
+			return
+		end
 
 		local query = string.lower(searchBox.Text)
 
@@ -147,6 +149,7 @@ return function(uiContext, mode)
 			or stickerInfo.System
 			or stickerInfo.HiddenFromIndex
 			or string.find(stickerName, "Star Sign", 1, true)
+			or (isStacker and not stickerInfo.StackBuffDesc)
 		then
 			continue
 		end
@@ -196,9 +199,7 @@ return function(uiContext, mode)
 
 		button.Activated:Connect(function()
 			local currentMap = Config.Values[configKey]
-			local _isTable = type(currentMap) == "table"
-
-			local nextMap = table.clone(currentMap)
+			local nextMap = if type(currentMap) == "table" then table.clone(currentMap) else {}
 			nextMap[stickerName] = not nextMap[stickerName] or nil
 			Config.Set(configKey, nextMap)
 		end)

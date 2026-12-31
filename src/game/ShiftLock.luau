@@ -12,9 +12,10 @@ local function isShiftLocked()
 end
 
 local function getMouseLockButton()
-	local mouseLockLabel = LocalPlayer.PlayerGui.ShiftLockButton.MouseLockLabel
+	local shiftLockButton = LocalPlayer.PlayerGui:FindFirstChild("ShiftLockButton")
+	local mouseLockLabel = shiftLockButton and shiftLockButton:FindFirstChild("MouseLockLabel")
 
-	if mouseLockLabel.Visible then
+	if mouseLockLabel and mouseLockLabel:IsA("GuiObject") and mouseLockLabel.Visible then
 		return mouseLockLabel
 	else
 		local controlGui = LocalPlayer.PlayerGui:FindFirstChild("ControlGui")

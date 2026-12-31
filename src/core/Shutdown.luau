@@ -23,9 +23,11 @@ return function(screenGui)
 		state.Gyro = nil
 	end
 
-	waitWhile(function()
-		return root.AssemblyLinearVelocity.Magnitude > 0.1
-	end, 2)
+	if root then
+		waitWhile(function()
+			return root.AssemblyLinearVelocity.Magnitude > 0.1
+		end, 2)
+	end
 
 	for hookedFn in hookedFunctions do
 		restorefunction(hookedFn)

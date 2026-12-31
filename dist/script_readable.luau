@@ -1487,9 +1487,10 @@ do
 		end
 
 		local function getMouseLockButton()
-			local mouseLockLabel = LocalPlayer.PlayerGui.ShiftLockButton.MouseLockLabel
+			local shiftLockButton = LocalPlayer.PlayerGui:FindFirstChild("ShiftLockButton")
+			local mouseLockLabel = shiftLockButton and shiftLockButton:FindFirstChild("MouseLockLabel")
 
-			if mouseLockLabel.Visible then
+			if mouseLockLabel and mouseLockLabel:IsA("GuiObject") and mouseLockLabel.Visible then
 				return mouseLockLabel
 			else
 				local controlGui = LocalPlayer.PlayerGui:FindFirstChild("ControlGui")
@@ -4411,20 +4412,24 @@ do
 		local hubState = Modules.SessionState()
 
 		local function sendRequest(requestOptions, errorLabel)
-			if not hubState.Active then
+			if not hubState.Active or not httpRequest then
 				return nil, nil
 			end
 
 			local success, response = pcall(httpRequest, requestOptions)
 			if not success or not response then
 				local console = hubState.Console
-				console.Error(errorLabel, response)
+				if console then
+					console.Error(errorLabel, response)
+				end
 				return nil, nil
 			end
 
 			if not response.Success or (response.StatusCode ~= 200 and response.StatusCode ~= 204) then
 				local console = hubState.Console
-				console.Error(errorLabel, response.StatusCode)
+				if console then
+					console.Error(errorLabel, response.StatusCode)
+				end
 
 				local contentType = if response.Headers then response.Headers["Content-Type"] else nil
 
@@ -4750,6 +4755,7 @@ do
 					local updateFieldBoostFn = gameClient.UpdateFieldBoostParticles
 					if not isfunctionhooked(updateFieldBoostFn) then
 						hookfunction(updateFieldBoostFn, function() end)
+						hookedList[updateFieldBoostFn] = true
 					end
 				end
 			end)
@@ -6886,6 +6892,12 @@ do
 					addTextLine(contentBox, `• {change}`, false)
 				end
 			end
+
+			popup.Instance.Destroying:Once(function()
+				if activePopup == popup.Instance then
+					activePopup = nil
+				end
+			end)
 		end
 	end
 	Modules.ChangelogsPopup = function()
@@ -8993,7 +9005,9 @@ do
 
 			local function refreshGrid()
 				local selectedMap = Config.Values[configKey]
-				local _isTable = type(selectedMap) == "table"
+				if type(selectedMap) ~= "table" then
+					return
+				end
 
 				local query = string.lower(searchBox.Text)
 
@@ -9027,6 +9041,7 @@ do
 					or stickerInfo.System
 					or stickerInfo.HiddenFromIndex
 					or string.find(stickerName, "Star Sign", 1, true)
+					or (isStacker and not stickerInfo.StackBuffDesc)
 				then
 					continue
 				end
@@ -9076,9 +9091,7 @@ do
 
 				button.Activated:Connect(function()
 					local currentMap = Config.Values[configKey]
-					local _isTable = type(currentMap) == "table"
-
-					local nextMap = table.clone(currentMap)
+					local nextMap = if type(currentMap) == "table" then table.clone(currentMap) else {}
 					nextMap[stickerName] = not nextMap[stickerName] or nil
 					Config.Set(configKey, nextMap)
 				end)
@@ -13922,9 +13935,11 @@ do
 				state.Gyro = nil
 			end
 
-			waitWhile(function()
-				return root.AssemblyLinearVelocity.Magnitude > 0.1
-			end, 2)
+			if root then
+				waitWhile(function()
+					return root.AssemblyLinearVelocity.Magnitude > 0.1
+				end, 2)
+			end
 
 			for hookedFn in hookedFunctions do
 				restorefunction(hookedFn)
@@ -49234,7 +49249,7 @@ do
 							Body = httpService:JSONEncode({
 								username = "uwurhub",
 								avatar_url = getUrl("icon.png"),
-								content = if mentionId then `<@{mentionId}> {errorMessage}` else errorMessage,
+								content = if type(mentionId) == "string" and mentionId ~= "" then `<@{mentionId}> {errorMessage}` else errorMessage,
 							}),
 						}, "Failed to send disconnect webhook")
 					end

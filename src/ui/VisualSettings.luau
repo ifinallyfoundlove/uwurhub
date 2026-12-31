@@ -71,6 +71,7 @@ do
 			local updateFieldBoostFn = gameClient.UpdateFieldBoostParticles
 			if not isfunctionhooked(updateFieldBoostFn) then
 				hookfunction(updateFieldBoostFn, function() end)
+				hookedList[updateFieldBoostFn] = true
 			end
 		end
 	end)
