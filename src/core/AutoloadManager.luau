@@ -7,11 +7,25 @@ local localPlayer = services.LocalPlayer
 local httpService = services.HttpService
 
 local defaultConfigName = "default"
-local autoloadFilePath = "atlas/_autoload.json"
-local autoloadBackupPath = "atlas/_autoload_backup.json"
+local autoloadFilePath = "uwurhub/_autoload.json"
+local autoloadBackupPath = "uwurhub/_autoload_backup.json"
 local localUserId = tostring(localPlayer.UserId)
 
-if not isfile(`atlas/{defaultConfigName}.json`) then
+-- One-time migration from legacy atlas/ folder if uwurhub/ does not exist yet
+if isfolder and makefolder and listfiles and readfile and writefile and isfolder("atlas") and not isfolder("uwurhub") then
+	pcall(function()
+		makefolder("uwurhub")
+		for _, legacyPath in listfiles("atlas") do
+			local fileName = legacyPath:match("([^/\\]+%.json)$")
+			if fileName then
+				local content = readfile(legacyPath)
+				writefile(`uwurhub/{fileName}`, content)
+			end
+		end
+	end)
+end
+
+if not isfile(`uwurhub/{defaultConfigName}.json`) then
 	local created, createErr = configModule.WriteConfig(defaultConfigName, "{}")
 	if not created then warn(`Failed to create default config: {createErr}`) end
 end
@@ -205,7 +219,7 @@ local function redirectConfig(oldConfigName, newConfigName)
 	end
 
 	if updatedMap then
-		if not isfile(`atlas/{newConfigName}.json`) then
+		if not isfile(`uwurhub/{newConfigName}.json`) then
 			return false, "Cannot redirect to a missing config"
 		end
 
@@ -214,7 +228,7 @@ local function redirectConfig(oldConfigName, newConfigName)
 	end
 
 	local selectedProfile = hubState.SelectedProfile
-	local deleteOk, deleteErr = pcall(delfile, `atlas/{oldConfigName}.json`)
+	local deleteOk, deleteErr = pcall(delfile, `uwurhub/{oldConfigName}.json`)
 
 	if not deleteOk and updatedMap then
 		local rollbackOk, rollbackErr = commitAutoloadMap(previousMap)

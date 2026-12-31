@@ -1,5 +1,9 @@
 -- @module VisualSettings: Binds config listeners for theme color, entity/UI hiding, and low-graphics mode
-local onConfigChange = Modules.ConfigManager().OnChange
+local config = Modules.ConfigManager()
+local onConfigChange = config.OnChange
+local configState = config.State
+local sessionState = Modules.SessionState()
+local formatUtils = Modules.FormatUtils()
 local hookedList = Modules.TrackedItemsStore().List
 local connections = Modules.ConnectionManager()
 local uiTheme = Modules.UiTheme()
@@ -118,8 +122,124 @@ do
 		localPlayer.PlayerGui.ScreenGui.Enabled = not enabled
 	end)
 
+	local afkOverlayGui
+	local afkOverlayThread
+	local overlayStartTime = os.clock()
+	local overlayStartHoney = localPlayer.CoreStats.Honey.Value
+	local overlayFps = 0
+	local overlayFrameCount = 0
+	local overlayFpsTimer = os.clock()
+
+	local function destroyAfkOverlay()
+		connections.Disconnect("afk_overlay_fps")
+		if afkOverlayThread then
+			pcall(task.cancel, afkOverlayThread)
+			afkOverlayThread = nil
+		end
+		if afkOverlayGui then
+			pcall(afkOverlayGui.Destroy, afkOverlayGui)
+			afkOverlayGui = nil
+		end
+	end
+
+	local function updateAfkOverlay()
+		local shouldShow = configState.disable_3d_rendering == true and configState.afk_overlay ~= false
+		if not shouldShow then
+			destroyAfkOverlay()
+			return
+		end
+		if afkOverlayGui then
+			return
+		end
+
+		local parentGui = if gethui then gethui() else services.CoreGui
+		local gui = Instance.new("ScreenGui")
+		gui.Name = "uwurhubAfkOverlay"
+		gui.IgnoreGuiInset = true
+		gui.ResetOnSpawn = false
+		gui.DisplayOrder = 1
+		gui.Parent = parentGui
+		afkOverlayGui = gui
+
+		local bg = Instance.new("Frame")
+		bg.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
+		bg.BorderSizePixel = 0
+		bg.Size = UDim2.fromScale(1, 1)
+		bg.Active = false
+		bg.Parent = gui
+
+		local titleLabel = Instance.new("TextLabel")
+		titleLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+		titleLabel.Position = UDim2.fromScale(0.5, 0.42)
+		titleLabel.Size = UDim2.fromOffset(420, 44)
+		titleLabel.BackgroundTransparency = 1
+		titleLabel.Font = Enum.Font.GothamBold
+		titleLabel.TextSize = 28
+		titleLabel.TextColor3 = uiTheme.MainColor
+		titleLabel.Text = "uwurhub — AFK Mode"
+		titleLabel.Parent = bg
+
+		local statsLabel = Instance.new("TextLabel")
+		statsLabel.AnchorPoint = Vector2.new(0.5, 0)
+		statsLabel.Position = UDim2.fromScale(0.5, 0.48)
+		statsLabel.Size = UDim2.fromOffset(420, 140)
+		statsLabel.BackgroundTransparency = 1
+		statsLabel.Font = Enum.Font.GothamMedium
+		statsLabel.TextSize = 18
+		statsLabel.TextColor3 = Color3.fromRGB(220, 220, 230)
+		statsLabel.TextYAlignment = Enum.TextYAlignment.Top
+		statsLabel.Text = ""
+		statsLabel.Parent = bg
+
+		overlayFrameCount = 0
+		overlayFpsTimer = os.clock()
+		connections.Add("afk_overlay_fps", runService.RenderStepped:Connect(function()
+			overlayFrameCount += 1
+			local now = os.clock()
+			if now - overlayFpsTimer >= 1 then
+				overlayFps = math.floor(overlayFrameCount / (now - overlayFpsTimer) + 0.5)
+				overlayFrameCount = 0
+				overlayFpsTimer = now
+			end
+		end))
+
+		afkOverlayThread = task.spawn(function()
+			while afkOverlayGui == gui and sessionState.Active do
+				local coreStats = localPlayer:FindFirstChild("CoreStats")
+				local honey = if coreStats and coreStats:FindFirstChild("Honey") then coreStats.Honey.Value else 0
+				local pollen = if coreStats and coreStats:FindFirstChild("Pollen") then coreStats.Pollen.Value else 0
+				local capacity = if coreStats and coreStats:FindFirstChild("Capacity") then coreStats.Capacity.Value else 0
+				local elapsed = math.max(os.clock() - overlayStartTime, 1)
+				local gained = math.max(0, honey - overlayStartHoney)
+				local pct = if capacity > 0 then math.floor(pollen / capacity * 100) else 0
+
+				titleLabel.TextColor3 = uiTheme.MainColor
+				statsLabel.Text = table.concat({
+					`Uptime: {formatUtils.FormatTime(elapsed)}`,
+					`Honey: {formatUtils.FormatNum(gained)} ({formatUtils.FormatNum(gained / elapsed * 3600)}/hr)`,
+					`Pollen: {formatUtils.FormatNum(pollen)} / {formatUtils.FormatNum(capacity)} ({pct}%)`,
+					`Field: {sessionState.FieldName or "None"}`,
+					`FPS: {overlayFps}`,
+				}, "\n")
+				task.wait(1)
+			end
+		end)
+	end
+
 	onConfigChange("disable_3d_rendering", function(enabled)
 		pcall(runService.Set3dRenderingEnabled, runService, not enabled)
+		updateAfkOverlay()
+	end)
+
+	onConfigChange("afk_overlay", function()
+		updateAfkOverlay()
+	end)
+
+	onConfigChange("fps_cap", function(cap)
+		if setfpscap then
+			local num = tonumber(cap) or 0
+			pcall(setfpscap, if num > 0 then num else 999)
+		end
 	end)
 
 	local savedProperties

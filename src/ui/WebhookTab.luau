@@ -20,6 +20,8 @@ return ui.Tab("Webhook", "rbxassetid://10723426722", {
 		ui.Switch("Enable Webhook", "webhook", false),
 		ui.TextBox("Webhook URL", "webhook_url", ""),
 		ui.Slider("Webhook Interval (minutes)", "webhook_interval", 1, 60, 5),
+		ui.Switch("Hourly Summary", "webhook_hourly", false),
+		ui.TextBox("Session Honey Target Ping", "webhook_honey_target", "", { Number = true }),
 		ui.Button("Send Test", "webhook_test"),
 	}, { Enabled = true }),
 

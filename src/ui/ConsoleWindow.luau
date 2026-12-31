@@ -12,7 +12,7 @@ return function(screenGui, anchorFrame)
 	local mainFrame = consoleElements.Main
 
 	local initialSize = Vector2.new(450, anchorFrame.AbsoluteSize.Y)
-	local windowController = createWindow(mainFrame, "Atlas Console", screenGui, initialSize, Vector2.new(300, 180))
+	local windowController = createWindow(mainFrame, "uwurhub Console", screenGui, initialSize, Vector2.new(300, 180))
 
 	local logger = createConsoleLogger(consoleElements.Box, consoleElements.Layout)
 	consoleElements.CopyButton.Activated:Connect(logger.Copy)

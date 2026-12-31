@@ -19,7 +19,7 @@ local planterState = {
 }
 
 local retryAt = {}
-local savePath = `atlas/_planters_{localPlayer.UserId}.json`
+local savePath = `uwurhub/_planters_{localPlayer.UserId}.json`
 
 if isfile(savePath) then
 	local success, decoded = pcall(function()

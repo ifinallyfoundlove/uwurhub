@@ -13,6 +13,15 @@ local closeUi = Modules.WebSocketStub().Close
 return function(screenGui)
 	state.Active = false
 	pcall(runService.Set3dRenderingEnabled, runService, true)
+	local coreGui = services.CoreGui
+	local overlayParent = if gethui then gethui() else coreGui
+	local afkOverlay = overlayParent and overlayParent:FindFirstChild("uwurhubAfkOverlay")
+	if afkOverlay then
+		pcall(afkOverlay.Destroy, afkOverlay)
+	end
+	if setfpscap then
+		pcall(setfpscap, 999)
+	end
 	closeUi()
 
 	connections.DisconnectAll()
@@ -36,7 +45,7 @@ return function(screenGui)
 		restorefunction(hookedFn)
 	end
 
-	if _G.atlas == screenGui then
-		_G.atlas = nil
+	if _G.uwurhub == screenGui then
+		_G.uwurhub = nil
 	end
 end

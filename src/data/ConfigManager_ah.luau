@@ -14,11 +14,11 @@ local writeConfig = config.WriteConfig
 local defaultConfigName = "default"
 
 local function listConfigs()
-	if not isfolder("atlas") then
+	if not isfolder("uwurhub") then
 		return { defaultConfigName }
 	end
 
-	local ok, files = pcall(listfiles, "atlas")
+	local ok, files = pcall(listfiles, "uwurhub")
 	if not ok or type(files) ~= "table" then
 		return { defaultConfigName }
 	end
@@ -53,7 +53,7 @@ local function validateConfigName(configName)
 end
 
 local function createConfig(configName)
-	if isfile(`atlas/{configName}.json`) then
+	if isfile(`uwurhub/{configName}.json`) then
 		return false, "Config already exists"
 	end
 
@@ -76,7 +76,7 @@ local function deleteConfig(configName)
 		return false, "Cannot delete the active config"
 	end
 
-	local filePath = `atlas/{configName}.json`
+	local filePath = `uwurhub/{configName}.json`
 	if not isfile(filePath) then
 		return false, "Config file not found"
 	end
@@ -91,7 +91,7 @@ local function deleteConfig(configName)
 end
 
 local function readConfigFile(configName, saveFirst)
-	local filePath = `atlas/{configName}.json`
+	local filePath = `uwurhub/{configName}.json`
 	if not isfile(filePath) then
 		return nil, "Config file not found"
 	end
@@ -122,7 +122,7 @@ end
 
 local function duplicateConfig(configName)
 	local copyName = `{configName}_copy`
-	while isfile(`atlas/{copyName}.json`) do
+	while isfile(`uwurhub/{copyName}.json`) do
 		copyName = `{copyName}_copy`
 	end
 
@@ -136,7 +136,7 @@ local function duplicateConfig(configName)
 end
 
 local function renameConfig(oldName, newName)
-	if isfile(`atlas/{newName}.json`) then
+	if isfile(`uwurhub/{newName}.json`) then
 		return false, "Config already exists"
 	end
 
@@ -164,7 +164,7 @@ local function renameConfig(oldName, newName)
 end
 
 local function saveToConfig(configName)
-	if not isfile(`atlas/{configName}.json`) then
+	if not isfile(`uwurhub/{configName}.json`) then
 		return false, "Config file not found"
 	end
 

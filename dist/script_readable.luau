@@ -746,10 +746,10 @@ do
 
 		local function writeConfig(configName, serializedJson)
 			local ok, err = pcall(function()
-				if not isfolder("atlas") then
-					makefolder("atlas")
+				if not isfolder("uwurhub") then
+					makefolder("uwurhub")
 				end
-				writefile(`atlas/{configName}.json`, serializedJson or exportConfig(true))
+				writefile(`uwurhub/{configName}.json`, serializedJson or exportConfig(true))
 			end)
 
 			return ok, if ok then nil else tostring(err)
@@ -4232,6 +4232,72 @@ do
 		local sessionStart = os.clock()
 		local startHoney = localPlayer.CoreStats.Honey.Value
 		local lastSentAt = 0
+		local lastHourlyAt = os.clock()
+		local hourlyStartHoney = startHoney
+		local lastHoneyTargetNotified
+		local initialItemsSnapshot
+		local consoleHistory = {}
+		local consoleHooked = false
+
+		local function pushConsoleLine(prefix, ...)
+			local parts = {}
+			for idx = 1, select("#", ...) do
+				table.insert(parts, tostring((select(idx, ...))))
+			end
+			local line = `[{prefix}] {table.concat(parts, " ")}`
+			table.insert(consoleHistory, line)
+			if #consoleHistory > 10 then
+				table.remove(consoleHistory, 1)
+			end
+		end
+
+		local function ensureConsoleHook()
+			if consoleHooked then
+				return
+			end
+			local console = sessionState.Console
+			if type(console) ~= "table" then
+				return
+			end
+			consoleHooked = true
+			for _, level in { "Log", "Warn", "Error" } do
+				local orig = console[level]
+				if type(orig) == "function" then
+					console[level] = function(...)
+						pushConsoleLine(level:upper(), ...)
+						return orig(...)
+					end
+				end
+			end
+		end
+
+		local function snapshotItems()
+			local snap = {}
+			local ok, cache = pcall(gameBridge.Cache)
+			if ok and type(cache) == "table" and type(cache.Eggs) == "table" then
+				for itemName, count in cache.Eggs do
+					if type(count) == "number" then
+						snap[tostring(itemName)] = count
+					end
+				end
+			end
+			return snap
+		end
+
+		local function snapshotCompletedQuests()
+			local done = {}
+			local ok, cache = pcall(gameBridge.Cache)
+			if ok and type(cache) == "table" and type(cache.Quests) == "table" and type(cache.Quests.Completed) == "table" then
+				for key, val in cache.Quests.Completed do
+					if type(val) == "string" then
+						done[val] = true
+					elseif val == true then
+						done[tostring(key)] = true
+					end
+				end
+			end
+			return done
+		end
 
 		local function trim(str)
 			if type(str) ~= "string" then
@@ -4414,6 +4480,44 @@ do
 				})
 			end
 
+			if state.webhook_items then
+				local currentItems = snapshotItems()
+				if not initialItemsSnapshot then
+					initialItemsSnapshot = currentItems
+				end
+				local gainedLines = {}
+				for itemName, count in currentItems do
+					local delta = count - (initialItemsSnapshot[itemName] or 0)
+					if delta > 0 then
+						table.insert(gainedLines, `• {itemName}: +{formatNum(delta)} ({formatNum(count)})`)
+					end
+				end
+				table.sort(gainedLines)
+				if #gainedLines > 0 then
+					local display = {}
+					for idx = 1, math.min(#gainedLines, 15) do
+						table.insert(display, gainedLines[idx])
+					end
+					table.insert(embedFields, {
+						name = "Items Gained",
+						value = table.concat(display, "\n"),
+						inline = false,
+					})
+				end
+			end
+
+			if state.webhook_console and #consoleHistory > 0 then
+				local text = table.concat(consoleHistory, "\n")
+				if #text > 950 then
+					text = text:sub(#text - 949)
+				end
+				table.insert(embedFields, {
+					name = "Console",
+					value = "```\n" .. text .. "\n```",
+					inline = false,
+				})
+			end
+
 			return embedFields
 		end
 
@@ -4548,45 +4652,111 @@ do
 		local function startStickerWatcher()
 			threadManager.Add("webhook_stickers_watch", function()
 				local prevCounts = getStickerInventory()
-				while state.webhook_sticker_instant and sessionState.Active do
+				local prevQuests = snapshotCompletedQuests()
+				initialItemsSnapshot = initialItemsSnapshot or snapshotItems()
+				while (state.webhook_sticker_instant or state.webhook_quest_done or state.webhook_hourly or (tonumber(state.webhook_honey_target) or 0) > 0) and sessionState.Active do
+					ensureConsoleHook()
 					task.wait(2)
-					local currentCounts = getStickerInventory()
-					local tracked = state.webhook_tracked_stickers
+					local validUrl = isValidUrl(trim(state.webhook_url))
 
-					if type(tracked) == "table" and isValidUrl(trim(state.webhook_url)) then
-						for stickerName, isSelected in tracked do
-							if isSelected then
-								local oldCount = prevCounts[stickerName] or 0
-								local newCount = currentCounts[stickerName] or 0
-								if newCount > oldCount then
-									sendStickerFoundAlert(stickerName, newCount - oldCount, newCount)
+					if state.webhook_sticker_instant and validUrl then
+						local currentCounts = getStickerInventory()
+						local tracked = state.webhook_tracked_stickers
+						if type(tracked) == "table" then
+							for stickerName, isSelected in tracked do
+								if isSelected then
+									local oldCount = prevCounts[stickerName] or 0
+									local newCount = currentCounts[stickerName] or 0
+									if newCount > oldCount then
+										sendStickerFoundAlert(stickerName, newCount - oldCount, newCount)
+									end
 								end
 							end
 						end
+						prevCounts = currentCounts
 					end
 
-					prevCounts = currentCounts
+					if state.webhook_quest_done and validUrl then
+						local currentQuests = snapshotCompletedQuests()
+						for questName in currentQuests do
+							if not prevQuests[questName] then
+								sendWebhook(
+									state.webhook_url,
+									`Quest Completed: {questName}`,
+									`**{questName}** görevi tamamlandı!`,
+									nil,
+									nil,
+									0xFEE75C
+								)
+							end
+						end
+						prevQuests = currentQuests
+					end
+
+					if validUrl then
+						local targetHoney = tonumber(state.webhook_honey_target) or 0
+						if targetHoney > 0 and lastHoneyTargetNotified ~= targetHoney then
+							local coreStats = localPlayer:FindFirstChild("CoreStats")
+							local currentHoney = if coreStats and coreStats:FindFirstChild("Honey") then coreStats.Honey.Value else 0
+							local gained = math.max(0, currentHoney - startHoney)
+							if gained >= targetHoney then
+								lastHoneyTargetNotified = targetHoney
+								local pingId = trim(state.webhook_sticker_ping_id)
+								if pingId == "" then
+									pingId = trim(state.webhook_disconnect_id)
+								end
+								sendWebhook(
+									state.webhook_url,
+									"Session Honey Target Reached",
+									`**{formatNum(gained)}** bal hedefine ulaşıldı! (Hedef: {formatNum(targetHoney)})`,
+									buildStatsFields(),
+									if pingId ~= "" then `<@{pingId}>` else nil,
+									0xF1C40F
+								)
+							end
+						end
+
+						if state.webhook_hourly and os.clock() - lastHourlyAt >= 3600 then
+							lastHourlyAt = os.clock()
+							local coreStats = localPlayer:FindFirstChild("CoreStats")
+							local currentHoney = if coreStats and coreStats:FindFirstChild("Honey") then coreStats.Honey.Value else 0
+							local hourlyGain = math.max(0, currentHoney - hourlyStartHoney)
+							hourlyStartHoney = currentHoney
+							sendWebhook(
+								state.webhook_url,
+								"uwurhub — Hourly Summary",
+								`Son 1 saatte kazanılan bal: **{formatNum(hourlyGain)}**`,
+								buildStatsFields(),
+								nil,
+								0x3498DB
+							)
+						end
+					end
 				end
 			end)
 		end
 
-		onChange("webhook_sticker_instant", function(enabled)
-			if enabled then
+		local function ensureWatcherRunning()
+			local needed = state.webhook_sticker_instant
+				or state.webhook_quest_done
+				or state.webhook_hourly
+				or (tonumber(state.webhook_honey_target) or 0) > 0
+			if needed and not threadManager.Get("webhook_stickers_watch") then
 				startStickerWatcher()
-			else
+			elseif not needed then
 				stopStickerWatcher()
 			end
-		end)
-
-		if state.webhook_sticker_instant then
-			startStickerWatcher()
-		else
-			task.delay(2, function()
-				if state.webhook_sticker_instant and not threadManager.Get("webhook_stickers_watch") then
-					startStickerWatcher()
-				end
-			end)
 		end
+
+		onChange("webhook_sticker_instant", ensureWatcherRunning)
+		onChange("webhook_quest_done", ensureWatcherRunning)
+		onChange("webhook_hourly", ensureWatcherRunning)
+		onChange("webhook_honey_target", ensureWatcherRunning)
+
+		task.delay(2, function()
+			ensureConsoleHook()
+			ensureWatcherRunning()
+		end)
 
 		return {
 			Send = sendWebhook,
@@ -4789,7 +4959,7 @@ do
 		-- @module HttpClient: Handles HTTP requests with hub error logging and local script URL resolution
 		local function getUrl(path, _)
 			if path == "script.lua" then
-				return 'loadstring(game:HttpGet("https://raw.githubusercontent.com/ifinallyfoundlove/uwurhub/main/dist/script_readable.luau"))()'
+				return 'local u="https://raw.githubusercontent.com/ifinallyfoundlove/uwurhub/main/dist/script_readable.luau" local r=request or http_request local s if r then local ok,res=pcall(r,{Url=u,Method="GET"}) if ok and res and (res.Success or res.StatusCode==200) and type(res.Body)=="string" and res.Body~="" then s=res.Body end end if not s then local ok,b=pcall(game.HttpGet,game,u,true) if ok and type(b)=="string" and b~="" then s=b end end if s then loadstring(s)() end'
 			elseif path == "icon.png" then
 				return "https://raw.githubusercontent.com/ifinallyfoundlove/uwurhub/main/icon.png"
 			end
@@ -5071,7 +5241,11 @@ end
 do
 	local function __mod()
 		-- @module VisualSettings: Binds config listeners for theme color, entity/UI hiding, and low-graphics mode
-		local onConfigChange = Modules.ConfigManager().OnChange
+		local config = Modules.ConfigManager()
+		local onConfigChange = config.OnChange
+		local configState = config.State
+		local sessionState = Modules.SessionState()
+		local formatUtils = Modules.FormatUtils()
 		local hookedList = Modules.TrackedItemsStore().List
 		local connections = Modules.ConnectionManager()
 		local uiTheme = Modules.UiTheme()
@@ -5190,8 +5364,124 @@ do
 				localPlayer.PlayerGui.ScreenGui.Enabled = not enabled
 			end)
 
+			local afkOverlayGui
+			local afkOverlayThread
+			local overlayStartTime = os.clock()
+			local overlayStartHoney = localPlayer.CoreStats.Honey.Value
+			local overlayFps = 0
+			local overlayFrameCount = 0
+			local overlayFpsTimer = os.clock()
+
+			local function destroyAfkOverlay()
+				connections.Disconnect("afk_overlay_fps")
+				if afkOverlayThread then
+					pcall(task.cancel, afkOverlayThread)
+					afkOverlayThread = nil
+				end
+				if afkOverlayGui then
+					pcall(afkOverlayGui.Destroy, afkOverlayGui)
+					afkOverlayGui = nil
+				end
+			end
+
+			local function updateAfkOverlay()
+				local shouldShow = configState.disable_3d_rendering == true and configState.afk_overlay ~= false
+				if not shouldShow then
+					destroyAfkOverlay()
+					return
+				end
+				if afkOverlayGui then
+					return
+				end
+
+				local parentGui = if gethui then gethui() else services.CoreGui
+				local gui = Instance.new("ScreenGui")
+				gui.Name = "uwurhubAfkOverlay"
+				gui.IgnoreGuiInset = true
+				gui.ResetOnSpawn = false
+				gui.DisplayOrder = 1
+				gui.Parent = parentGui
+				afkOverlayGui = gui
+
+				local bg = Instance.new("Frame")
+				bg.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
+				bg.BorderSizePixel = 0
+				bg.Size = UDim2.fromScale(1, 1)
+				bg.Active = false
+				bg.Parent = gui
+
+				local titleLabel = Instance.new("TextLabel")
+				titleLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+				titleLabel.Position = UDim2.fromScale(0.5, 0.42)
+				titleLabel.Size = UDim2.fromOffset(420, 44)
+				titleLabel.BackgroundTransparency = 1
+				titleLabel.Font = Enum.Font.GothamBold
+				titleLabel.TextSize = 28
+				titleLabel.TextColor3 = uiTheme.MainColor
+				titleLabel.Text = "uwurhub — AFK Mode"
+				titleLabel.Parent = bg
+
+				local statsLabel = Instance.new("TextLabel")
+				statsLabel.AnchorPoint = Vector2.new(0.5, 0)
+				statsLabel.Position = UDim2.fromScale(0.5, 0.48)
+				statsLabel.Size = UDim2.fromOffset(420, 140)
+				statsLabel.BackgroundTransparency = 1
+				statsLabel.Font = Enum.Font.GothamMedium
+				statsLabel.TextSize = 18
+				statsLabel.TextColor3 = Color3.fromRGB(220, 220, 230)
+				statsLabel.TextYAlignment = Enum.TextYAlignment.Top
+				statsLabel.Text = ""
+				statsLabel.Parent = bg
+
+				overlayFrameCount = 0
+				overlayFpsTimer = os.clock()
+				connections.Add("afk_overlay_fps", runService.RenderStepped:Connect(function()
+					overlayFrameCount += 1
+					local now = os.clock()
+					if now - overlayFpsTimer >= 1 then
+						overlayFps = math.floor(overlayFrameCount / (now - overlayFpsTimer) + 0.5)
+						overlayFrameCount = 0
+						overlayFpsTimer = now
+					end
+				end))
+
+				afkOverlayThread = task.spawn(function()
+					while afkOverlayGui == gui and sessionState.Active do
+						local coreStats = localPlayer:FindFirstChild("CoreStats")
+						local honey = if coreStats and coreStats:FindFirstChild("Honey") then coreStats.Honey.Value else 0
+						local pollen = if coreStats and coreStats:FindFirstChild("Pollen") then coreStats.Pollen.Value else 0
+						local capacity = if coreStats and coreStats:FindFirstChild("Capacity") then coreStats.Capacity.Value else 0
+						local elapsed = math.max(os.clock() - overlayStartTime, 1)
+						local gained = math.max(0, honey - overlayStartHoney)
+						local pct = if capacity > 0 then math.floor(pollen / capacity * 100) else 0
+
+						titleLabel.TextColor3 = uiTheme.MainColor
+						statsLabel.Text = table.concat({
+							`Uptime: {formatUtils.FormatTime(elapsed)}`,
+							`Honey: {formatUtils.FormatNum(gained)} ({formatUtils.FormatNum(gained / elapsed * 3600)}/hr)`,
+							`Pollen: {formatUtils.FormatNum(pollen)} / {formatUtils.FormatNum(capacity)} ({pct}%)`,
+							`Field: {sessionState.FieldName or "None"}`,
+							`FPS: {overlayFps}`,
+						}, "\n")
+						task.wait(1)
+					end
+				end)
+			end
+
 			onConfigChange("disable_3d_rendering", function(enabled)
 				pcall(runService.Set3dRenderingEnabled, runService, not enabled)
+				updateAfkOverlay()
+			end)
+
+			onConfigChange("afk_overlay", function()
+				updateAfkOverlay()
+			end)
+
+			onConfigChange("fps_cap", function(cap)
+				if setfpscap then
+					local num = tonumber(cap) or 0
+					pcall(setfpscap, if num > 0 then num else 999)
+				end
 			end)
 
 			local savedProperties
@@ -5288,11 +5578,25 @@ do
 		local httpService = services.HttpService
 
 		local defaultConfigName = "default"
-		local autoloadFilePath = "atlas/_autoload.json"
-		local autoloadBackupPath = "atlas/_autoload_backup.json"
+		local autoloadFilePath = "uwurhub/_autoload.json"
+		local autoloadBackupPath = "uwurhub/_autoload_backup.json"
 		local localUserId = tostring(localPlayer.UserId)
 
-		if not isfile(`atlas/{defaultConfigName}.json`) then
+		-- One-time migration from legacy atlas/ folder if uwurhub/ does not exist yet
+		if isfolder and makefolder and listfiles and readfile and writefile and isfolder("atlas") and not isfolder("uwurhub") then
+			pcall(function()
+				makefolder("uwurhub")
+				for _, legacyPath in listfiles("atlas") do
+					local fileName = legacyPath:match("([^/\\]+%.json)$")
+					if fileName then
+						local content = readfile(legacyPath)
+						writefile(`uwurhub/{fileName}`, content)
+					end
+				end
+			end)
+		end
+
+		if not isfile(`uwurhub/{defaultConfigName}.json`) then
 			local created, createErr = configModule.WriteConfig(defaultConfigName, "{}")
 			if not created then warn(`Failed to create default config: {createErr}`) end
 		end
@@ -5486,7 +5790,7 @@ do
 			end
 
 			if updatedMap then
-				if not isfile(`atlas/{newConfigName}.json`) then
+				if not isfile(`uwurhub/{newConfigName}.json`) then
 					return false, "Cannot redirect to a missing config"
 				end
 
@@ -5495,7 +5799,7 @@ do
 			end
 
 			local selectedProfile = hubState.SelectedProfile
-			local deleteOk, deleteErr = pcall(delfile, `atlas/{oldConfigName}.json`)
+			local deleteOk, deleteErr = pcall(delfile, `uwurhub/{oldConfigName}.json`)
 
 			if not deleteOk and updatedMap then
 				local rollbackOk, rollbackErr = commitAutoloadMap(previousMap)
@@ -5554,11 +5858,11 @@ do
 		local defaultConfigName = "default"
 
 		local function listConfigs()
-			if not isfolder("atlas") then
+			if not isfolder("uwurhub") then
 				return { defaultConfigName }
 			end
 
-			local ok, files = pcall(listfiles, "atlas")
+			local ok, files = pcall(listfiles, "uwurhub")
 			if not ok or type(files) ~= "table" then
 				return { defaultConfigName }
 			end
@@ -5593,7 +5897,7 @@ do
 		end
 
 		local function createConfig(configName)
-			if isfile(`atlas/{configName}.json`) then
+			if isfile(`uwurhub/{configName}.json`) then
 				return false, "Config already exists"
 			end
 
@@ -5616,7 +5920,7 @@ do
 				return false, "Cannot delete the active config"
 			end
 
-			local filePath = `atlas/{configName}.json`
+			local filePath = `uwurhub/{configName}.json`
 			if not isfile(filePath) then
 				return false, "Config file not found"
 			end
@@ -5631,7 +5935,7 @@ do
 		end
 
 		local function readConfigFile(configName, saveFirst)
-			local filePath = `atlas/{configName}.json`
+			local filePath = `uwurhub/{configName}.json`
 			if not isfile(filePath) then
 				return nil, "Config file not found"
 			end
@@ -5662,7 +5966,7 @@ do
 
 		local function duplicateConfig(configName)
 			local copyName = `{configName}_copy`
-			while isfile(`atlas/{copyName}.json`) do
+			while isfile(`uwurhub/{copyName}.json`) do
 				copyName = `{copyName}_copy`
 			end
 
@@ -5676,7 +5980,7 @@ do
 		end
 
 		local function renameConfig(oldName, newName)
-			if isfile(`atlas/{newName}.json`) then
+			if isfile(`uwurhub/{newName}.json`) then
 				return false, "Config already exists"
 			end
 
@@ -5704,7 +6008,7 @@ do
 		end
 
 		local function saveToConfig(configName)
-			if not isfile(`atlas/{configName}.json`) then
+			if not isfile(`uwurhub/{configName}.json`) then
 				return false, "Config file not found"
 			end
 
@@ -11373,6 +11677,8 @@ do
 				ui.Switch("Enable Webhook", "webhook", false),
 				ui.TextBox("Webhook URL", "webhook_url", ""),
 				ui.Slider("Webhook Interval (minutes)", "webhook_interval", 1, 60, 5),
+				ui.Switch("Hourly Summary", "webhook_hourly", false),
+				ui.TextBox("Session Honey Target Ping", "webhook_honey_target", "", { Number = true }),
 				ui.Button("Send Test", "webhook_test"),
 			}, { Enabled = true }),
 
@@ -11440,7 +11746,7 @@ do
 					Tooltip = "This hides names at hives and alerts (client side)",
 				}),
 				ui.Switch("Enable Websocket", "enable_websocket", false, {
-					Confirm = "This will disable graphs and live field updates when following other atlas players.",
+					Confirm = "This will disable graphs and live field updates when following other uwurhub players.",
 					ConfirmOn = "Disable",
 				}),
 				ui.Button("Open Changelogs", "changelogs_open"),
@@ -11507,6 +11813,11 @@ do
 				ui.Switch("Disable 3D Rendering", "disable_3d_rendering", false, {
 					Tooltip = "Disables 3D world rendering to reduce CPU/GPU usage.",
 				}),
+				ui.Switch("AFK Status Overlay", "afk_overlay", true, {
+					Indent = true,
+					ShowIf = { Id = "disable_3d_rendering" },
+				}),
+				ui.Slider("FPS Cap (0 = Unlimited)", "fps_cap", 0, 240, 0),
 			}, { Right = true, Enabled_D = true }),
 		})
 	end
@@ -12518,7 +12829,7 @@ do
 			local mainFrame = consoleElements.Main
 
 			local initialSize = Vector2.new(450, anchorFrame.AbsoluteSize.Y)
-			local windowController = createWindow(mainFrame, "Atlas Console", screenGui, initialSize, Vector2.new(300, 180))
+			local windowController = createWindow(mainFrame, "uwurhub Console", screenGui, initialSize, Vector2.new(300, 180))
 
 			local logger = createConsoleLogger(consoleElements.Box, consoleElements.Layout)
 			consoleElements.CopyButton.Activated:Connect(logger.Copy)
@@ -14175,11 +14486,11 @@ do
 		local buildTabs = Modules.UiBuilder()
 
 		return function(defaultTitle)
-			if _G.atlas then
-				_G.atlas:Destroy()
+			if _G.uwurhub then
+				_G.uwurhub:Destroy()
 
 				waitWhile(function()
-					return _G.atlas ~= nil
+					return _G.uwurhub ~= nil
 				end, 3)
 			end
 
@@ -14187,7 +14498,7 @@ do
 			screenGui.DisplayOrder = -1
 			screenGui.ScreenInsets = Enum.ScreenInsets.None
 			screenGui.Parent = if gethui then gethui() else coreGui
-			_G.atlas = screenGui
+			_G.uwurhub = screenGui
 
 			local isDesktop = screenGui.AbsoluteSize.X >= 850 and screenGui.AbsoluteSize.Y >= 500
 			state.Desktop = isDesktop
@@ -14341,6 +14652,15 @@ do
 		return function(screenGui)
 			state.Active = false
 			pcall(runService.Set3dRenderingEnabled, runService, true)
+			local coreGui = services.CoreGui
+			local overlayParent = if gethui then gethui() else coreGui
+			local afkOverlay = overlayParent and overlayParent:FindFirstChild("uwurhubAfkOverlay")
+			if afkOverlay then
+				pcall(afkOverlay.Destroy, afkOverlay)
+			end
+			if setfpscap then
+				pcall(setfpscap, 999)
+			end
 			closeUi()
 
 			connections.DisconnectAll()
@@ -14364,8 +14684,8 @@ do
 				restorefunction(hookedFn)
 			end
 
-			if _G.atlas == screenGui then
-				_G.atlas = nil
+			if _G.uwurhub == screenGui then
+				_G.uwurhub = nil
 			end
 		end
 	end
@@ -50989,7 +51309,7 @@ do
 		}
 
 		local retryAt = {}
-		local savePath = `atlas/_planters_{localPlayer.UserId}.json`
+		local savePath = `uwurhub/_planters_{localPlayer.UserId}.json`
 
 		if isfile(savePath) then
 			local success, decoded = pcall(function()

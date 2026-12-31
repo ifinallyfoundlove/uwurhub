@@ -22,11 +22,11 @@ local createWindowFrame = Modules.ResizableWindow()
 local buildTabs = Modules.UiBuilder()
 
 return function(defaultTitle)
-	if _G.atlas then
-		_G.atlas:Destroy()
+	if _G.uwurhub then
+		_G.uwurhub:Destroy()
 
 		waitWhile(function()
-			return _G.atlas ~= nil
+			return _G.uwurhub ~= nil
 		end, 3)
 	end
 
@@ -34,7 +34,7 @@ return function(defaultTitle)
 	screenGui.DisplayOrder = -1
 	screenGui.ScreenInsets = Enum.ScreenInsets.None
 	screenGui.Parent = if gethui then gethui() else coreGui
-	_G.atlas = screenGui
+	_G.uwurhub = screenGui
 
 	local isDesktop = screenGui.AbsoluteSize.X >= 850 and screenGui.AbsoluteSize.Y >= 500
 	state.Desktop = isDesktop

@@ -120,10 +120,10 @@ end
 
 local function writeConfig(configName, serializedJson)
 	local ok, err = pcall(function()
-		if not isfolder("atlas") then
-			makefolder("atlas")
+		if not isfolder("uwurhub") then
+			makefolder("uwurhub")
 		end
-		writefile(`atlas/{configName}.json`, serializedJson or exportConfig(true))
+		writefile(`uwurhub/{configName}.json`, serializedJson or exportConfig(true))
 	end)
 
 	return ok, if ok then nil else tostring(err)

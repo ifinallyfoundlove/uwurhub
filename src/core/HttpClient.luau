@@ -1,7 +1,7 @@
 -- @module HttpClient: Handles HTTP requests with hub error logging and local script URL resolution
 local function getUrl(path, _)
 	if path == "script.lua" then
-		return 'loadstring(game:HttpGet("https://raw.githubusercontent.com/ifinallyfoundlove/uwurhub/main/dist/script_readable.luau"))()'
+		return 'local u="https://raw.githubusercontent.com/ifinallyfoundlove/uwurhub/main/dist/script_readable.luau" local r=request or http_request local s if r then local ok,res=pcall(r,{Url=u,Method="GET"}) if ok and res and (res.Success or res.StatusCode==200) and type(res.Body)=="string" and res.Body~="" then s=res.Body end end if not s then local ok,b=pcall(game.HttpGet,game,u,true) if ok and type(b)=="string" and b~="" then s=b end end if s then loadstring(s)() end'
 	elseif path == "icon.png" then
 		return "https://raw.githubusercontent.com/ifinallyfoundlove/uwurhub/main/icon.png"
 	end

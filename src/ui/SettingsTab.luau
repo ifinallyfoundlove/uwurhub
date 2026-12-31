@@ -14,7 +14,7 @@ return ui.Tab("Settings", theme.SettingsIcon, {
 			Tooltip = "This hides names at hives and alerts (client side)",
 		}),
 		ui.Switch("Enable Websocket", "enable_websocket", false, {
-			Confirm = "This will disable graphs and live field updates when following other atlas players.",
+			Confirm = "This will disable graphs and live field updates when following other uwurhub players.",
 			ConfirmOn = "Disable",
 		}),
 		ui.Button("Open Changelogs", "changelogs_open"),
@@ -81,5 +81,10 @@ return ui.Tab("Settings", theme.SettingsIcon, {
 		ui.Switch("Disable 3D Rendering", "disable_3d_rendering", false, {
 			Tooltip = "Disables 3D world rendering to reduce CPU/GPU usage.",
 		}),
+		ui.Switch("AFK Status Overlay", "afk_overlay", true, {
+			Indent = true,
+			ShowIf = { Id = "disable_3d_rendering" },
+		}),
+		ui.Slider("FPS Cap (0 = Unlimited)", "fps_cap", 0, 240, 0),
 	}, { Right = true, Enabled_D = true }),
 })
