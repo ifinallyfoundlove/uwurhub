@@ -1,0 +1,162 @@
+-- @module FarmRunner: Executes main autofarm queue and fallback farming tasks
+local configState = Modules.ConfigManager().State
+
+local farmEngine = Modules.SessionState()
+local context = farmEngine.Context
+
+local taskRegistry = Modules.TaskQueue()
+local enabledTasks = taskRegistry.EnabledTasks
+local taskQueue = taskRegistry.Queue
+local fallbackTasks = taskRegistry.Fallback
+
+local isPlayerFrozen = Modules.GameBridge().IsPlayerFrozen
+local threadManager = Modules.ThreadManager()
+
+local services = Modules.Services()
+local localPlayer = services.LocalPlayer
+local runService = services.RunService
+
+local errorCooldown = 1
+local lastErrorTimes = {}
+
+local function hasSkipCondition(skipConditions)
+	for _, condition in skipConditions do
+		if context[condition] then
+			return true
+		end
+	end
+
+	return false
+end
+
+local function canRunFarm()
+	return farmEngine.Active and configState.autofarm and farmEngine.Humanoid.Health > 0
+end
+
+local function runTask(taskObj, isFallback)
+	context.Cancelled = nil
+	context.Cancelled2 = nil
+
+	if isFallback then
+		farmEngine.Task2 = taskObj
+		local movePriority = taskRegistry.Priorities.move_to_field
+
+		if movePriority and taskObj.Priority > movePriority then
+			farmEngine.Status = "farm"
+		end
+	else
+		farmEngine.Task1 = taskObj
+		farmEngine.Task2 = nil
+	end
+
+	local prevIdentity = getthreadidentity()
+
+	local ok, result = xpcall(taskObj.FN, function(err)
+		return debug.traceback(tostring(err), 2)
+	end, context)
+
+	setthreadidentity(prevIdentity)
+	farmEngine.Status = nil
+
+	if isFallback then
+		farmEngine.Task2 = nil
+		context.Priority = nil
+	end
+
+	if ok then
+		return result
+	end
+
+	local now = os.clock()
+	local lastLogged = lastErrorTimes[taskObj.Name]
+
+	if not lastLogged or now - lastLogged >= errorCooldown then
+		lastErrorTimes[taskObj.Name] = now
+
+		local notifyOk, notifyErr = pcall(function()
+			local notify = farmEngine.Notify
+			notify(`Task Error: {taskObj.Name}`, tostring(result), { Type = "error", Persistent = true })
+		end)
+
+		if not notifyOk then
+			warn("Task Error:", taskObj.Name, result, "(not shown:", notifyErr, ")")
+		end
+	end
+
+	return nil
+end
+
+local function runFallbackTasks()
+	for _, taskObj in fallbackTasks do
+		if not canRunFarm() or context.Cancelled then
+			return false
+		end
+
+		if
+			enabledTasks[taskObj.Name]
+			and not (taskObj.SkipConditions and hasSkipCondition(taskObj.SkipConditions))
+			and not runTask(taskObj, true)
+		then
+			return false
+		end
+	end
+
+	return true
+end
+
+local function farm(overrides)
+	table.clear(context)
+
+	if overrides then
+		for key, value in overrides do
+			context[key] = value
+		end
+	end
+
+	return runFallbackTasks()
+end
+
+local function start()
+	threadManager.Add("farm", function()
+		while runService.Heartbeat:Wait() do
+			if farmEngine.Humanoid.Health == 0 then
+				localPlayer.CharacterAdded:Wait()
+				task.wait(1)
+				continue
+			end
+
+			if canRunFarm() then
+				table.clear(context)
+
+				for _, taskObj in taskQueue do
+					if not canRunFarm() then
+						break
+					end
+
+					if
+						enabledTasks[taskObj.Name]
+						and (taskObj.Name == "menus" or not isPlayerFrozen())
+						and not (taskObj.SkipConditions and hasSkipCondition(taskObj.SkipConditions))
+					then
+						local result = runTask(taskObj, false)
+						if result == "farm" then
+							runFallbackTasks()
+						end
+						farmEngine.Task1 = nil
+
+						if not result or result == "farm" or context.Cancelled then
+							break
+						end
+					end
+				end
+			else
+				task.wait(0.05)
+			end
+		end
+	end)
+end
+
+return {
+	Farm = farm,
+	Start = start,
+}

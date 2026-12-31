@@ -1,0 +1,2210 @@
+[
+  {
+    "id": "a",
+    "name": "Services",
+    "path": "src/core/Services.luau",
+    "category": "core",
+    "lines": 47,
+    "summary": "Caches Roblox services (via cloneref when available), exposes LocalPlayer, and provides a WaitWhile heartbeat polling helper."
+  },
+  {
+    "id": "c",
+    "name": "SecureCall",
+    "path": "src/core/SecureCall.luau",
+    "category": "core",
+    "lines": 79,
+    "summary": "Builds and caches synthetic sentinel wrappers to invoke functions under a target LuaSourceContainer's environment and thread identity 2 while restoring upvalues and identity afterward."
+  },
+  {
+    "id": "d",
+    "name": "GameBridge",
+    "path": "src/game/GameBridge.luau",
+    "category": "game",
+    "lines": 200,
+    "summary": "Wraps ReplicatedStorage game modules (ClientStatCache, StatTools, Events, BuffTile, Activatables, Quests, NPCs, Planters, Stickers, Collectors, CameraTools) and exposes secure-called helpers and proxies."
+  },
+  {
+    "id": "e",
+    "name": "ConnectionManager",
+    "path": "src/misc/ConnectionManager.luau",
+    "category": "misc",
+    "lines": 36,
+    "summary": "Stores named RBXScriptConnections and provides Add, Get, Disconnect, and DisconnectAll lifecycle helpers."
+  },
+  {
+    "id": "f",
+    "name": "SessionState",
+    "path": "src/farm/SessionState.luau",
+    "category": "farm",
+    "lines": 44,
+    "summary": "Tracks shared runtime state, character/Humanoid/Root references across respawns, and active config/profile selection."
+  },
+  {
+    "id": "g",
+    "name": "NpcDialog",
+    "path": "src/ui/NpcDialog.luau",
+    "category": "ui",
+    "lines": 95,
+    "summary": "Automates advancing or cancelling NPC dialog UI via MouseButton1Click connections with cancellation and stall timeout checks."
+  },
+  {
+    "id": "h",
+    "name": "ExecutorCheck",
+    "path": "src/farm/ExecutorCheck.luau",
+    "category": "farm",
+    "lines": 21,
+    "summary": "Verifies required executor support (stat cache, planter upvalue table, and getconnections hook) and notifies via StarterGui if unsupported."
+  },
+  {
+    "id": "i",
+    "name": "ConfigManager",
+    "path": "src/core/ConfigManager.luau",
+    "category": "core",
+    "lines": 292,
+    "summary": "Manages configuration defaults, current values, slider snapping, debounced JSON disk saving, export filtering, change actions, and UI update subscriptions."
+  },
+  {
+    "id": "j",
+    "name": "DiscordCopyAction",
+    "path": "src/core/DiscordCopyAction.luau",
+    "category": "core",
+    "lines": 11,
+    "summary": "Registers the discord_copy config action to copy the Discord invite URL to the clipboard and show a notification."
+  },
+  {
+    "id": "k",
+    "name": "TaskPriorities",
+    "path": "src/data/TaskPriorities.luau",
+    "category": "data",
+    "lines": 81,
+    "summary": "Ordered priority lists for main and farm tasks."
+  },
+  {
+    "id": "l",
+    "name": "TaskQueue",
+    "path": "src/core/TaskQueue.luau",
+    "category": "core",
+    "lines": 156,
+    "summary": "Priority-ordered task queue, fallback queue, and cancellation manager."
+  },
+  {
+    "id": "m",
+    "name": "ThreadManager",
+    "path": "src/core/ThreadManager.luau",
+    "category": "core",
+    "lines": 57,
+    "summary": "Named coroutine lifecycle manager with xpcall traceback error reporting."
+  },
+  {
+    "id": "n",
+    "name": "Movement",
+    "path": "src/game/Movement.luau",
+    "category": "game",
+    "lines": 168,
+    "summary": "Character movement, jumping, landing checks, stuck detection, and route walking helpers."
+  },
+  {
+    "id": "o",
+    "name": "ShiftLock",
+    "path": "src/game/ShiftLock.luau",
+    "category": "game",
+    "lines": 63,
+    "summary": "Toggles Roblox ShiftLock mouse lock state via PlayerGui controls."
+  },
+  {
+    "id": "p",
+    "name": "SharedState",
+    "path": "src/core/SharedState.luau",
+    "category": "core",
+    "lines": 4,
+    "summary": "Mutable shared runtime state table across modules."
+  },
+  {
+    "id": "q",
+    "name": "Fields",
+    "path": "src/game/Fields.luau",
+    "category": "game",
+    "lines": 161,
+    "summary": "FlowerZone field lookup, bee-gate loading, color classification, and active field state tracking."
+  },
+  {
+    "id": "r",
+    "name": "FieldResolver",
+    "path": "src/farm/FieldResolver.luau",
+    "category": "farm",
+    "lines": 16,
+    "summary": "Resolves and caches an object's field name from its world position."
+  },
+  {
+    "id": "s",
+    "name": "EmptyStub",
+    "path": "src/misc/EmptyStub.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Placeholder module returning nil."
+  },
+  {
+    "id": "t",
+    "name": "ResetBalloon",
+    "path": "src/farm/ResetBalloon.luau",
+    "category": "farm",
+    "lines": 4,
+    "summary": "Clears the Balloon tracking table on field data."
+  },
+  {
+    "id": "u",
+    "name": "ResetBloom",
+    "path": "src/farm/ResetBloom.luau",
+    "category": "farm",
+    "lines": 4,
+    "summary": "Clears the Bloom tracking table on field data."
+  },
+  {
+    "id": "v",
+    "name": "ResetCloud",
+    "path": "src/farm/ResetCloud.luau",
+    "category": "farm",
+    "lines": 4,
+    "summary": "Clears the Cloud tracking table on field data."
+  },
+  {
+    "id": "w",
+    "name": "DupedRegistry",
+    "path": "src/farm/DupedRegistry.luau",
+    "category": "farm",
+    "lines": 8,
+    "summary": "Initializes tracking tables for duped tokens, bears, and smileys."
+  },
+  {
+    "id": "x",
+    "name": "FieldEffectsRegistry",
+    "path": "src/misc/FieldEffectsRegistry.luau",
+    "category": "misc",
+    "lines": 7,
+    "summary": "Initializes tracking tables for leaves, sparkles, and ant fire effects."
+  },
+  {
+    "id": "y",
+    "name": "MarkRegistry",
+    "path": "src/misc/MarkRegistry.luau",
+    "category": "misc",
+    "lines": 6,
+    "summary": "Initializes tracking tables for regular and precise marks."
+  },
+  {
+    "id": "z",
+    "name": "MobRegistry",
+    "path": "src/misc/MobRegistry.luau",
+    "category": "misc",
+    "lines": 12,
+    "summary": "Initializes tracking tables for field mobs, bosses, and mob kill times."
+  },
+  {
+    "id": "A",
+    "name": "AbilityObjectRegistry",
+    "path": "src/misc/AbilityObjectRegistry.luau",
+    "category": "misc",
+    "lines": 22,
+    "summary": "Initializes tracking tables for field abilities, hazards, coconuts, bubbles, flames, and precise targets."
+  },
+  {
+    "id": "B",
+    "name": "PuffshroomRegistry",
+    "path": "src/misc/PuffshroomRegistry.luau",
+    "category": "misc",
+    "lines": 6,
+    "summary": "Initializes tracking tables for puffshrooms and puffshroom spores."
+  },
+  {
+    "id": "C",
+    "name": "RoboChallengeMobRegistry",
+    "path": "src/misc/RoboChallengeMobRegistry.luau",
+    "category": "misc",
+    "lines": 20,
+    "summary": "Initializes weak-value tracking tables for Robo Bear Challenge mobs and party cogs."
+  },
+  {
+    "id": "D",
+    "name": "SproutRegistry",
+    "path": "src/misc/SproutRegistry.luau",
+    "category": "misc",
+    "lines": 5,
+    "summary": "Initializes the tracking table for field sprouts."
+  },
+  {
+    "id": "E",
+    "name": "TokenRegistry",
+    "path": "src/game/TokenRegistry.luau",
+    "category": "game",
+    "lines": 28,
+    "summary": "Initializes per-field token category buckets and global token lookup tables."
+  },
+  {
+    "id": "F",
+    "name": "TrackedItemsStore",
+    "path": "src/misc/TrackedItemsStore.luau",
+    "category": "misc",
+    "lines": 30,
+    "summary": "Aggregates all item registry initializers into a shared Items store alongside a weak-key List table."
+  },
+  {
+    "id": "G",
+    "name": "AutoFace",
+    "path": "src/farm/AutoFace.luau",
+    "category": "farm",
+    "lines": 270,
+    "summary": "Faces the player toward bubbles, balloons, blooms, flames, field center, or a cardinal direction via BodyGyro or ShiftLock camera while farming."
+  },
+  {
+    "id": "H",
+    "name": "CorruptedFieldAlert",
+    "path": "src/ui/CorruptedFieldAlert.luau",
+    "category": "ui",
+    "lines": 66,
+    "summary": "Monitors ScreenGui Alerts for Science Bear field corruption messages and sets CorruptedField for 240 seconds."
+  },
+  {
+    "id": "I",
+    "name": "BalloonTracker",
+    "path": "src/farm/BalloonTracker.luau",
+    "category": "farm",
+    "lines": 50,
+    "summary": "Tracks the local player's field balloons in workspace.Balloons.FieldBalloons and stores their BalloonBody parts in Items.Balloon."
+  },
+  {
+    "id": "J",
+    "name": "CloudTracker",
+    "path": "src/misc/CloudTracker.luau",
+    "category": "misc",
+    "lines": 48,
+    "summary": "Monitors workspace.Clouds for active clouds, populates Items.Cloud, and enables or cancels the clouds task."
+  },
+  {
+    "id": "K",
+    "name": "FlowerEffectsTracker",
+    "path": "src/misc/FlowerEffectsTracker.luau",
+    "category": "misc",
+    "lines": 82,
+    "summary": "Watches workspace.Flowers descendants to track LeafBurst, Sparkles, and FireParticles into Items.Leaves, Items.Sparkles, and Items.AntFire."
+  },
+  {
+    "id": "L",
+    "name": "PassiveAbilityTracker",
+    "path": "src/misc/PassiveAbilityTracker.luau",
+    "category": "misc",
+    "lines": 62,
+    "summary": "Listens to PlayerAbilityEvent to update X-Flame and Scorching Star state in Items and trigger related task cancellations."
+  },
+  {
+    "id": "M",
+    "name": "QuestTracker",
+    "path": "src/game/QuestTracker.luau",
+    "category": "game",
+    "lines": 342,
+    "summary": "Scans active quests, evaluates progress and settings filters, and sorts incomplete tasks into List, Priority, Planters, and Puffshrooms."
+  },
+  {
+    "id": "N",
+    "name": "FieldSafetyCheck",
+    "path": "src/farm/FieldSafetyCheck.luau",
+    "category": "farm",
+    "lines": 11,
+    "summary": "Checks whether a field name is valid and not currently blocked by active Stump Snail, Coconut Crab, or Mondo Chick mobs."
+  },
+  {
+    "id": "O",
+    "name": "PuffshroomFilter",
+    "path": "src/farm/PuffshroomFilter.luau",
+    "category": "farm",
+    "lines": 87,
+    "summary": "Defines puffshroom rarity tiers and evaluates whether puffshrooms and fields meet level, rarity, timer, quest, and blessing conditions."
+  },
+  {
+    "id": "P",
+    "name": "PuffshroomTracker",
+    "path": "src/farm/PuffshroomTracker.luau",
+    "category": "farm",
+    "lines": 136,
+    "summary": "Tracks puffshrooms in workspace.Happenings.Puffshrooms, extracts their rarity, level, timer, and field, and cancels lower-priority tasks when higher-priority puffshrooms spawn."
+  },
+  {
+    "id": "Q",
+    "name": "SproutTracker",
+    "path": "src/farm/SproutTracker.luau",
+    "category": "farm",
+    "lines": 111,
+    "summary": "Tracks Sprout instances in workspace.Sprouts by field and rarity, enabling the sprouts task and cancelling lower-priority or lower-rarity active tasks."
+  },
+  {
+    "id": "R",
+    "name": "BloomTracker",
+    "path": "src/farm/BloomTracker.luau",
+    "category": "farm",
+    "lines": 78,
+    "summary": "Hooks PoppablePlant_Spawn, PoppablePlant_Update, and PoppablePlant_Remove client events to track active blooms and optionally hide them."
+  },
+  {
+    "id": "S",
+    "name": "TokenCatalog",
+    "path": "src/data/TokenCatalog.luau",
+    "category": "data",
+    "lines": 29,
+    "summary": "Static catalog of ability token definitions with display names, Roblox icon asset IDs, and default selection flags."
+  },
+  {
+    "id": "T",
+    "name": "BearMorphIcons",
+    "path": "src/data/BearMorphIcons.luau",
+    "category": "data",
+    "lines": 12,
+    "summary": "Static lookup table mapping bear morph token names to their rbxassetid icon URLs."
+  },
+  {
+    "id": "U",
+    "name": "DupedTokenTracker",
+    "path": "src/farm/DupedTokenTracker.luau",
+    "category": "farm",
+    "lines": 179,
+    "summary": "Hooks DupedToken client events to categorize duped bear, smiley, and generic tokens, track charge timing, manage task state, and optionally hide tokens."
+  },
+  {
+    "id": "V",
+    "name": "MarkTracker",
+    "path": "src/farm/MarkTracker.luau",
+    "category": "farm",
+    "lines": 118,
+    "summary": "Hooks StationEvent to track spawned field marks and precise marks for the local player and optionally destroy/hide mark models."
+  },
+  {
+    "id": "W",
+    "name": "FarmStateBindings",
+    "path": "src/farm/FarmStateBindings.luau",
+    "category": "farm",
+    "lines": 156,
+    "summary": "Registers OnChange listeners on configuration state keys to synchronize EnabledTasks flags, task cancellations, and farm tracker hooks."
+  },
+  {
+    "id": "X",
+    "name": "StubModuleX",
+    "path": "src/misc/StubModuleX.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Empty placeholder module returning nil."
+  },
+  {
+    "id": "Y",
+    "name": "StubModuleY",
+    "path": "src/misc/StubModuleY.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Empty placeholder module returning nil."
+  },
+  {
+    "id": "Z",
+    "name": "StubModuleZ",
+    "path": "src/misc/StubModuleZ.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Empty placeholder module returning nil."
+  },
+  {
+    "id": "_",
+    "name": "StubModuleUnderscore",
+    "path": "src/misc/StubModuleUnderscore.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Empty placeholder module returning nil."
+  },
+  {
+    "id": "aa",
+    "name": "StubModuleAa",
+    "path": "src/misc/StubModuleAa.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Empty placeholder module returning nil."
+  },
+  {
+    "id": "ab",
+    "name": "UiTheme",
+    "path": "src/ui/UiTheme.luau",
+    "category": "ui",
+    "lines": 101,
+    "summary": "Defines UI theme colors, icons, TweenInfo presets, layout helpers (corners, list layouts, padding, centering), and weak-keyed dynamic main color binding."
+  },
+  {
+    "id": "ac",
+    "name": "HttpClient",
+    "path": "src/core/HttpClient.luau",
+    "category": "core",
+    "lines": 43,
+    "summary": "Provides local script URL resolution (GetUrl) and an HTTP request wrapper (Req) with active-state checks and console/warn error reporting."
+  },
+  {
+    "id": "ad",
+    "name": "WebSocketStub",
+    "path": "src/misc/WebSocketStub.luau",
+    "category": "misc",
+    "lines": 9,
+    "summary": "Provides no-op stub methods (Close, Connect, FollowPlayer, Send) for WebSocket integration."
+  },
+  {
+    "id": "ae",
+    "name": "FlyingEntityHooks",
+    "path": "src/game/FlyingEntityHooks.luau",
+    "category": "game",
+    "lines": 184,
+    "summary": "Hooks Bee Swarm Simulator flying entity RemoteEvents to suppress bee movement when hide_bees is enabled, cancel RBC tasks on cog movement, and track RBC mob entities by type bucket."
+  },
+  {
+    "id": "af",
+    "name": "VisualSettings",
+    "path": "src/ui/VisualSettings.luau",
+    "category": "ui",
+    "lines": 190,
+    "summary": "Registers configuration change handlers for WebSocket connection, UI theme color, hiding bees/flowers/balloons/other players/game UI, and low-graphics mode."
+  },
+  {
+    "id": "ag",
+    "name": "AutoloadManager",
+    "path": "src/core/AutoloadManager.luau",
+    "category": "core",
+    "lines": 245,
+    "summary": "Manages per-player autoload config profile mappings in atlas/_autoload.json, including corruption backup, legacy username migration, CRUD operations, startup loading, and config deletion redirects."
+  },
+  {
+    "id": "ah",
+    "name": "ConfigManager_ah",
+    "path": "src/data/ConfigManager_ah.luau",
+    "category": "data",
+    "lines": 265,
+    "summary": "Manages JSON config files in the atlas folder including listing, validating, creating, deleting, duplicating, renaming, saving, importing, and loading configs."
+  },
+  {
+    "id": "ai",
+    "name": "ConfigController",
+    "path": "src/ui/ConfigController.luau",
+    "category": "ui",
+    "lines": 130,
+    "summary": "Binds UI config and profile change events to ConfigManager and profile manager handlers, triggers notifications, closes dropdowns, and refreshes config UI labels."
+  },
+  {
+    "id": "aj",
+    "name": "TitleBar",
+    "path": "src/ui/TitleBar.luau",
+    "category": "ui",
+    "lines": 128,
+    "summary": "Creates a draggable and collapsible title bar Frame with a title TextLabel, collapse ImageButton indicator, and UIDragDetector synced to PreRender."
+  },
+  {
+    "id": "ak",
+    "name": "ResizableWindow",
+    "path": "src/ui/ResizableWindow.luau",
+    "category": "ui",
+    "lines": 93,
+    "summary": "Wraps a frame with a TitleBar and bottom-right UIDragDetector resize handle, clamping dimensions within container bounds and animating collapse transitions."
+  },
+  {
+    "id": "al",
+    "name": "BarButton",
+    "path": "src/ui/BarButton.luau",
+    "category": "ui",
+    "lines": 26,
+    "summary": "Provides a cached template factory for styled TextButton action buttons placed inside window title bars."
+  },
+  {
+    "id": "am",
+    "name": "SearchModal",
+    "path": "src/ui/SearchModal.luau",
+    "category": "ui",
+    "lines": 91,
+    "summary": "Builds a resizable modal Frame with a ScrollingFrame, Search TextBox, and Close BarButton positioned adjacent to an anchor element or container margin."
+  },
+  {
+    "id": "an",
+    "name": "VisibilityController",
+    "path": "src/ui/VisibilityController.luau",
+    "category": "ui",
+    "lines": 182,
+    "summary": "Manages conditional UI visibility bindings and tweened height transitions for tracked layout containers."
+  },
+  {
+    "id": "ao",
+    "name": "UiSlider",
+    "path": "src/ui/UiSlider.luau",
+    "category": "ui",
+    "lines": 205,
+    "summary": "Builds draggable slider controls with optional numeric input text boxes, indentation, and visibility binding."
+  },
+  {
+    "id": "ap",
+    "name": "ConfirmPrompt",
+    "path": "src/ui/ConfirmPrompt.luau",
+    "category": "ui",
+    "lines": 26,
+    "summary": "Provides a 4-second warning-notification double-click confirmation guard for toggle actions."
+  },
+  {
+    "id": "aq",
+    "name": "UiSwitch",
+    "path": "src/ui/UiSwitch.luau",
+    "category": "ui",
+    "lines": 215,
+    "summary": "Builds toggle switch UI controls with optional confirmation prompts, tooltips, settings buttons, and preconditions."
+  },
+  {
+    "id": "ar",
+    "name": "UiLabel",
+    "path": "src/ui/UiLabel.luau",
+    "category": "ui",
+    "lines": 53,
+    "summary": "Builds reactive text label UI controls with optional indentation and visibility binding."
+  },
+  {
+    "id": "as",
+    "name": "SettingsPopup",
+    "path": "src/ui/SettingsPopup.luau",
+    "category": "ui",
+    "lines": 101,
+    "summary": "Creates toggleable popup modals populated with grouped switch and slider settings controls."
+  },
+  {
+    "id": "at",
+    "name": "ChangelogData",
+    "path": "src/data/ChangelogData.luau",
+    "category": "data",
+    "lines": 9,
+    "summary": "Stores static versioned changelog entries for the hub UI."
+  },
+  {
+    "id": "au",
+    "name": "ChangelogsPopup",
+    "path": "src/ui/ChangelogsPopup.luau",
+    "category": "ui",
+    "lines": 41,
+    "summary": "Creates a toggleable popup modal displaying formatted versioned changelog entries."
+  },
+  {
+    "id": "av",
+    "name": "AllowedDupedTokensModal",
+    "path": "src/ui/AllowedDupedTokensModal.luau",
+    "category": "ui",
+    "lines": 61,
+    "summary": "Renders a searchable modal UI with toggles to whitelist allowed duped ability tokens in config state (`duped_tokens_wl`)."
+  },
+  {
+    "id": "aw",
+    "name": "Button",
+    "path": "src/ui/Button.luau",
+    "category": "ui",
+    "lines": 71,
+    "summary": "Creates a themed TextButton with click ripple animation, optional confirmation dialog, visibility binding, and action execution."
+  },
+  {
+    "id": "ax",
+    "name": "Folder",
+    "path": "src/ui/Folder.luau",
+    "category": "ui",
+    "lines": 242,
+    "summary": "Creates a collapsible UI folder section with animated open/close transitions, child height tracking, layout switching, and search filtering."
+  },
+  {
+    "id": "ay",
+    "name": "PriorityTokenLists",
+    "path": "src/data/PriorityTokenLists.luau",
+    "category": "data",
+    "lines": 60,
+    "summary": "Exports categorized lists of ability, loot, and treat tokens with asset icon IDs and default priority flags."
+  },
+  {
+    "id": "az",
+    "name": "PriorityTokensModal",
+    "path": "src/ui/PriorityTokensModal.luau",
+    "category": "ui",
+    "lines": 127,
+    "summary": "Renders a searchable modal UI grouped into collapsible sections with bulk enable/disable/reset controls for `priority_tokens`."
+  },
+  {
+    "id": "aA",
+    "name": "FarmPriorities",
+    "path": "src/farm/FarmPriorities.luau",
+    "category": "farm",
+    "lines": 60,
+    "summary": "Maps farming task identifiers to display titles and parses/normalizes comma-separated `farm_priorities` ordering strings."
+  },
+  {
+    "id": "aB",
+    "name": "FarmingPrioritiesModal",
+    "path": "src/ui/FarmingPrioritiesModal.luau",
+    "category": "ui",
+    "lines": 70,
+    "summary": "Renders a modal UI with sliders and a reset button to reorder `farm_priorities` task rankings."
+  },
+  {
+    "id": "aC",
+    "name": "AutoMaterials",
+    "path": "src/farm/AutoMaterials.luau",
+    "category": "farm",
+    "lines": 149,
+    "summary": "Automates consumable material usage based on inventory counts, cooldown intervals, task overrides, and active star passive auras."
+  },
+  {
+    "id": "aD",
+    "name": "UiSchema",
+    "path": "src/ui/UiSchema.luau",
+    "category": "ui",
+    "lines": 119,
+    "summary": "Defines constructor helpers for declarative UI element descriptor tables (Tab, NavBar, Folder, Space, Label, Button, Switch, Dropdown, Slider, TextBox, ColorPicker)."
+  },
+  {
+    "id": "aE",
+    "name": "MaterialsTab",
+    "path": "src/ui/MaterialsTab.luau",
+    "category": "ui",
+    "lines": 40,
+    "summary": "Builds the Materials UI tab definition with per-material enable switches, interval sliders, after-interval toggles, and Star Saw / SSA passive activation switches."
+  },
+  {
+    "id": "aF",
+    "name": "MaterialsModal",
+    "path": "src/ui/MaterialsModal.luau",
+    "category": "ui",
+    "lines": 120,
+    "summary": "Renders and manages the searchable Materials modal window with switches, sliders, egg/material icons, and config persistence."
+  },
+  {
+    "id": "aG",
+    "name": "MemoryMatchBlacklistModal",
+    "path": "src/ui/MemoryMatchBlacklistModal.luau",
+    "category": "ui",
+    "lines": 140,
+    "summary": "Renders and manages the searchable Memory Match Items Blacklist modal grouped by Memory Match tier with prize icons and live config subscription sync."
+  },
+  {
+    "id": "aH",
+    "name": "Dropdown",
+    "path": "src/ui/Dropdown.luau",
+    "category": "ui",
+    "lines": 536,
+    "summary": "Searchable single- and multi-select dropdown UI component supporting blacklist mode, dynamic value lists, and field/planter/drive icons."
+  },
+  {
+    "id": "aI",
+    "name": "StickerModal",
+    "path": "src/ui/StickerModal.luau",
+    "category": "ui",
+    "lines": 220,
+    "summary": "Searchable and filterable modal grid UI for toggling stacker or discard stickers in config with hover tooltips."
+  },
+  {
+    "id": "aJ",
+    "name": "BloomColors",
+    "path": "src/data/BloomColors.luau",
+    "category": "data",
+    "lines": 16,
+    "summary": "Static list of bloom and petal color names used by priority configuration tabs."
+  },
+  {
+    "id": "aK",
+    "name": "BloomPrioritiesTab",
+    "path": "src/ui/BloomPrioritiesTab.luau",
+    "category": "ui",
+    "lines": 26,
+    "summary": "UI tab builder generating per-color toggle switches and priority sliders for bloom colors."
+  },
+  {
+    "id": "aL",
+    "name": "LobTokens",
+    "path": "src/data/LobTokens.luau",
+    "category": "data",
+    "lines": 25,
+    "summary": "Static list of collectible token definitions with display names and Roblox icon asset IDs for lob priorities."
+  },
+  {
+    "id": "aM",
+    "name": "LobPrioritiesTab",
+    "path": "src/ui/LobPrioritiesTab.luau",
+    "category": "ui",
+    "lines": 27,
+    "summary": "UI tab builder generating per-token toggle switches and priority sliders for token lobs."
+  },
+  {
+    "id": "aN",
+    "name": "PetalPrioritiesTab",
+    "path": "src/ui/PetalPrioritiesTab.luau",
+    "category": "ui",
+    "lines": 26,
+    "summary": "UI tab builder generating per-color toggle switches and priority sliders for petal colors."
+  },
+  {
+    "id": "aO",
+    "name": "BuffConditions",
+    "path": "src/data/BuffConditions.luau",
+    "category": "data",
+    "lines": 14,
+    "summary": "Static list of field buff and token condition options with display titles and config values."
+  },
+  {
+    "id": "aP",
+    "name": "SmileyConditionsTab",
+    "path": "src/ui/SmileyConditionsTab.luau",
+    "category": "ui",
+    "lines": 32,
+    "summary": "Builds the Smiley Conditions UI tab schema with switches and minimum threshold sliders for each smiley condition."
+  },
+  {
+    "id": "aQ",
+    "name": "DupedTokensTab",
+    "path": "src/ui/DupedTokensTab.luau",
+    "category": "ui",
+    "lines": 23,
+    "summary": "Builds the Duped Tokens UI tab with an allowed duped tokens multi-select dropdown populated from the token registry."
+  },
+  {
+    "id": "aR",
+    "name": "FarmingPrioritiesTab",
+    "path": "src/ui/FarmingPrioritiesTab.luau",
+    "category": "ui",
+    "lines": 10,
+    "summary": "Builds the Farming Priorities UI tab containing a text box initialized with default farming priorities."
+  },
+  {
+    "id": "aS",
+    "name": "MemoryMatchBlacklistTab",
+    "path": "src/ui/MemoryMatchBlacklistTab.luau",
+    "category": "ui",
+    "lines": 19,
+    "summary": "Builds the Memory Match Items Blacklist UI tab with blacklisted item dropdowns grouped by game type."
+  },
+  {
+    "id": "aT",
+    "name": "PriorityTokensTab",
+    "path": "src/ui/PriorityTokensTab.luau",
+    "category": "ui",
+    "lines": 25,
+    "summary": "Builds the Priority Tokens UI tab aggregating base, ability, loot, and treat tokens into a multi-select dropdown."
+  },
+  {
+    "id": "aU",
+    "name": "StickersTab",
+    "path": "src/ui/StickersTab.luau",
+    "category": "ui",
+    "lines": 10,
+    "summary": "Builds the Stickers UI tab with multi-select dropdowns for stacker and discard stickers."
+  },
+  {
+    "id": "aV",
+    "name": "PopupModals",
+    "path": "src/ui/PopupModals.luau",
+    "category": "ui",
+    "lines": 36,
+    "summary": "Exports popup modal openers and schema definitions for settings sub-windows such as changelogs, tokens, materials, and smiley conditions."
+  },
+  {
+    "id": "aW",
+    "name": "WindowController",
+    "path": "src/ui/WindowController.luau",
+    "category": "ui",
+    "lines": 75,
+    "summary": "Binds window title, mobile toggle, startup visibility, and popup modal triggers to configuration state change events."
+  },
+  {
+    "id": "aX",
+    "name": "FeatureBootstrap",
+    "path": "src/misc/FeatureBootstrap.luau",
+    "category": "misc",
+    "lines": 12,
+    "summary": "Initializes core feature modules in sequence and returns the window controller setup function."
+  },
+  {
+    "id": "aY",
+    "name": "HomeTab",
+    "path": "src/ui/HomeTab.luau",
+    "category": "ui",
+    "lines": 19,
+    "summary": "Builds the Home UI tab displaying uptime, honey statistics, stats reset button, and credits."
+  },
+  {
+    "id": "aZ",
+    "name": "FarmingTab",
+    "path": "src/ui/FarmingTab.luau",
+    "category": "ui",
+    "lines": 306,
+    "summary": "Builds the Farming UI tab with Features, Tokens, Convert, and Sprouts & Puffs navigation bars and player list lookup."
+  },
+  {
+    "id": "a_",
+    "name": "CombatTab",
+    "path": "src/ui/CombatTab.luau",
+    "category": "ui",
+    "lines": 121,
+    "summary": "Builds the Combat UI tab for stingers, star saw, boss timers, mob farming, Vicious/Windy Bee, amulets, and Beesmas combat."
+  },
+  {
+    "id": "a0",
+    "name": "StandardPlanters",
+    "path": "src/farm/StandardPlanters.luau",
+    "category": "farm",
+    "lines": 14,
+    "summary": "List of 11 standard planters available for quest planting."
+  },
+  {
+    "id": "a1",
+    "name": "QuestsTab",
+    "path": "src/ui/QuestsTab.luau",
+    "category": "ui",
+    "lines": 129,
+    "summary": "UI tab definition for quest automation, quest settings, bear toggles, and bee feeding options."
+  },
+  {
+    "id": "a2",
+    "name": "NectarTypes",
+    "path": "src/misc/NectarTypes.luau",
+    "category": "misc",
+    "lines": 8,
+    "summary": "List of the five nectar types (restored missing `return {` for valid Luau syntax)."
+  },
+  {
+    "id": "a3",
+    "name": "AllPlanters",
+    "path": "src/game/AllPlanters.luau",
+    "category": "game",
+    "lines": 17,
+    "summary": "Complete list of all 14 planters, including Paper, Ticket, Sticker, Festive, and reusable planters."
+  },
+  {
+    "id": "a4",
+    "name": "RewardPlanters",
+    "path": "src/farm/RewardPlanters.luau",
+    "category": "farm",
+    "lines": 12,
+    "summary": "List of 9 reusable planters eligible for monthly wax reward farming."
+  },
+  {
+    "id": "a5",
+    "name": "PlantersTab",
+    "path": "src/ui/PlantersTab.luau",
+    "category": "ui",
+    "lines": 164,
+    "summary": "UI tab definition for planter automation supporting Manual, Nectar, Cycles, and Monthly Rewards modes."
+  },
+  {
+    "id": "a6",
+    "name": "ToysTab",
+    "path": "src/ui/ToysTab.luau",
+    "category": "ui",
+    "lines": 155,
+    "summary": "UI tab definition covering Toys, Field Boosts, Items (Stickers/Dapper Bear Shop), and Crafting sub-navigation bars."
+  },
+  {
+    "id": "a7",
+    "name": "RbcTab",
+    "path": "src/ui/RbcTab.luau",
+    "category": "ui",
+    "lines": 144,
+    "summary": "UI tab definition for Robo Bear Challenge automation, quests, upgrades, equipment, and Cog Amulet settings."
+  },
+  {
+    "id": "a8",
+    "name": "WebhookTab",
+    "path": "src/ui/WebhookTab.luau",
+    "category": "ui",
+    "lines": 38,
+    "summary": "UI tab definition for Discord webhook notifications, graph webhooks, and dashboard settings."
+  },
+  {
+    "id": "a9",
+    "name": "SettingsTab",
+    "path": "src/ui/SettingsTab.luau",
+    "category": "ui",
+    "lines": 82,
+    "summary": "UI tab definition for movement, general settings, auto rejoin, UI customization, and anti-lag options."
+  },
+  {
+    "id": "ba",
+    "name": "ConfigTab",
+    "path": "src/ui/ConfigTab.luau",
+    "category": "ui",
+    "lines": 51,
+    "summary": "UI tab definition for saving/loading configs, autoload username profiles, and clipboard import/export."
+  },
+  {
+    "id": "bb",
+    "name": "TabList",
+    "path": "src/ui/TabList.luau",
+    "category": "ui",
+    "lines": 14,
+    "summary": "Ordered array of UI tab modules registered in the interface."
+  },
+  {
+    "id": "bc",
+    "name": "WindowTitle",
+    "path": "src/ui/WindowTitle.luau",
+    "category": "ui",
+    "lines": 2,
+    "summary": "Main window title string"
+  },
+  {
+    "id": "bd",
+    "name": "NotificationTemplate",
+    "path": "src/ui/NotificationTemplate.luau",
+    "category": "ui",
+    "lines": 116,
+    "summary": "Builds and clones Roblox notification card templates and action buttons using the shared UI theme. (Also stripped a stray bundler boundary prefix at line 1 for valid Luau syntax.)"
+  },
+  {
+    "id": "be",
+    "name": "NotificationManager",
+    "path": "src/ui/NotificationManager.luau",
+    "category": "ui",
+    "lines": 111,
+    "summary": "Creates and manages toast notifications with type-colored progress bars, countdown timers, action callbacks, and manual dismissal."
+  },
+  {
+    "id": "bf",
+    "name": "ConsoleUI",
+    "path": "src/ui/ConsoleUI.luau",
+    "category": "ui",
+    "lines": 76,
+    "summary": "Constructs the Atlas Console frame, scrolling log container, Copy/Clear control buttons, and cached RichText log label template."
+  },
+  {
+    "id": "bg",
+    "name": "TableSerializer",
+    "path": "src/ui/TableSerializer.luau",
+    "category": "ui",
+    "lines": 273,
+    "summary": "Serializes Luau tables, functions, Instances, and Roblox datatypes into indented strings with optional RichText color highlighting and cycle detection."
+  },
+  {
+    "id": "bh",
+    "name": "ConsoleLogger",
+    "path": "src/ui/ConsoleLogger.luau",
+    "category": "ui",
+    "lines": 226,
+    "summary": "Manages pooled console log labels, Log/Warn/Error/Table/Status formatting, auto-scroll tracking, log rotation, and clipboard copying."
+  },
+  {
+    "id": "bi",
+    "name": "ConsoleWindow",
+    "path": "src/ui/ConsoleWindow.luau",
+    "category": "ui",
+    "lines": 49,
+    "summary": "Initializes the toggleable Atlas Console window, binds Copy/Clear buttons, positions the panel relative to an anchor frame, and exposes the logger API."
+  },
+  {
+    "id": "bj",
+    "name": "UiTab",
+    "path": "src/ui/UiTab.luau",
+    "category": "ui",
+    "lines": 365,
+    "summary": "Creates and manages window tabs, scrolling columns, responsive desktop/mobile layouts, and navigation filter groups."
+  },
+  {
+    "id": "bk",
+    "name": "SearchComponents",
+    "path": "src/ui/SearchComponents.luau",
+    "category": "ui",
+    "lines": 125,
+    "summary": "Builds the search input box/status label and clones search result button templates."
+  },
+  {
+    "id": "bl",
+    "name": "UiSearch",
+    "path": "src/ui/UiSearch.luau",
+    "category": "ui",
+    "lines": 259,
+    "summary": "Implements the menu search tab with live query filtering, Tab/Shift+Tab result cycling, and result navigation."
+  },
+  {
+    "id": "bm",
+    "name": "UiToggleButton",
+    "path": "src/ui/UiToggleButton.luau",
+    "category": "ui",
+    "lines": 69,
+    "summary": "Creates a draggable top-bar toggle button that hides and restores visible menu GUI objects on tap."
+  },
+  {
+    "id": "bn",
+    "name": "SearchHighlight",
+    "path": "src/ui/SearchHighlight.luau",
+    "category": "ui",
+    "lines": 27,
+    "summary": "Applies a temporary border UIStroke highlight to a target GUI element and fades it out after 0.9 seconds."
+  },
+  {
+    "id": "bo",
+    "name": "UiSpacer",
+    "path": "src/ui/UiSpacer.luau",
+    "category": "ui",
+    "lines": 20,
+    "summary": "Clones and parents a transparent vertical spacer Frame with configurable height into a UI container."
+  },
+  {
+    "id": "bp",
+    "name": "TextBox",
+    "path": "src/ui/TextBox.luau",
+    "category": "ui",
+    "lines": 124,
+    "summary": "Creates a reusable TextBox UI control with numeric parsing, private-value masking, config update binding, ShowIf visibility binding, and optional indentation."
+  },
+  {
+    "id": "bq",
+    "name": "ColorPicker",
+    "path": "src/ui/ColorPicker.luau",
+    "category": "ui",
+    "lines": 234,
+    "summary": "Creates an interactive HSV color wheel, brightness slider, and Hex/RGB input popup UI control with Reset support and config synchronization."
+  },
+  {
+    "id": "br",
+    "name": "UiBuilder",
+    "path": "src/ui/UiBuilder.luau",
+    "category": "ui",
+    "lines": 235,
+    "summary": "Builds tabs, sections, navbar groups, and UI controls from config definitions and returns searchable entries with scroll-and-highlight navigation."
+  },
+  {
+    "id": "bs",
+    "name": "MainWindow",
+    "path": "src/ui/MainWindow.luau",
+    "category": "ui",
+    "lines": 161,
+    "summary": "Initializes the main Atlas ScreenGui window, tab sidebar, console, search overlay, mobile toggle, notifications, and keyboard shortcuts."
+  },
+  {
+    "id": "bt",
+    "name": "Shutdown",
+    "path": "src/core/Shutdown.luau",
+    "category": "core",
+    "lines": 37,
+    "summary": "Deactivates runtime state, closes the UI, disconnects signals, cancels tasks, destroys the flight gyro, restores hooked functions, and clears _G.atlas."
+  },
+  {
+    "id": "bu",
+    "name": "ShopLocations",
+    "path": "src/game/ShopLocations.luau",
+    "category": "game",
+    "lines": 24,
+    "summary": "Exports a lookup table of Vector3 map coordinates for in-game shops."
+  },
+  {
+    "id": "bv",
+    "name": "TransportDuration",
+    "path": "src/game/TransportDuration.luau",
+    "category": "game",
+    "lines": 15,
+    "summary": "Calculates travel duration based on transport type (portals, cannons, slingshot, or default), distance, and multiplier."
+  },
+  {
+    "id": "bw",
+    "name": "Pathfinder",
+    "path": "src/game/Pathfinder.luau",
+    "category": "game",
+    "lines": 215,
+    "summary": "Implements an A* and Dijkstra min-heap pathfinder over the navigation node graph, supporting blocked nodes/edges and custom edge travel costs."
+  },
+  {
+    "id": "bx",
+    "name": "PathBlockFilter",
+    "path": "src/game/PathBlockFilter.luau",
+    "category": "game",
+    "lines": 79,
+    "summary": "Evaluates conditional navigation locks (Requires35Bees and RequiresDecorationsDestroyed) to produce blocked edges and nodes for the pathfinder."
+  },
+  {
+    "id": "by",
+    "name": "ToyActivator",
+    "path": "src/game/ToyActivator.luau",
+    "category": "game",
+    "lines": 34,
+    "summary": "Walks to a named toy's platform in workspace.Toys and activates its button if it is not on red cooldown."
+  },
+  {
+    "id": "bz",
+    "name": "RedCannonTravel",
+    "path": "src/game/RedCannonTravel.luau",
+    "category": "game",
+    "lines": 46,
+    "summary": "Launches the player using the Red Cannon toy, optionally deploys the glider to steer toward the destination, and waits until landing."
+  },
+  {
+    "id": "bA",
+    "name": "BlueFlowerJump",
+    "path": "src/game/BlueFlowerJump.luau",
+    "category": "game",
+    "lines": 32,
+    "summary": "Navigates to and jumps across Blue Flower 5 (or walks through its cleared spot if missing) before continuing to the target position."
+  },
+  {
+    "id": "bB",
+    "name": "GliderNavigation",
+    "path": "src/misc/GliderNavigation.luau",
+    "category": "misc",
+    "lines": 487,
+    "summary": "Optimizes walking routes with glider shortcuts using physics trajectory estimation and executes mid-air glider flights."
+  },
+  {
+    "id": "bC",
+    "name": "DiamondGliderRoutes",
+    "path": "src/misc/DiamondGliderRoutes.luau",
+    "category": "misc",
+    "lines": 16,
+    "summary": "Provides glider-only movement handlers for Diamond1, Diamond2, Diamond3, and DiamondGlider path segments."
+  },
+  {
+    "id": "bD",
+    "name": "DropActions",
+    "path": "src/misc/DropActions.luau",
+    "category": "misc",
+    "lines": 39,
+    "summary": "Handles DropWait, TunnelBearDrop ledge descent, and Night jump movement transitions."
+  },
+  {
+    "id": "bE",
+    "name": "JumpActions",
+    "path": "src/misc/JumpActions.luau",
+    "category": "misc",
+    "lines": 64,
+    "summary": "Implements character Reset, MultiJump, and CoconutJump movement helpers."
+  },
+  {
+    "id": "bF",
+    "name": "TravelActionRouter",
+    "path": "src/farm/TravelActionRouter.luau",
+    "category": "farm",
+    "lines": 72,
+    "summary": "Dispatches named navigation actions to glider, drop, jump, King Beetle, cannon launch, or portal/slingshot handlers."
+  },
+  {
+    "id": "bG",
+    "name": "SpatialKdTree",
+    "path": "src/data/SpatialKdTree.luau",
+    "category": "data",
+    "lines": 95,
+    "summary": "Constructs and queries a 3D KD-tree for nearest-point lookup with optional raycast occlusion and ID exclusion filters."
+  },
+  {
+    "id": "bH",
+    "name": "NavNodes",
+    "path": "src/data/NavNodes.luau",
+    "category": "data",
+    "lines": 3464,
+    "summary": "3D Vector3 navigation node coordinates"
+  },
+  {
+    "id": "bI",
+    "name": "PathNodeFinder",
+    "path": "src/misc/PathNodeFinder.luau",
+    "category": "misc",
+    "lines": 76,
+    "summary": "Finds unobstructed navigation nodes via KD-tree or linear search and checks world obstacle raycasts."
+  },
+  {
+    "id": "bJ",
+    "name": "NavEdges",
+    "path": "src/data/NavEdges.luau",
+    "category": "data",
+    "lines": 29072,
+    "summary": "Navigation graph adjacency edges"
+  },
+  {
+    "id": "bK",
+    "name": "BlockedPathEdges",
+    "path": "src/data/BlockedPathEdges.luau",
+    "category": "data",
+    "lines": 60,
+    "summary": "Static table of restricted pathfinding graph edges gated by decoration removal or 35-bee access."
+  },
+  {
+    "id": "bL",
+    "name": "BlockedPathNodes",
+    "path": "src/data/BlockedPathNodes.luau",
+    "category": "data",
+    "lines": 9,
+    "summary": "Static list of pathfinding graph node IDs that require decorations to be destroyed."
+  },
+  {
+    "id": "bM",
+    "name": "CannonGraphEdges",
+    "path": "src/data/CannonGraphEdges.luau",
+    "category": "data",
+    "lines": 111,
+    "summary": "Pathfinding graph edge table mapping node IDs to cannon, portal, slingshot, and field launch actions."
+  },
+  {
+    "id": "bN",
+    "name": "JumpShortcutEdges",
+    "path": "src/data/JumpShortcutEdges.luau",
+    "category": "data",
+    "lines": 93,
+    "summary": "Pathfinding graph edge table mapping node pairs to jump shortcut labels."
+  },
+  {
+    "id": "bO",
+    "name": "Pathfinder_bO",
+    "path": "src/game/Pathfinder_bO.luau",
+    "category": "game",
+    "lines": 178,
+    "summary": "Computes A* paths over the map graph with optional cannon and jump shortcut edges, and executes routes with glider support."
+  },
+  {
+    "id": "bP",
+    "name": "MovementController",
+    "path": "src/game/MovementController.luau",
+    "category": "game",
+    "lines": 242,
+    "summary": "Provides high-level character movement, Gummy Lair entry and exit handling, and particle/token farming loops."
+  },
+  {
+    "id": "bQ",
+    "name": "HiveClaimer",
+    "path": "src/game/HiveClaimer.luau",
+    "category": "game",
+    "lines": 84,
+    "summary": "Locates an unclaimed honeycomb hive (respecting _G.hive and _G.disable_hive) and claims it for the local player."
+  },
+  {
+    "id": "bR",
+    "name": "ItemCleanupLoop",
+    "path": "src/farm/ItemCleanupLoop.luau",
+    "category": "farm",
+    "lines": 135,
+    "summary": "Registers an anti-AFK Idled listener and runs a background loop that expires timed field items, tokens, flames, cogsaws, and petals."
+  },
+  {
+    "id": "bS",
+    "name": "AutoRejoin",
+    "path": "src/core/AutoRejoin.luau",
+    "category": "core",
+    "lines": 271,
+    "summary": "Handles disconnect detection, disconnect webhook alerts, private server link validation/joining, and exponential-backoff auto-rejoin with public fallback."
+  },
+  {
+    "id": "bT",
+    "name": "MonsterTracker",
+    "path": "src/farm/MonsterTracker.luau",
+    "category": "farm",
+    "lines": 192,
+    "summary": "Monitors workspace.Monsters to track bosses, Mondo Chick, Vicious Bee, Aphids, event mobs, and field enemies while updating task flags."
+  },
+  {
+    "id": "bU",
+    "name": "ParticleTracker",
+    "path": "src/farm/ParticleTracker.luau",
+    "category": "farm",
+    "lines": 81,
+    "summary": "Monitors workspace.Particles for WarningDisk hazards, Guiding Stars, and DustBunnyInstance fuzz bombs to update tracking tables and cancel tasks."
+  },
+  {
+    "id": "bV",
+    "name": "GummyBeeAlertHook",
+    "path": "src/misc/GummyBeeAlertHook.luau",
+    "category": "misc",
+    "lines": 39,
+    "summary": "Hooks ReceiveAlert to record when Gummy Bee wants gumdrops and clears the state once the player leaves the claimer platform."
+  },
+  {
+    "id": "bW",
+    "name": "MonsterEventHook",
+    "path": "src/farm/MonsterEventHook.luau",
+    "category": "farm",
+    "lines": 34,
+    "summary": "Hooks ServerMonsterEvent to record monster spawner KillTime values and suppress Damage events when hide_main is enabled."
+  },
+  {
+    "id": "bX",
+    "name": "DisableMovementHook",
+    "path": "src/misc/DisableMovementHook.luau",
+    "category": "misc",
+    "lines": 18,
+    "summary": "Hooks CameraTools.DisablePlayerMovement to set Context.Cancelled before invoking the original function."
+  },
+  {
+    "id": "bY",
+    "name": "LocalFxHook",
+    "path": "src/game/LocalFxHook.luau",
+    "category": "game",
+    "lines": 345,
+    "summary": "Hooks LocalFX client events to track active field effects (showers, petals, lobs, bubbles, cog saws, coconuts, precise targets, flames, puffshroom spores) and suppress configured particle effects."
+  },
+  {
+    "id": "bZ",
+    "name": "CollectibleHook",
+    "path": "src/game/CollectibleHook.luau",
+    "category": "game",
+    "lines": 138,
+    "summary": "Hooks CollectibleEvent to classify spawned field tokens into priority, buff, treat, token-link, sticker, and item buckets, remove collected tokens, and optionally hide rendered tokens."
+  },
+  {
+    "id": "b_",
+    "name": "FeatureBootstrap_b_",
+    "path": "src/misc/FeatureBootstrap_b_.luau",
+    "category": "misc",
+    "lines": 25,
+    "summary": "Bootstraps and initializes feature modules, hooks, and server connection handlers during startup."
+  },
+  {
+    "id": "b0",
+    "name": "FormatUtils",
+    "path": "src/misc/FormatUtils.luau",
+    "category": "misc",
+    "lines": 36,
+    "summary": "Provides number abbreviation formatting (FormatNum) with magnitude suffixes and duration formatting (FormatTime) as HH:MM:SS."
+  },
+  {
+    "id": "b1",
+    "name": "SessionStatsTracker",
+    "path": "src/misc/SessionStatsTracker.luau",
+    "category": "misc",
+    "lines": 92,
+    "summary": "Tracks session uptime, server uptime, total session honey, hourly honey rate, and rolling last-hour honey, updating home UI labels every second and supporting stat resets."
+  },
+  {
+    "id": "b2",
+    "name": "AutoDigController",
+    "path": "src/misc/AutoDigController.luau",
+    "category": "misc",
+    "lines": 44,
+    "summary": "Manages the automatic collector digging loop and sprinkler task cancellation in response to autofarm configuration changes."
+  },
+  {
+    "id": "b3",
+    "name": "NectarFields",
+    "path": "src/farm/NectarFields.luau",
+    "category": "farm",
+    "lines": 10,
+    "summary": "Defines the mapping from each nectar type (Comforting, Motivating, Satisfying, Refreshing, Invigorating) to its associated fields."
+  },
+  {
+    "id": "b4",
+    "name": "PlanterManager",
+    "path": "src/game/PlanterManager.luau",
+    "category": "game",
+    "lines": 180,
+    "summary": "Persists planter state to disk, queries nectar durations, checks field/planter availability, and selects optimal planters and fields based on growth and nectar multipliers."
+  },
+  {
+    "id": "b5",
+    "name": "FarmRunner",
+    "path": "src/farm/FarmRunner.luau",
+    "category": "farm",
+    "lines": 162,
+    "summary": "Executes the main autofarm task queue and fallback tasks with error rate-limiting and respawn handling."
+  },
+  {
+    "id": "b6",
+    "name": "PlanterHarvester",
+    "path": "src/farm/PlanterHarvester.luau",
+    "category": "farm",
+    "lines": 181,
+    "summary": "Evaluates planter growth thresholds, navigates to harvest ready planters, and collects dropped tokens and stickers."
+  },
+  {
+    "id": "b7",
+    "name": "PlanterDeployer",
+    "path": "src/farm/PlanterDeployer.luau",
+    "category": "farm",
+    "lines": 65,
+    "summary": "Checks active planter capacity and navigates to target fields to plant specified planters."
+  },
+  {
+    "id": "b8",
+    "name": "PlanterItemRules",
+    "path": "src/data/PlanterItemRules.luau",
+    "category": "data",
+    "lines": 68,
+    "summary": "Lookup table mapping quest item rewards to preferred planter types and target fields."
+  },
+  {
+    "id": "b9",
+    "name": "QuestPlanters",
+    "path": "src/farm/QuestPlanters.luau",
+    "category": "farm",
+    "lines": 191,
+    "summary": "Matches active planters against quest objectives and handles quest-driven harvesting and planting."
+  },
+  {
+    "id": "ca",
+    "name": "PlanterTimerFormatter",
+    "path": "src/ui/PlanterTimerFormatter.luau",
+    "category": "ui",
+    "lines": 98,
+    "summary": "Computes remaining planter harvest time or growth percentage and formats display strings."
+  },
+  {
+    "id": "cb",
+    "name": "PlanterTimerLoop",
+    "path": "src/ui/PlanterTimerLoop.luau",
+    "category": "ui",
+    "lines": 27,
+    "summary": "Runs a background loop every second to update the three UI planter timer display events."
+  },
+  {
+    "id": "cc",
+    "name": "VisualOptimizer",
+    "path": "src/game/VisualOptimizer.luau",
+    "category": "game",
+    "lines": 193,
+    "summary": "Strips part materials/reflectance, decals, textures, particle emitters, and map/hive decorations when hide_textures or hide_decorations config options are enabled."
+  },
+  {
+    "id": "cd",
+    "name": "InitRunner",
+    "path": "src/misc/InitRunner.luau",
+    "category": "misc",
+    "lines": 4,
+    "summary": "Retrieves and invokes the function returned by module a.ai() and returns nil."
+  },
+  {
+    "id": "ce",
+    "name": "PlaceholderCe",
+    "path": "src/misc/PlaceholderCe.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Empty placeholder module returning nil."
+  },
+  {
+    "id": "cf",
+    "name": "MemoryMatchSolver",
+    "path": "src/game/MemoryMatchSolver.luau",
+    "category": "game",
+    "lines": 298,
+    "summary": "Automates the Memory Match minigame by reading MemoryMatchManager state, matching revealed non-blacklisted tiles, picking unrevealed tiles, and reporting rewards."
+  },
+  {
+    "id": "cg",
+    "name": "MenuTaskHandler",
+    "path": "src/ui/MenuTaskHandler.luau",
+    "category": "ui",
+    "lines": 90,
+    "summary": "Registers and enables the \"menus\" background task to trigger NPC dialog handling and Memory Match solving when their respective GUIs are visible."
+  },
+  {
+    "id": "ch",
+    "name": "PlaceholderCh",
+    "path": "src/misc/PlaceholderCh.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Empty placeholder module returning nil."
+  },
+  {
+    "id": "ci",
+    "name": "PlaceholderCi",
+    "path": "src/misc/PlaceholderCi.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Empty placeholder module returning nil."
+  },
+  {
+    "id": "cj",
+    "name": "PlaceholderCj",
+    "path": "src/misc/PlaceholderCj.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Empty placeholder module returning nil."
+  },
+  {
+    "id": "ck",
+    "name": "PlaceholderCk",
+    "path": "src/misc/PlaceholderCk.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Empty placeholder module returning nil."
+  },
+  {
+    "id": "cl",
+    "name": "PlaceholderCl",
+    "path": "src/misc/PlaceholderCl.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Empty placeholder module returning nil."
+  },
+  {
+    "id": "cm",
+    "name": "PlaceholderCm",
+    "path": "src/misc/PlaceholderCm.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Empty placeholder module returning nil."
+  },
+  {
+    "id": "cn",
+    "name": "PlaceholderCn",
+    "path": "src/misc/PlaceholderCn.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Empty placeholder module returning nil."
+  },
+  {
+    "id": "co",
+    "name": "PlaceholderCo",
+    "path": "src/misc/PlaceholderCo.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Unused stub module returning nil."
+  },
+  {
+    "id": "cp",
+    "name": "PlaceholderCp",
+    "path": "src/misc/PlaceholderCp.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Unused stub module returning nil."
+  },
+  {
+    "id": "cq",
+    "name": "PlaceholderCq",
+    "path": "src/misc/PlaceholderCq.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Unused stub module returning nil."
+  },
+  {
+    "id": "cr",
+    "name": "SproutTask",
+    "path": "src/farm/SproutTask.luau",
+    "category": "farm",
+    "lines": 281,
+    "summary": "Automated sprout task that selects, farms, loots, and plants sprouts using Magic Beans according to day/night and field filters."
+  },
+  {
+    "id": "cs",
+    "name": "PuffshroomTask",
+    "path": "src/farm/PuffshroomTask.luau",
+    "category": "farm",
+    "lines": 162,
+    "summary": "Automated puffshroom task that prioritizes, farms, and loots puffshrooms and navigates toward nearby puffshroom spores."
+  },
+  {
+    "id": "ct",
+    "name": "PassiveInterruptTask",
+    "path": "src/farm/PassiveInterruptTask.luau",
+    "category": "farm",
+    "lines": 30,
+    "summary": "Interrupt task that flags passive aura usage when Scorching Star, Pop Star, or Gummy Star auras are active in the farming field."
+  },
+  {
+    "id": "cu",
+    "name": "PlaceholderCu",
+    "path": "src/misc/PlaceholderCu.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Unused stub module returning nil."
+  },
+  {
+    "id": "cv",
+    "name": "HiveNectarRequirements",
+    "path": "src/data/HiveNectarRequirements.luau",
+    "category": "data",
+    "lines": 26,
+    "summary": "Static lookup table defining minimum nectar hour targets for Blue, Red, and White hive colors."
+  },
+  {
+    "id": "cw",
+    "name": "NectarPlanterStrategy",
+    "path": "src/farm/NectarPlanterStrategy.luau",
+    "category": "farm",
+    "lines": 140,
+    "summary": "Planter strategy module that validates settings, harvests ready planters, and plants based on nectar priority and hour minimums."
+  },
+  {
+    "id": "cx",
+    "name": "CyclePlanterStrategy",
+    "path": "src/farm/CyclePlanterStrategy.luau",
+    "category": "farm",
+    "lines": 141,
+    "summary": "Planter strategy module that manages sequential multi-cycle planter configurations for validation, harvesting, and planting."
+  },
+  {
+    "id": "cy",
+    "name": "ManualPlanterStrategy",
+    "path": "src/farm/ManualPlanterStrategy.luau",
+    "category": "farm",
+    "lines": 99,
+    "summary": "Planter strategy module that validates, harvests, and rotates field assignments across three manually configured planter slots."
+  },
+  {
+    "id": "cz",
+    "name": "AutoPlanters",
+    "path": "src/farm/AutoPlanters.luau",
+    "category": "farm",
+    "lines": 146,
+    "summary": "Schedules and runs the passive planters task, coordinating quest planters with Nectar, Cycles, and Manual planter modes and resetting tasks on config changes."
+  },
+  {
+    "id": "cA",
+    "name": "QuestClaimer",
+    "path": "src/game/QuestClaimer.luau",
+    "category": "game",
+    "lines": 162,
+    "summary": "Schedules and executes passive NPC quest starting and claiming when bee count, gate, and event phase requirements are met."
+  },
+  {
+    "id": "cB",
+    "name": "PlaceholderCB",
+    "path": "src/misc/PlaceholderCB.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Empty placeholder module returning nil."
+  },
+  {
+    "id": "cC",
+    "name": "PlaceholderCC",
+    "path": "src/misc/PlaceholderCC.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Empty placeholder module returning nil."
+  },
+  {
+    "id": "cD",
+    "name": "PlaceholderCD",
+    "path": "src/misc/PlaceholderCD.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Empty placeholder module returning nil."
+  },
+  {
+    "id": "cE",
+    "name": "PlaceholderCE",
+    "path": "src/misc/PlaceholderCE.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Empty placeholder module returning nil."
+  },
+  {
+    "id": "cF",
+    "name": "WindShrine",
+    "path": "src/game/WindShrine.luau",
+    "category": "game",
+    "lines": 78,
+    "summary": "Resolves donatable Wind Shrine items, computes shrine cooldowns, performs donations, and notifies current Windy Bee favor."
+  },
+  {
+    "id": "cG",
+    "name": "ToyRunner",
+    "path": "src/game/ToyRunner.luau",
+    "category": "game",
+    "lines": 374,
+    "summary": "Checks toy unlock requirements and cooldowns and automates interacting with world toys, dispensers, Wind Shrine, Sticker Printer, Memory Match, and Sprout Summoner."
+  },
+  {
+    "id": "cH",
+    "name": "GingerbreadChecker",
+    "path": "src/game/GingerbreadChecker.luau",
+    "category": "game",
+    "lines": 38,
+    "summary": "Checks Gingerbread House build requirements and playtime cooldown to notify how many Gingerbread Bears are ready and when the next one arrives."
+  },
+  {
+    "id": "cI",
+    "name": "ToyScheduler",
+    "path": "src/game/ToyScheduler.luau",
+    "category": "game",
+    "lines": 253,
+    "summary": "Schedules and executes passive toy, dispenser, memory match, sticker printer, and wind shrine tasks with failure backoff and config change listeners."
+  },
+  {
+    "id": "cJ",
+    "name": "EmptyModuleCJ",
+    "path": "src/misc/EmptyModuleCJ.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Empty placeholder module returning nil."
+  },
+  {
+    "id": "cK",
+    "name": "EmptyModuleCK",
+    "path": "src/misc/EmptyModuleCK.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Empty placeholder module returning nil."
+  },
+  {
+    "id": "cL",
+    "name": "EmptyModuleCL",
+    "path": "src/misc/EmptyModuleCL.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Empty placeholder module returning nil."
+  },
+  {
+    "id": "cM",
+    "name": "EmptyModuleCM",
+    "path": "src/misc/EmptyModuleCM.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Empty placeholder module returning nil."
+  },
+  {
+    "id": "cN",
+    "name": "EmptyModuleCN",
+    "path": "src/misc/EmptyModuleCN.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Empty placeholder module returning nil."
+  },
+  {
+    "id": "cO",
+    "name": "FollowPlayerTask",
+    "path": "src/farm/FollowPlayerTask.luau",
+    "category": "farm",
+    "lines": 57,
+    "summary": "Tracks a configured target player's field position and triggers farming in that field while respecting field blacklists and sprinkler-only options."
+  },
+  {
+    "id": "cP",
+    "name": "EmptyModuleCP",
+    "path": "src/misc/EmptyModuleCP.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Empty placeholder module returning nil."
+  },
+  {
+    "id": "cQ",
+    "name": "FieldWindsTask",
+    "path": "src/game/FieldWindsTask.luau",
+    "category": "game",
+    "lines": 66,
+    "summary": "Evaluates active field wind buffs across allowed fields and switches farming to the field with the highest wind combo and remaining duration."
+  },
+  {
+    "id": "cR",
+    "name": "EmptyModuleCR",
+    "path": "src/misc/EmptyModuleCR.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Empty placeholder module returning nil."
+  },
+  {
+    "id": "cS",
+    "name": "EmptyModuleCS",
+    "path": "src/misc/EmptyModuleCS.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Empty placeholder module returning nil."
+  },
+  {
+    "id": "cT",
+    "name": "EmptyModuleCT",
+    "path": "src/misc/EmptyModuleCT.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Empty placeholder module returning nil."
+  },
+  {
+    "id": "cU",
+    "name": "PlanterFieldTask",
+    "path": "src/farm/PlanterFieldTask.luau",
+    "category": "farm",
+    "lines": 34,
+    "summary": "Registers the planter_field task to locate growing planters matching the configured method and farm their field."
+  },
+  {
+    "id": "cV",
+    "name": "PetalColorFields",
+    "path": "src/farm/PetalColorFields.luau",
+    "category": "farm",
+    "lines": 17,
+    "summary": "Lookup table mapping petal colors to ordered lists of matching flower field names."
+  },
+  {
+    "id": "cW",
+    "name": "AutoQuestTask",
+    "path": "src/farm/AutoQuestTask.luau",
+    "category": "farm",
+    "lines": 160,
+    "summary": "Registers the quests task to resolve target fields and task flags for active quests and react to quest config changes."
+  },
+  {
+    "id": "cX",
+    "name": "EmptyModule",
+    "path": "src/misc/EmptyModule.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Placeholder no-op module returning nil."
+  },
+  {
+    "id": "cY",
+    "name": "SetFieldTask",
+    "path": "src/farm/SetFieldTask.luau",
+    "category": "farm",
+    "lines": 20,
+    "summary": "Registers and enables the set_field task to switch to the configured farming field and update status."
+  },
+  {
+    "id": "cZ",
+    "name": "GearEquipper",
+    "path": "src/misc/GearEquipper.luau",
+    "category": "misc",
+    "lines": 98,
+    "summary": "Provides Equip helper to navigate to gear shops or HQs and equip owned masks or collectors with retry cooldowns."
+  },
+  {
+    "id": "c_",
+    "name": "InstantConverter",
+    "path": "src/farm/InstantConverter.luau",
+    "category": "farm",
+    "lines": 123,
+    "summary": "Provides GetBagPercentage and Run to convert pollen instantly using Honey Wreath, Micro-Converters, or Ticket Converters."
+  },
+  {
+    "id": "c0",
+    "name": "ConvertTask",
+    "path": "src/game/ConvertTask.luau",
+    "category": "game",
+    "lines": 322,
+    "summary": "Registers and enables the convert task handling hive balloon and honey conversion, whirligig/reset travel, and field instant items."
+  },
+  {
+    "id": "c1",
+    "name": "MaskTask",
+    "path": "src/farm/MaskTask.luau",
+    "category": "farm",
+    "lines": 25,
+    "summary": "Registers the mask task to keep the configured default mask equipped and cancel when honey mask conversion is active."
+  },
+  {
+    "id": "c2",
+    "name": "MoveToFieldTask",
+    "path": "src/farm/MoveToFieldTask.luau",
+    "category": "farm",
+    "lines": 43,
+    "summary": "Registers and enables the move_to_field task to pathfind the character to the active target field."
+  },
+  {
+    "id": "c3",
+    "name": "MinimalContextHelper",
+    "path": "src/farm/MinimalContextHelper.luau",
+    "category": "farm",
+    "lines": 14,
+    "summary": "Helper function that initializes a context Avoid table and enables skip flags for non-essential farming steps."
+  },
+  {
+    "id": "c4",
+    "name": "AvoidMondo",
+    "path": "src/farm/AvoidMondo.luau",
+    "category": "farm",
+    "lines": 51,
+    "summary": "Registers the avoid_mondo farm task that avoids Mondo Chick in Mountain Top Field and optionally activates Stingers or Star Saw."
+  },
+  {
+    "id": "c5",
+    "name": "AvoidSnail",
+    "path": "src/farm/AvoidSnail.luau",
+    "category": "farm",
+    "lines": 64,
+    "summary": "Registers the avoid_snail farm task that tracks the local player's Stump Snail in Stump Field, sets avoidance radius, and optionally activates Stingers or Star Saw."
+  },
+  {
+    "id": "c6",
+    "name": "AvoidVicious",
+    "path": "src/farm/AvoidVicious.luau",
+    "category": "farm",
+    "lines": 37,
+    "summary": "Registers the avoid_vicious farm task that copies avoidance targets and sets origin/range around Vicious Bee and WaitingThorn in the current field."
+  },
+  {
+    "id": "c7",
+    "name": "AvoidAphid",
+    "path": "src/farm/AvoidAphid.luau",
+    "category": "farm",
+    "lines": 42,
+    "summary": "Registers the avoid_aphid farm task that tracks an Aphid in the current field and sets avoidance radius and farming origin around it."
+  },
+  {
+    "id": "c8",
+    "name": "PlaceholderC8",
+    "path": "src/misc/PlaceholderC8.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Empty placeholder module returning nil."
+  },
+  {
+    "id": "c9",
+    "name": "PathAvoidanceCheck",
+    "path": "src/misc/PathAvoidanceCheck.luau",
+    "category": "misc",
+    "lines": 42,
+    "summary": "Checks whether the 3D line segment between two positions intersects any spherical avoidance zone outside the start position."
+  },
+  {
+    "id": "da",
+    "name": "MoveToActiveTarget",
+    "path": "src/misc/MoveToActiveTarget.luau",
+    "category": "misc",
+    "lines": 59,
+    "summary": "Moves the character horizontally toward an active target position until within range or stuck, then waits until the target expires or the task is cancelled."
+  },
+  {
+    "id": "db",
+    "name": "ComboCoconut",
+    "path": "src/farm/ComboCoconut.luau",
+    "category": "farm",
+    "lines": 70,
+    "summary": "Registers the combo farm task that catches Combo Coconuts in the current field while respecting avoidance zones and Coconut Combo stack limits."
+  },
+  {
+    "id": "dc",
+    "name": "PlaceholderDc",
+    "path": "src/misc/PlaceholderDc.luau",
+    "category": "misc",
+    "lines": 2,
+    "summary": "Empty placeholder module returning nil."
+  },
+  {
+    "id": "dd",
+    "name": "SprinklerPlacer",
+    "path": "src/farm/SprinklerPlacer.luau",
+    "category": "farm",
+    "lines": 102,
+    "summary": "Registers the sprinklers farm task that places the equipped sprinkler pattern in the current field via PlayerActivesCommand."
+  },
+  {
+    "id": "de",
+    "name": "MaterialsTask",
+    "path": "src/farm/MaterialsTask.luau",
+    "category": "farm",
+    "lines": 26,
+    "summary": "Registers the materials farm task for automatic material/gumdrop usage and cancels it when the materials setting changes."
+  },
+  {
+    "id": "df",
+    "name": "WithinRangeXZ",
+    "path": "src/misc/WithinRangeXZ.luau",
+    "category": "misc",
+    "lines": 14,
+    "summary": "Checks whether a position lies within a given horizontal XZ radius of an origin position."
+  },
+  {
+    "id": "dg",
+    "name": "XFlameTask",
+    "path": "src/farm/XFlameTask.luau",
+    "category": "farm",
+    "lines": 171,
+    "summary": "Registers the xflame farm task to cluster around field flames during Scorching Star Aura while refreshing Precision stacks when needed."
+  },
+  {
+    "id": "dh",
+    "name": "XFlameLineupTask",
+    "path": "src/farm/XFlameLineupTask.luau",
+    "category": "farm",
+    "lines": 96,
+    "summary": "Registers the xflame_lineup farm task to set X-Flame range/origin and position on nearby Precise targets when Scorching Star / X-Flame thresholds are met."
+  },
+  {
+    "id": "di",
+    "name": "PreciseAvoidTask",
+    "path": "src/farm/PreciseAvoidTask.luau",
+    "category": "farm",
+    "lines": 137,
+    "summary": "Registers the precise_avoid farm task to pick optimal Precise targets and mark non-target Precise points in the Avoid map to preserve Precision marks."
+  },
+  {
+    "id": "dj",
+    "name": "PreciseMaintainTask",
+    "path": "src/farm/PreciseMaintainTask.luau",
+    "category": "farm",
+    "lines": 25,
+    "summary": "Registers the precise_maintain farm task to invoke the fallback precise task when Precision stacks are about to expire."
+  },
+  {
+    "id": "dk",
+    "name": "ParticleChainPlanner",
+    "path": "src/misc/ParticleChainPlanner.luau",
+    "category": "misc",
+    "lines": 143,
+    "summary": "Plans and executes optimal multi-catch chains for falling field particles using dynamic programming over arrival and expiration times."
+  },
+  {
+    "id": "dl",
+    "name": "ShowersTask",
+    "path": "src/farm/ShowersTask.luau",
+    "category": "farm",
+    "lines": 22,
+    "summary": "Registers the showers farm task to collect falling Shower stars in the active field via the particle chain planner."
+  },
+  {
+    "id": "dm",
+    "name": "FieldNavGrid",
+    "path": "src/misc/FieldNavGrid.luau",
+    "category": "misc",
+    "lines": 165,
+    "summary": "Builds a 2D navigation waypoint grid and adjacency graph over a field while filtering out obstacle avoid zones and bridging border nodes."
+  },
+  {
+    "id": "dn",
+    "name": "FieldNavCache",
+    "path": "src/farm/FieldNavCache.luau",
+    "category": "farm",
+    "lines": 67,
+    "summary": "Caches the generated field navigation grid and invalidates it when field bounds or avoid target positions change."
+  },
+  {
+    "id": "dp",
+    "name": "PreciseTask",
+    "path": "src/farm/PreciseTask.luau",
+    "category": "farm",
+    "lines": 142,
+    "summary": "Registers the 'precise' farming task to handle Precise Bee targets, purple precise pathfinding, particle collection, and standing conversion."
+  },
+  {
+    "id": "dq",
+    "name": "DupedSmileyTask",
+    "path": "src/farm/DupedSmileyTask.luau",
+    "category": "farm",
+    "lines": 160,
+    "summary": "Registers the 'duped_smiley' farming task to collect duped Honey Bee smiley tokens when buff, mark, or duped thresholds are met or tokens are about to expire."
+  },
+  {
+    "id": "dr",
+    "name": "DupedTokenCollector",
+    "path": "src/farm/DupedTokenCollector.luau",
+    "category": "farm",
+    "lines": 78,
+    "summary": "Shared helper function that finds and collects the nearest valid duped token in the current field and waits for its charge window."
+  },
+  {
+    "id": "ds",
+    "name": "DupedBearTask",
+    "path": "src/farm/DupedBearTask.luau",
+    "category": "farm",
+    "lines": 33,
+    "summary": "Registers the 'duped_bear' farming task to collect duped Bear Bee morph tokens when enabled or expiring without the morph buff active."
+  },
+  {
+    "id": "dt",
+    "name": "PetalsTask",
+    "path": "src/farm/PetalsTask.luau",
+    "category": "farm",
+    "lines": 63,
+    "summary": "Registers the 'petals' farming task to collect petal tokens in the current field ordered by color priority and distance."
+  },
+  {
+    "id": "du",
+    "name": "DupedTokensTask",
+    "path": "src/farm/DupedTokensTask.luau",
+    "category": "farm",
+    "lines": 33,
+    "summary": "Registers the 'duped_tokens' farming task to collect whitelisted duped tokens in the current field."
+  },
+  {
+    "id": "dv",
+    "name": "CoconutsTask",
+    "path": "src/farm/CoconutsTask.luau",
+    "category": "farm",
+    "lines": 44,
+    "summary": "Registers the 'coconuts' farming task to catch falling coconuts when enabled or when standing pollen conversion threshold is reached."
+  },
+  {
+    "id": "dw",
+    "name": "LobsTask",
+    "path": "src/farm/LobsTask.luau",
+    "category": "farm",
+    "lines": 85,
+    "summary": "Registers the 'lobs' farming task to catch enabled bee ability lobs in the current field ordered by priority and distance."
+  },
+  {
+    "id": "dx",
+    "name": "TokenLinkTask",
+    "path": "src/farm/TokenLinkTask.luau",
+    "category": "farm",
+    "lines": 62,
+    "summary": "Registers the 'token_link' farming task to collect the nearest reachable Token Link in the current field before expiration."
+  },
+  {
+    "id": "dy",
+    "name": "PrioTokenTask",
+    "path": "src/farm/PrioTokenTask.luau",
+    "category": "farm",
+    "lines": 150,
+    "summary": "Registers the 'prio_token' farming task to collect stickers, priority tokens, and expiring buff tokens in the current field."
+  },
+  {
+    "id": "dz",
+    "name": "CloudTask",
+    "path": "src/farm/CloudTask.luau",
+    "category": "farm",
+    "lines": 70,
+    "summary": "Registers the 'clouds' farm task to collect the nearest cloud in the current field when Cloud Boost is inactive or nearly expired."
+  },
+  {
+    "id": "dA",
+    "name": "BloomTask",
+    "path": "src/farm/BloomTask.luau",
+    "category": "farm",
+    "lines": 92,
+    "summary": "Registers the 'blooms' farm task that selects the highest-priority bloom in the current field based on configured petal priorities and updates task origin and range."
+  },
+  {
+    "id": "dB",
+    "name": "FuzzBombTask",
+    "path": "src/farm/FuzzBombTask.luau",
+    "category": "farm",
+    "lines": 58,
+    "summary": "Registers the 'fuzz_bombs' farm task to locate and collect the closest fuzz bomb within range in the current field."
+  },
+  {
+    "id": "dC",
+    "name": "BubbleTask",
+    "path": "src/farm/BubbleTask.luau",
+    "category": "farm",
+    "lines": 74,
+    "summary": "Registers the 'bubbles' farm task to pop the closest reachable bubble in the current field when bubble farming or Pop Star/Tidal Surge aura is active."
+  },
+  {
+    "id": "dD",
+    "name": "FlameTask",
+    "path": "src/farm/FlameTask.luau",
+    "category": "farm",
+    "lines": 97,
+    "summary": "Registers the 'flames' farm task that scans a 3-stud grid over the current field to position the player at the spot overlapping the most flames when Flame Heat or Scorching Star needs upkeep."
+  },
+  {
+    "id": "dE",
+    "name": "OverlapChecker",
+    "path": "src/farm/OverlapChecker.luau",
+    "category": "farm",
+    "lines": 222,
+    "summary": "Tracks active balloon and mark zones in the current field via the 'overlap' task and exports a predicate checking whether a position falls inside the largest overlapping cluster."
+  },
+  {
+    "id": "dF",
+    "name": "TokenTask",
+    "path": "src/farm/TokenTask.luau",
+    "category": "farm",
+    "lines": 163,
+    "summary": "Registers and enables the 'token' farm task to find and collect the closest reachable item, regular, treat, or priority tokens while respecting height, range, avoidance, and overlap rules."
+  },
+  {
+    "id": "dG",
+    "name": "LeavesTask",
+    "path": "src/farm/LeavesTask.luau",
+    "category": "farm",
+    "lines": 79,
+    "summary": "Registers the 'leaves' farm task to move to and wait on the nearest rustling leaf in the current field until collected or cancelled."
+  },
+  {
+    "id": "dH",
+    "name": "FlowerFarmTask",
+    "path": "src/farm/FlowerFarmTask.luau",
+    "category": "farm",
+    "lines": 96,
+    "summary": "Registers the \"flower\" farming task in ab, handling avoid-graph pathing and random in-field roaming with target validation and priority fallback."
+  },
+  {
+    "id": "dI",
+    "name": "FarmPrioritySync",
+    "path": "src/misc/FarmPrioritySync.luau",
+    "category": "misc",
+    "lines": 42,
+    "summary": "Listens to farm_priorities config changes, parses task order with overlap insertion, updates the task scheduler order, and cancels conflicting secondary tasks."
+  },
+  {
+    "id": "dJ",
+    "name": "ModuleBootstrap",
+    "path": "src/misc/ModuleBootstrap.luau",
+    "category": "misc",
+    "lines": 81,
+    "summary": "Sequentially invokes module loaders from a.b2() through a.dI() to initialize the remaining feature and task modules."
+  }
+]
