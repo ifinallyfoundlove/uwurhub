@@ -12,8 +12,8 @@ return ui.Tab("Home", "rbxassetid://10723415903", {
 	}, { Enabled = true }),
 
 	ui.Folder("Credits", {
-		ui.Label"Script by chris12089",
-		ui.Label"Dashboard by rosegoldisntgay",
+		ui.Label"Script by umur (originally chris)",
+		ui.Label"Dashboard by rosegoldisntgay (much love to him)",
 		ui.Label"Thanks to everyone who donated!",
 		ui.Button("Copy Discord", "discord_copy"),
 	}, { Right = true, Enabled = true }),
