@@ -4203,10 +4203,11 @@ end
 -- [WebhookSender] src/core/WebhookSender.luau
 do
 	local function __mod()
-		-- @module WebhookSender: Sends Discord webhook notifications, test embeds, and periodic status reports
+		-- @module WebhookSender: Sends Discord webhook notifications, test embeds, tracked sticker counts, and instant sticker alerts
 		local services = Modules.Services()
 		local httpService = services.HttpService
 		local localPlayer = services.LocalPlayer
+		local replicatedStorage = services.ReplicatedStorage
 
 		local config = Modules.ConfigManager()
 		local state = config.State
@@ -4223,6 +4224,10 @@ do
 
 		local formatNum = formatUtils.FormatNum
 		local formatTime = formatUtils.FormatTime
+
+		local stickerFileOk, stickerFileModule = pcall(function()
+			return require(replicatedStorage.Stickers.StickerFile)
+		end)
 
 		local sessionStart = os.clock()
 		local startHoney = localPlayer.CoreStats.Honey.Value
@@ -4244,6 +4249,62 @@ do
 			if notify then
 				notify(title, msg, if kind then { Type = kind } else nil)
 			end
+		end
+
+		local function decodeStickerTypeName(entry)
+			if type(entry) ~= "table" or not stickerFileOk or type(stickerFileModule) ~= "table" then
+				return nil
+			end
+			if type(entry[1]) ~= "number" then
+				return nil
+			end
+			local copy = { entry[1], entry[2], entry[3], entry[4] }
+			local ok, decoded = pcall(stickerFileModule.FromData, copy)
+			if not ok or not decoded then
+				return nil
+			end
+			local okName, typeName = pcall(decoded.GetTypeName, decoded)
+			if okName and type(typeName) == "string" and typeName ~= "" then
+				return typeName
+			end
+			return nil
+		end
+
+		local function getStickerInventory()
+			local counts = {}
+			local bookTotal = 0
+			local inboxTotal = 0
+			local bookSize = 0
+
+			local ok, cache = pcall(gameBridge.Cache)
+			if not ok or type(cache) ~= "table" or type(cache.Stickers) ~= "table" then
+				return counts, bookTotal, inboxTotal, bookSize
+			end
+
+			local stickersData = cache.Stickers
+			bookSize = tonumber(stickersData.BookSize) or 0
+
+			if type(stickersData.Book) == "table" then
+				for _, entry in stickersData.Book do
+					bookTotal += 1
+					local typeName = decodeStickerTypeName(entry)
+					if typeName then
+						counts[typeName] = (counts[typeName] or 0) + 1
+					end
+				end
+			end
+
+			if type(stickersData.Inbox) == "table" then
+				for _, entry in stickersData.Inbox do
+					inboxTotal += 1
+					local typeName = decodeStickerTypeName(entry)
+					if typeName then
+						counts[typeName] = (counts[typeName] or 0) + 1
+					end
+				end
+			end
+
+			return counts, bookTotal, inboxTotal, bookSize
 		end
 
 		local function buildStatsFields()
@@ -4323,10 +4384,40 @@ do
 				})
 			end
 
+			if state.webhook_stickers then
+				local counts, bookTotal, inboxTotal, bookSize = getStickerInventory()
+				local tracked = state.webhook_tracked_stickers
+				local stickerLines = {}
+
+				if type(tracked) == "table" and next(tracked) ~= nil then
+					local selectedNames = {}
+					for stickerName, isSelected in tracked do
+						if isSelected then
+							table.insert(selectedNames, stickerName)
+						end
+					end
+					table.sort(selectedNames)
+
+					for _, stickerName in selectedNames do
+						table.insert(stickerLines, `• **{stickerName}:** {counts[stickerName] or 0} adet`)
+					end
+				end
+
+				if #stickerLines == 0 then
+					table.insert(stickerLines, `Book: {bookTotal}/{bookSize} | Inbox: {inboxTotal}`)
+				end
+
+				table.insert(embedFields, {
+					name = "Stickers",
+					value = table.concat(stickerLines, "\n"),
+					inline = false,
+				})
+			end
+
 			return embedFields
 		end
 
-		local function sendWebhook(targetUrl, title, description, embedFields)
+		local function sendWebhook(targetUrl, title, description, embedFields, contentText, embedColor)
 			local url = trim(targetUrl)
 			if not isValidUrl(url) then
 				return false, "Invalid or empty webhook URL"
@@ -4336,11 +4427,12 @@ do
 			local payload = {
 				username = "uwurhub",
 				avatar_url = httpClient.GetUrl("icon.png"),
+				content = if type(contentText) == "string" and contentText ~= "" then contentText else nil,
 				embeds = {
 					{
 						title = title,
 						description = description,
-						color = 0x5865F2,
+						color = embedColor or 0x5865F2,
 						fields = embedFields,
 						footer = {
 							text = `uwurhub • {executorName} • {localPlayer.Name}`,
@@ -4367,6 +4459,31 @@ do
 			local desc = if isTest then "Webhook connection verified." else nil
 			local ok, err = sendWebhook(state.webhook_url, title, desc, buildStatsFields())
 			return ok, err
+		end
+
+		local function sendStickerFoundAlert(stickerName, gainedAmount, totalCount)
+			local pingId = trim(state.webhook_sticker_ping_id)
+			local contentText = if pingId ~= "" then `<@{pingId}>` else nil
+
+			return sendWebhook(
+				state.webhook_url,
+				`Sticker Bulundu: {stickerName}`,
+				`**{stickerName}** stickerı hesabına eklendi! (+{gainedAmount})`,
+				{
+					{
+						name = "Hesaptaki Toplam",
+						value = `{totalCount} adet`,
+						inline = true,
+					},
+					{
+						name = "Alan",
+						value = sessionState.FieldName or "None",
+						inline = true,
+					},
+				},
+				contentText,
+				0x57F287
+			)
 		end
 
 		onChange("webhook_test", function()
@@ -4424,9 +4541,57 @@ do
 			end
 		end)
 
+		local function stopStickerWatcher()
+			threadManager.Cancel("webhook_stickers_watch")
+		end
+
+		local function startStickerWatcher()
+			threadManager.Add("webhook_stickers_watch", function()
+				local prevCounts = getStickerInventory()
+				while state.webhook_sticker_instant and sessionState.Active do
+					task.wait(2)
+					local currentCounts = getStickerInventory()
+					local tracked = state.webhook_tracked_stickers
+
+					if type(tracked) == "table" and isValidUrl(trim(state.webhook_url)) then
+						for stickerName, isSelected in tracked do
+							if isSelected then
+								local oldCount = prevCounts[stickerName] or 0
+								local newCount = currentCounts[stickerName] or 0
+								if newCount > oldCount then
+									sendStickerFoundAlert(stickerName, newCount - oldCount, newCount)
+								end
+							end
+						end
+					end
+
+					prevCounts = currentCounts
+				end
+			end)
+		end
+
+		onChange("webhook_sticker_instant", function(enabled)
+			if enabled then
+				startStickerWatcher()
+			else
+				stopStickerWatcher()
+			end
+		end)
+
+		if state.webhook_sticker_instant then
+			startStickerWatcher()
+		else
+			task.delay(2, function()
+				if state.webhook_sticker_instant and not threadManager.Get("webhook_stickers_watch") then
+					startStickerWatcher()
+				end
+			end)
+		end
+
 		return {
 			Send = sendWebhook,
 			SendStatus = sendStatusReport,
+			GetStickerInventory = getStickerInventory,
 		}
 	end
 	Modules.WebhookSender = function()
@@ -11186,8 +11351,22 @@ end
 -- [WebhookTab] src/ui/WebhookTab.luau
 do
 	local function __mod()
-		-- @module WebhookTab: UI tab definition for Discord webhook notifications, graphs, and dashboard settings
+		-- @module WebhookTab: UI tab definition for Discord webhook notifications, tracked stickers, and dashboard settings
 		local ui = Modules.UiSchema()
+		local stickerTypes = Modules.GameBridge().StickerTypes
+
+		local stickerNames = {}
+		for stickerName, stickerInfo in stickerTypes do
+			if not (stickerInfo.Test or stickerInfo.System or stickerInfo.HiddenFromIndex) then
+				table.insert(stickerNames, stickerName)
+			end
+		end
+
+		table.sort(stickerNames, function(leftName, rightName)
+			local leftSort = stickerTypes[leftName].SortID or math.huge
+			local rightSort = stickerTypes[rightName].SortID or math.huge
+			return if leftSort == rightSort then leftName < rightName else leftSort < rightSort
+		end)
 
 		return ui.Tab("Webhook", "rbxassetid://10723426722", {
 			ui.Folder("Webhook", {
@@ -11205,6 +11384,13 @@ do
 				ui.Switch("Send Console", "webhook_console", false),
 				ui.Switch("Send Quest Done", "webhook_quest_done", false),
 				ui.Switch("Send Stickers", "webhook_stickers", false),
+				ui.Dropdown("Tracked Stickers", "webhook_tracked_stickers", stickerNames, nil, {
+					Multiple = true,
+					Indent = true,
+					Width = 250,
+				}),
+				ui.Switch("Instant Sticker Alert", "webhook_sticker_instant", true, { Indent = true }),
+				ui.TextBox("Sticker Alert Ping ID", "webhook_sticker_ping_id", "", { Indent = true }),
 				ui.Switch("Send Beequips", "webhook_beequips", false),
 				ui.Switch("Send Digital Bee Drives", "webhook_drives", true),
 				ui.Switch("Send Dapper Bear Shop", "webhook_dappershop", true),
