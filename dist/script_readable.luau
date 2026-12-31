@@ -11617,7 +11617,7 @@ end
 do
 	local function __mod()
 		-- @module WindowTitle: Main window title string
-		return "Atlas #ef8bd44"
+		return "uwurhub"
 	end
 	Modules.WindowTitle = function()
 		local cached = Modules.cache.WindowTitle
