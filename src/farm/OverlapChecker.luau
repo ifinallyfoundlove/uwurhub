@@ -13,6 +13,7 @@ local balloonRadius = 10
 local updateInterval = 0.25
 
 local activeCluster
+local cachedField
 local nextUpdateTime = 0
 
 local function getClosestClusterDistSq(origin, cluster)
@@ -203,19 +204,22 @@ local function isInOverlapZone(position)
 end
 
 taskManager.Add("overlap", function()
-	local now = os.clock()
-	if now < nextUpdateTime then
-		return true
-	end
-
-	nextUpdateTime = now + updateInterval
 	local fieldName = playerState.FieldName
-
 	if not fieldName then
+		cachedField = nil
+		activeCluster = nil
 		return false
 	end
 
+	local now = os.clock()
+	if cachedField == fieldName and now < nextUpdateTime then
+		return true
+	end
+
 	activeCluster = findBestCluster(collectFieldZones(fieldName))
+	cachedField = fieldName
+
+	nextUpdateTime = now + updateInterval
 	return true
 end, { "NoFarm" })
 

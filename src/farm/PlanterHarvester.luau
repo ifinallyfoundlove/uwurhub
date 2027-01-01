@@ -152,13 +152,10 @@ local function harvest(planter)
 
 	local itemsInField = fieldItems.Field[fieldName]
 	local lootDeadline = os.clock() + 8
-	local lastTokenSeenAt
 
 	while not context.Cancelled and os.clock() < lootDeadline do
 		if next(itemsInField.Sticker) or next(itemsInField.ItemToken) then
-			lastTokenSeenAt = os.clock()
-		elseif lastTokenSeenAt and os.clock() - lastTokenSeenAt > 0.5 then
-			break
+			lootDeadline = os.clock() + 2
 		end
 
 		runFarm(lootOptions)

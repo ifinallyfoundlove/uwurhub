@@ -120,7 +120,6 @@ local function start()
 	threadManager.Add("farm", function()
 		while runService.Heartbeat:Wait() do
 			if farmEngine.Humanoid.Health == 0 then
-				localPlayer.CharacterAdded:Wait()
 				task.wait(1)
 				continue
 			end

@@ -101,12 +101,16 @@ local function farmSprout(sproutModel, sproutInfo)
 		NoFarm = true,
 	}
 
-	while not context.Cancelled and os.clock() - lootStartTime < 20 and runService.Heartbeat:Wait() do
+	while os.clock() - lootStartTime < 20 and runService.Heartbeat:Wait() do
 		if runtime.Humanoid.Health == 0 then
-			context.Cancelled = nil
-			localPlayer.CharacterAdded:Wait()
 			task.wait(1)
+			context.Cancelled = nil
+			lootStartTime = os.clock()
 			continue
+		end
+
+		if context.Cancelled then
+			break
 		end
 
 		if shouldLoot then
@@ -119,11 +123,15 @@ local function farmSprout(sproutModel, sproutInfo)
 
 			if hasLoot then
 				lastLootTime = os.clock()
-			elseif lastLootTime and os.clock() - lastLootTime > 3 then
+			elseif lastLootTime and os.clock() - lastLootTime > 2 then
 				break
 			end
 
 			farm(lootOptions)
+
+			if context.Cancelled then
+				continue
+			end
 		end
 
 		if plantedNext then

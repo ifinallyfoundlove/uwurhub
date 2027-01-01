@@ -44,7 +44,10 @@ return ui.Tab("Webhook", "rbxassetid://10723426722", {
 		ui.Switch("Send Digital Bee Drives", "webhook_drives", true),
 		ui.Switch("Send Dapper Bear Shop", "webhook_dappershop", true),
 		ui.Switch("Send Disconnect", "webhook_disconnect", false),
-		ui.TextBox("Disconnect Ping ID", "webhook_disconnect_id", ""),
+		ui.TextBox("Disconnect Ping ID", "webhook_disconnect_id", "", {
+			Indent = true,
+			ShowIf = { Id = "webhook_disconnect" },
+		}),
 	}, { Right = true, Enabled_D = true }),
 
 	ui.Folder("Graph Settings", {

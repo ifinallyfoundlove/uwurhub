@@ -12,8 +12,11 @@ local localPlayer = services.LocalPlayer
 local waitWhile = services.WaitWhile
 
 local gameApi = Modules.GameBridge()
+local secureCall = Modules.SecureCall()
 local moveTo = Modules.MovementController().Move
 local dialogGui = Modules.NpcDialog().Gui
+local questionBox = localPlayer.PlayerGui.ScreenGui.QuestionBox
+local npcControllerMask = localPlayer.PlayerGui.Camera.Controllers.NPC
 
 local SCAN_COOLDOWN = 1
 local NPC_RETRY_COOLDOWN = 60
@@ -66,27 +69,59 @@ local function getQuestDisplayName(questId)
 	return if type(displayName) == "string" then displayName else questId
 end
 
+local function getActiveQuestInPool(poolName, cache)
+	local quests = cache and cache.Quests
+	local activeList = quests and quests.Active
+	if type(activeList) ~= "table" then
+		return nil
+	end
+	for _, active in activeList do
+		local quest = gameApi.QuestData[active.Name]
+		if quest and quest.Pool == poolName then
+			return active.Name
+		end
+	end
+	return nil
+end
+
 local function getPendingQuestAction(npcData, cache)
 	local eventId, phase = gameApi.GetNextEventPhase(npcData.Name, cache)
 	local eventData = if eventId then npcData.Events[eventId] else nil
 
 	if eventData and (phase == "Start" or phase == "Finish") then
 		if eventData.Type == "Single Quest" then
-			return phase, getQuestDisplayName(eventData.Quest)
+			return phase, eventData.Quest
 		elseif eventData.Type == "Repeat Quest" then
-			return phase, nil
+			return phase, getActiveQuestInPool(eventData.QuestPool, cache)
 		end
 	end
 
 	local overrideEvent, overridePhase = gameApi.ResolveOverrideEvent(npcData.Name)
 	if overrideEvent and overrideEvent.Type == "Single Quest" and (overridePhase == "Start" or overridePhase == "Finish") then
-		return overridePhase, getQuestDisplayName(overrideEvent.Quest)
+		return overridePhase, overrideEvent.Quest
 	end
 
 	return nil, nil
 end
 
-local function interactWithNpc(npcName, npcData, action, questDisplayName)
+local function isAskingForStickers()
+	return questionBox.Visible and questionBox.Box:FindFirstChild("StickerRow") ~= nil
+end
+
+local function formatStickersTaken(questId)
+	local cache = gameApi.Cache()
+	local ok, stickers = pcall(secureCall, gameApi.StickersTaken, npcControllerMask, { CompleteQuest = questId }, cache)
+	if not ok or type(stickers) ~= "table" then
+		return "stickers"
+	end
+	local names = {}
+	for _, sticker in stickers do
+		table.insert(names, `{sticker.Amount}x {sticker.Type}`)
+	end
+	return if #names > 0 then table.concat(names, ", ") else "stickers"
+end
+
+local function interactWithNpc(npcName, npcData, action, questId)
 	local model = npcData.Model
 	local platform = if model then model:FindFirstChild("Platform") else nil
 
@@ -95,7 +130,8 @@ local function interactWithNpc(npcName, npcData, action, questDisplayName)
 	end
 
 	local console = runtime.Console
-	console.Status(nil, if action == "Start" then "Starting" else "Claiming", questDisplayName or "quest", "from", npcName)
+	local questDisplayName = if questId then getQuestDisplayName(questId) else "quest"
+	console.Status(nil, if action == "Start" then "Starting" else "Claiming", questDisplayName, "from", npcName)
 
 	if not moveTo(platform.Position, npcName) then
 		return false
@@ -103,8 +139,29 @@ local function interactWithNpc(npcName, npcData, action, questDisplayName)
 
 	gameApi.Button("NPCs", nil, localPlayer, model)
 	waitWhile(function()
-		return not context.Cancelled and not dialogGui.Visible
+		return not context.Cancelled and not dialogGui.Visible and not isAskingForStickers()
 	end, 4)
+
+	if isAskingForStickers() then
+		console.Log("Giving", npcName, formatStickersTaken(questId), "for", questDisplayName)
+		local yesButton = questionBox.Box.YesButton
+
+		waitWhile(function()
+			local conns = getconnections(yesButton.MouseButton1Click)
+			for _, conn in conns do
+				local fn = conn.Function
+				if fn then
+					secureCall(fn, npcControllerMask)
+				end
+			end
+
+			return isAskingForStickers()
+		end)
+
+		waitWhile(function()
+			return not context.Cancelled and not dialogGui.Visible
+		end)
+	end
 
 	if context.Cancelled then
 		return false

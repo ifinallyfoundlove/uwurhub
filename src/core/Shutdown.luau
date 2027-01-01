@@ -12,6 +12,7 @@ local closeUi = Modules.WebSocketStub().Close
 
 return function(screenGui)
 	state.Active = false
+	state.Context.Cancelled = true
 	pcall(runService.Set3dRenderingEnabled, runService, true)
 	local coreGui = services.CoreGui
 	local overlayParent = if gethui then gethui() else coreGui

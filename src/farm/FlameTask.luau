@@ -37,7 +37,7 @@ taskQueue.Add("flames", function(taskArgs)
 	end
 
 	if
-		(not flameHeatTime or workspace:GetServerTimeNow() - flameHeatTime <= 4)
+		(not configState.flames or flameHeatTime and workspace:GetServerTimeNow() - flameHeatTime <= 4)
 		and (not scorchingScore or configState.scorching_score ~= 0 and scorchingScore >= configState.scorching_score)
 	then
 		return true

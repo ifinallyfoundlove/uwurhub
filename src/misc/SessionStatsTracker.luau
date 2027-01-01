@@ -12,11 +12,19 @@ local formatTime = formatUtils.FormatTime
 
 local updateUptime = getUpdateEvent("uptime")
 local updateServerUptime = getUpdateEvent("server_uptime")
+local updateTotalHoney = getUpdateEvent("total_honey")
 local updateSessionHoney = getUpdateEvent("session_honey")
 local updateHoneyPerHour = getUpdateEvent("honey_per_hour")
 local updateHoneyLastHour = getUpdateEvent("honey_last_hour")
 
-if not updateUptime or not updateServerUptime or not updateSessionHoney or not updateHoneyPerHour or not updateHoneyLastHour then
+if
+	not updateUptime
+	or not updateServerUptime
+	or not updateTotalHoney
+	or not updateSessionHoney
+	or not updateHoneyPerHour
+	or not updateHoneyLastHour
+then
 	return nil
 end
 
@@ -69,6 +77,7 @@ threadManager.Add("home", function()
 
 		updateUptime(`Uptime: {formatTime(elapsed)}`)
 		updateServerUptime(`Server Uptime: {formatTime(serverTimeValue.Value)}`)
+		updateTotalHoney(`Total Honey: {formatNum(currentHoney)}`)
 		updateSessionHoney(`Session Honey: {formatNum(sessionHoney)}`)
 		updateHoneyPerHour(`Honey Per Hour: {formatNum(sessionHoney / math.max(elapsed, 1) * 3600)}`)
 		updateHoneyLastHour(`Honey Last Hour: {formatNum(math.max(0, honeyLastHour))}`)

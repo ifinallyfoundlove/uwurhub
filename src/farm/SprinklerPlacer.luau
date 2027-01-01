@@ -38,16 +38,19 @@ Tasks.Add("sprinklers", function(taskCtx)
 		return true
 	end
 
+	local spot = taskCtx.OneSprinkler
+	local alreadyPlaced = if spot then CharacterState.SprinklersSpot == spot else CharacterState.SprinklersField == fieldName
+
 	local followSprinklerOnly = ConfigState.follow ~= "None" and ConfigState.follow_sprinkler_only
-	if CharacterState.SprinklersField == fieldName or followSprinklerOnly and FollowState.Field ~= fieldName then
+	if alreadyPlaced or followSprinklerOnly and FollowState.Field ~= fieldName then
 		return true
 	end
 
 	local equippedSprinkler = getCache().EquippedSprinkler
 	local positions
 
-	if taskCtx.OneSprinkler and taskCtx.Origin then
-		positions = { taskCtx.Origin }
+	if spot then
+		positions = { spot }
 	elseif equippedSprinkler == "The Supreme Saturator" or equippedSprinkler == "Basic Sprinkler" then
 		positions = { fieldPos }
 	else
@@ -82,8 +85,8 @@ Tasks.Add("sprinklers", function(taskCtx)
 			task.wait(0.2)
 		end
 
-		MovementUtils.WaitUntilLanded(CharacterState.Character, CharacterState.Humanoid)
-		if taskCtx.Cancelled or taskCtx.Cancelled2 then
+		local landed = MovementUtils.WaitUntilLanded(CharacterState.Character, CharacterState.Humanoid)
+		if not landed or taskCtx.Cancelled or taskCtx.Cancelled2 then
 			return false
 		end
 
@@ -96,7 +99,8 @@ Tasks.Add("sprinklers", function(taskCtx)
 		end
 	end
 
-	CharacterState.SprinklersField = fieldName
+	CharacterState.SprinklersField = if spot then nil else fieldName
+	CharacterState.SprinklersSpot = spot
 	return true
 end, { "ComboField", "NoFarm", "SkipSprinklers" })
 return nil

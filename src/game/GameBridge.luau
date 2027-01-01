@@ -211,6 +211,7 @@ return {
 	Collectors = debug.getupvalue(require(replicatedStorage.Collectors).Get, 1),
 	NPCData = debug.getupvalue(npcsModule.Get, 1),
 	QuestData = debug.getupvalue(questsModule.Get, 1),
+	StickersTaken = require(replicatedStorage.Gui.StickerGiveWarning).StickersTaken,
 
 	GetNextEventPhase = getNextEventPhase,
 	ResolveOverrideEvent = resolveOverrideEvent,

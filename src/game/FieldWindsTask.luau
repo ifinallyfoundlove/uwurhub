@@ -1,6 +1,7 @@
 -- @module FieldWindsTask: Selects and farms the highest-priority field with active field winds
 local taskScheduler = Modules.TaskQueue()
-local configState = Modules.ConfigManager().State
+local config = Modules.ConfigManager()
+local configState = config.State
 local env = Modules.SessionState()
 
 local fieldManager = Modules.Fields()
@@ -36,9 +37,11 @@ taskScheduler.Add("field_winds", function(_taskCtx)
 			continue
 		end
 
+		local rank = if fieldName == configuredField then math.huge else remaining
+
 		if
 			combo < bestCombo
-			or combo == bestCombo and remaining <= bestRemaining
+			or combo == bestCombo and rank <= bestRemaining
 			or remaining < MIN_WIND_DURATION and fieldName ~= env.FieldName
 			or not isFieldAllowed(fieldName)
 		then
@@ -47,7 +50,7 @@ taskScheduler.Add("field_winds", function(_taskCtx)
 
 		bestField = fieldName
 		bestCombo = combo
-		bestRemaining = if fieldName == configuredField then math.huge else remaining
+		bestRemaining = rank
 	end
 
 	if not bestField then
@@ -62,5 +65,12 @@ taskScheduler.Add("field_winds", function(_taskCtx)
 	console.Status(true, `Farming {bestField} (winds x{bestCombo})`)
 	return "farm"
 end)
+
+local function refreshFieldWinds()
+	taskScheduler.Cancel("field_winds", configState.winds_farm, env.Task1, "Cancelled", true)
+end
+
+refreshFieldWinds()
+config.OnChange("winds_farm", refreshFieldWinds)
 
 return nil

@@ -19,7 +19,7 @@ end
 tasks.Add("duped_bear", function(task)
 	if not next(dupedBear) then
 		tasks.EnabledTasks.duped_bear = nil
-		return false
+		return true
 	end
 
 	if not configState.duped_tokens and not macroTasks.DupedTokens then

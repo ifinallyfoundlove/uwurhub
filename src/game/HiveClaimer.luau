@@ -22,9 +22,12 @@ local function tryClaimHive(hiveIndex)
 				break
 			end
 
-			if playerState.Humanoid.Health == 0 then
-				localPlayer.CharacterAdded:Wait()
+			while playerState.Active and playerState.Humanoid.Health == 0 do
 				task.wait(1)
+			end
+
+			if not playerState.Active then
+				return false
 			end
 
 			table.clear(playerState.Context)
@@ -62,7 +65,7 @@ return function()
 		startIndex, endIndex, step = 1, 6, 1
 	end
 
-	while not localPlayer:FindFirstChild("Honeycomb") and runService.Heartbeat:Wait() do
+	while playerState.Active and not localPlayer:FindFirstChild("Honeycomb") and runService.Heartbeat:Wait() do
 		if preferredHive and tryClaimHive(preferredHive) then
 			break
 		end

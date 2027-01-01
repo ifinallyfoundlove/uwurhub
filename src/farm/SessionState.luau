@@ -26,6 +26,7 @@ local state = {
 
 local function onDied()
 	state.SprinklersField = nil
+	state.SprinklersSpot = nil
 	state.Context.Cancelled = true
 end
 

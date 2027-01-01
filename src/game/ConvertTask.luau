@@ -1,6 +1,7 @@
 -- @module ConvertTask: Manages pollen and hive balloon conversion at the hive or via instant items
 local tasks = Modules.TaskQueue()
-local state = Modules.ConfigManager().State
+local config = Modules.ConfigManager()
+local state = config.State
 
 local gameData = Modules.GameBridge()
 local getCache = gameData.Cache
@@ -22,6 +23,13 @@ local runService = utils.RunService
 local localPlayer = utils.LocalPlayer
 
 local waitStartTime
+local function clearWaitStartTime()
+	waitStartTime = nil
+end
+
+config.Subscribe("convert_wait", clearWaitStartTime)
+config.Subscribe("convert_honey_at", clearWaitStartTime)
+
 local function getTrackedBagPercentage()
 	local bagPercentage = instantConverter.GetBagPercentage()
 

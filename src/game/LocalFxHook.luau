@@ -298,7 +298,10 @@ local function onLocalFx(fxName, payload)
 		if shouldHideParticle("Flames") then
 			return
 		end
-	elseif fxName == "PuffshroomSporeThrow" and state.puffs_enabled then
+	elseif
+		fxName == "PuffshroomSporeThrow"
+		and (state.puffs_enabled or state.quest_enabled and state.quest_puffs)
+	then
 		local startPos, endPos = payload.Start, payload.End
 
 		for _, puffshroom in trackedItems.Puffshroom do

@@ -221,7 +221,7 @@ local function collectToyLoot(toyName, origin)
 	while not context.Cancelled and os.clock() < deadline do
 		if next(fieldItems.Sticker) or next(fieldItems.ItemToken) then
 			lastTokenSeenAt = os.clock()
-		elseif lastTokenSeenAt and os.clock() - lastTokenSeenAt > 3 then
+		elseif lastTokenSeenAt and os.clock() - lastTokenSeenAt > 2 then
 			break
 		end
 

@@ -14,12 +14,11 @@ local function onReceiveAlert(message, ...)
 		items.GummyBee = os.clock()
 
 		task.spawn(function()
-			local root = runtime.Root
 			local claimer = workspace.Toys:FindFirstChild("Gummy Bee Claimer")
 			local platform = if claimer then claimer:FindFirstChild("Platform") else nil
 
 			if platform and platform:IsA("BasePart") then
-				while (root.Position - platform.Position).Magnitude < 50 do
+				while runtime.Root and (runtime.Root.Position - platform.Position).Magnitude < 50 do
 					task.wait(1)
 				end
 			end

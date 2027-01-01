@@ -86,16 +86,13 @@ local function lootPuffshroom(puffInfo)
 
 	local fieldItems = items.Field[puffInfo.Field]
 	local endTime = os.clock() + 4
-	local lastLootTime
 
 	while not context.Cancelled and os.clock() < endTime and runService.Heartbeat:Wait() do
 		local hasSticker = next(fieldItems.Sticker) ~= nil
 		lootOptions.Range = if hasSticker then nil else 25
 
 		if hasSticker or next(fieldItems.ItemToken) then
-			lastLootTime = os.clock()
-		elseif lastLootTime and os.clock() - lastLootTime > 3 then
-			break
+			endTime = os.clock() + 2
 		end
 
 		farm(lootOptions)
@@ -108,7 +105,7 @@ local function farmPuffshroom(puffModel, puffInfo)
 	setField(puffInfo.Field, true)
 
 	local farmOptions = {
-		OneSprinkler = true,
+		OneSprinkler = puffInfo.Pos,
 		Origin = puffInfo.Pos,
 		Range = 25,
 	}

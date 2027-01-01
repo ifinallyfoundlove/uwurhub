@@ -371,6 +371,7 @@ do
 			Collectors = debug.getupvalue(require(replicatedStorage.Collectors).Get, 1),
 			NPCData = debug.getupvalue(npcsModule.Get, 1),
 			QuestData = debug.getupvalue(questsModule.Get, 1),
+			StickersTaken = require(replicatedStorage.Gui.StickerGiveWarning).StickersTaken,
 
 			GetNextEventPhase = getNextEventPhase,
 			ResolveOverrideEvent = resolveOverrideEvent,
@@ -471,6 +472,7 @@ do
 
 		local function onDied()
 			state.SprinklersField = nil
+			state.SprinklersSpot = nil
 			state.Context.Cancelled = true
 		end
 
@@ -10698,6 +10700,7 @@ do
 			ui.Folder("Home", {
 				ui.Label("Uptime: 00:00:00", "uptime"),
 				ui.Label("Server Uptime: 00:00:00", "server_uptime"),
+				ui.Label("Total Honey: 0?", "total_honey"),
 				ui.Label("Session Honey: 0?", "session_honey"),
 				ui.Label("Honey Per Hour: 0?", "honey_per_hour"),
 				ui.Label("Honey Last Hour: 0?", "honey_last_hour"),
@@ -11990,7 +11993,10 @@ do
 				ui.Switch("Send Digital Bee Drives", "webhook_drives", true),
 				ui.Switch("Send Dapper Bear Shop", "webhook_dappershop", true),
 				ui.Switch("Send Disconnect", "webhook_disconnect", false),
-				ui.TextBox("Disconnect Ping ID", "webhook_disconnect_id", ""),
+				ui.TextBox("Disconnect Ping ID", "webhook_disconnect_id", "", {
+					Indent = true,
+					ShowIf = { Id = "webhook_disconnect" },
+				}),
 			}, { Right = true, Enabled_D = true }),
 
 			ui.Folder("Graph Settings", {
@@ -14940,6 +14946,7 @@ do
 
 		return function(screenGui)
 			state.Active = false
+			state.Context.Cancelled = true
 			pcall(runService.Set3dRenderingEnabled, runService, true)
 			local coreGui = services.CoreGui
 			local overlayParent = if gethui then gethui() else coreGui
@@ -49846,9 +49853,12 @@ do
 						break
 					end
 
-					if playerState.Humanoid.Health == 0 then
-						localPlayer.CharacterAdded:Wait()
+					while playerState.Active and playerState.Humanoid.Health == 0 do
 						task.wait(1)
+					end
+
+					if not playerState.Active then
+						return false
 					end
 
 					table.clear(playerState.Context)
@@ -49886,7 +49896,7 @@ do
 				startIndex, endIndex, step = 1, 6, 1
 			end
 
-			while not localPlayer:FindFirstChild("Honeycomb") and runService.Heartbeat:Wait() do
+			while playerState.Active and not localPlayer:FindFirstChild("Honeycomb") and runService.Heartbeat:Wait() do
 				if preferredHive and tryClaimHive(preferredHive) then
 					break
 				end
@@ -50671,12 +50681,11 @@ do
 				items.GummyBee = os.clock()
 
 				task.spawn(function()
-					local root = runtime.Root
 					local claimer = workspace.Toys:FindFirstChild("Gummy Bee Claimer")
 					local platform = if claimer then claimer:FindFirstChild("Platform") else nil
 
 					if platform and platform:IsA("BasePart") then
-						while (root.Position - platform.Position).Magnitude < 50 do
+						while runtime.Root and (runtime.Root.Position - platform.Position).Magnitude < 50 do
 							task.wait(1)
 						end
 					end
@@ -51088,7 +51097,10 @@ do
 				if shouldHideParticle("Flames") then
 					return
 				end
-			elseif fxName == "PuffshroomSporeThrow" and state.puffs_enabled then
+			elseif
+				fxName == "PuffshroomSporeThrow"
+				and (state.puffs_enabled or state.quest_enabled and state.quest_puffs)
+			then
 				local startPos, endPos = payload.Start, payload.End
 
 				for _, puffshroom in trackedItems.Puffshroom do
@@ -51403,11 +51415,19 @@ do
 
 		local updateUptime = getUpdateEvent("uptime")
 		local updateServerUptime = getUpdateEvent("server_uptime")
+		local updateTotalHoney = getUpdateEvent("total_honey")
 		local updateSessionHoney = getUpdateEvent("session_honey")
 		local updateHoneyPerHour = getUpdateEvent("honey_per_hour")
 		local updateHoneyLastHour = getUpdateEvent("honey_last_hour")
 
-		if not updateUptime or not updateServerUptime or not updateSessionHoney or not updateHoneyPerHour or not updateHoneyLastHour then
+		if
+			not updateUptime
+			or not updateServerUptime
+			or not updateTotalHoney
+			or not updateSessionHoney
+			or not updateHoneyPerHour
+			or not updateHoneyLastHour
+		then
 			return nil
 		end
 
@@ -51460,6 +51480,7 @@ do
 
 				updateUptime(`Uptime: {formatTime(elapsed)}`)
 				updateServerUptime(`Server Uptime: {formatTime(serverTimeValue.Value)}`)
+				updateTotalHoney(`Total Honey: {formatNum(currentHoney)}`)
 				updateSessionHoney(`Session Honey: {formatNum(sessionHoney)}`)
 				updateHoneyPerHour(`Honey Per Hour: {formatNum(sessionHoney / math.max(elapsed, 1) * 3600)}`)
 				updateHoneyLastHour(`Honey Last Hour: {formatNum(math.max(0, honeyLastHour))}`)
@@ -51893,7 +51914,6 @@ do
 			threadManager.Add("farm", function()
 				while runService.Heartbeat:Wait() do
 					if farmEngine.Humanoid.Health == 0 then
-						localPlayer.CharacterAdded:Wait()
 						task.wait(1)
 						continue
 					end
@@ -52101,13 +52121,10 @@ do
 
 			local itemsInField = fieldItems.Field[fieldName]
 			local lootDeadline = os.clock() + 8
-			local lastTokenSeenAt
 
 			while not context.Cancelled and os.clock() < lootDeadline do
 				if next(itemsInField.Sticker) or next(itemsInField.ItemToken) then
-					lastTokenSeenAt = os.clock()
-				elseif lastTokenSeenAt and os.clock() - lastTokenSeenAt > 0.5 then
-					break
+					lootDeadline = os.clock() + 2
 				end
 
 				runFarm(lootOptions)
@@ -53139,7 +53156,12 @@ do
 					end
 
 					if #candidates == 0 then
-						break
+						if countKeys(matchedTiles) == numTiles then
+							break
+						end
+
+						task.wait(0.15)
+						continue
 					end
 
 					local randomIndex = candidates[math.random(#candidates)]
@@ -53405,12 +53427,16 @@ do
 				NoFarm = true,
 			}
 
-			while not context.Cancelled and os.clock() - lootStartTime < 20 and runService.Heartbeat:Wait() do
+			while os.clock() - lootStartTime < 20 and runService.Heartbeat:Wait() do
 				if runtime.Humanoid.Health == 0 then
-					context.Cancelled = nil
-					localPlayer.CharacterAdded:Wait()
 					task.wait(1)
+					context.Cancelled = nil
+					lootStartTime = os.clock()
 					continue
+				end
+
+				if context.Cancelled then
+					break
 				end
 
 				if shouldLoot then
@@ -53423,11 +53449,15 @@ do
 
 					if hasLoot then
 						lastLootTime = os.clock()
-					elseif lastLootTime and os.clock() - lastLootTime > 3 then
+					elseif lastLootTime and os.clock() - lastLootTime > 2 then
 						break
 					end
 
 					farm(lootOptions)
+
+					if context.Cancelled then
+						continue
+					end
 				end
 
 				if plantedNext then
@@ -53685,16 +53715,13 @@ do
 
 			local fieldItems = items.Field[puffInfo.Field]
 			local endTime = os.clock() + 4
-			local lastLootTime
 
 			while not context.Cancelled and os.clock() < endTime and runService.Heartbeat:Wait() do
 				local hasSticker = next(fieldItems.Sticker) ~= nil
 				lootOptions.Range = if hasSticker then nil else 25
 
 				if hasSticker or next(fieldItems.ItemToken) then
-					lastLootTime = os.clock()
-				elseif lastLootTime and os.clock() - lastLootTime > 3 then
-					break
+					endTime = os.clock() + 2
 				end
 
 				farm(lootOptions)
@@ -53707,7 +53734,7 @@ do
 			setField(puffInfo.Field, true)
 
 			local farmOptions = {
-				OneSprinkler = true,
+				OneSprinkler = puffInfo.Pos,
 				Origin = puffInfo.Pos,
 				Range = 25,
 			}
@@ -54453,8 +54480,11 @@ do
 		local waitWhile = services.WaitWhile
 
 		local gameApi = Modules.GameBridge()
+		local secureCall = Modules.SecureCall()
 		local moveTo = Modules.MovementController().Move
 		local dialogGui = Modules.NpcDialog().Gui
+		local questionBox = localPlayer.PlayerGui.ScreenGui.QuestionBox
+		local npcControllerMask = localPlayer.PlayerGui.Camera.Controllers.NPC
 
 		local SCAN_COOLDOWN = 1
 		local NPC_RETRY_COOLDOWN = 60
@@ -54507,27 +54537,59 @@ do
 			return if type(displayName) == "string" then displayName else questId
 		end
 
+		local function getActiveQuestInPool(poolName, cache)
+			local quests = cache and cache.Quests
+			local activeList = quests and quests.Active
+			if type(activeList) ~= "table" then
+				return nil
+			end
+			for _, active in activeList do
+				local quest = gameApi.QuestData[active.Name]
+				if quest and quest.Pool == poolName then
+					return active.Name
+				end
+			end
+			return nil
+		end
+
 		local function getPendingQuestAction(npcData, cache)
 			local eventId, phase = gameApi.GetNextEventPhase(npcData.Name, cache)
 			local eventData = if eventId then npcData.Events[eventId] else nil
 
 			if eventData and (phase == "Start" or phase == "Finish") then
 				if eventData.Type == "Single Quest" then
-					return phase, getQuestDisplayName(eventData.Quest)
+					return phase, eventData.Quest
 				elseif eventData.Type == "Repeat Quest" then
-					return phase, nil
+					return phase, getActiveQuestInPool(eventData.QuestPool, cache)
 				end
 			end
 
 			local overrideEvent, overridePhase = gameApi.ResolveOverrideEvent(npcData.Name)
 			if overrideEvent and overrideEvent.Type == "Single Quest" and (overridePhase == "Start" or overridePhase == "Finish") then
-				return overridePhase, getQuestDisplayName(overrideEvent.Quest)
+				return overridePhase, overrideEvent.Quest
 			end
 
 			return nil, nil
 		end
 
-		local function interactWithNpc(npcName, npcData, action, questDisplayName)
+		local function isAskingForStickers()
+			return questionBox.Visible and questionBox.Box:FindFirstChild("StickerRow") ~= nil
+		end
+
+		local function formatStickersTaken(questId)
+			local cache = gameApi.Cache()
+			local ok, stickers = pcall(secureCall, gameApi.StickersTaken, npcControllerMask, { CompleteQuest = questId }, cache)
+			if not ok or type(stickers) ~= "table" then
+				return "stickers"
+			end
+			local names = {}
+			for _, sticker in stickers do
+				table.insert(names, `{sticker.Amount}x {sticker.Type}`)
+			end
+			return if #names > 0 then table.concat(names, ", ") else "stickers"
+		end
+
+		local function interactWithNpc(npcName, npcData, action, questId)
 			local model = npcData.Model
 			local platform = if model then model:FindFirstChild("Platform") else nil
 
@@ -54536,7 +54598,8 @@ do
 			end
 
 			local console = runtime.Console
-			console.Status(nil, if action == "Start" then "Starting" else "Claiming", questDisplayName or "quest", "from", npcName)
+			local questDisplayName = if questId then getQuestDisplayName(questId) else "quest"
+			console.Status(nil, if action == "Start" then "Starting" else "Claiming", questDisplayName, "from", npcName)
 
 			if not moveTo(platform.Position, npcName) then
 				return false
@@ -54544,8 +54607,29 @@ do
 
 			gameApi.Button("NPCs", nil, localPlayer, model)
 			waitWhile(function()
-				return not context.Cancelled and not dialogGui.Visible
+				return not context.Cancelled and not dialogGui.Visible and not isAskingForStickers()
 			end, 4)
+
+			if isAskingForStickers() then
+				console.Log("Giving", npcName, formatStickersTaken(questId), "for", questDisplayName)
+				local yesButton = questionBox.Box.YesButton
+
+				waitWhile(function()
+					local conns = getconnections(yesButton.MouseButton1Click)
+					for _, conn in conns do
+						local fn = conn.Function
+						if fn then
+							secureCall(fn, npcControllerMask)
+						end
+					end
+
+					return isAskingForStickers()
+				end)
+
+				waitWhile(function()
+					return not context.Cancelled and not dialogGui.Visible
+				end)
+			end
 
 			if context.Cancelled then
 				return false
@@ -54930,7 +55014,7 @@ do
 			while not context.Cancelled and os.clock() < deadline do
 				if next(fieldItems.Sticker) or next(fieldItems.ItemToken) then
 					lastTokenSeenAt = os.clock()
-				elseif lastTokenSeenAt and os.clock() - lastTokenSeenAt > 3 then
+				elseif lastTokenSeenAt and os.clock() - lastTokenSeenAt > 2 then
 					break
 				end
 
@@ -55487,7 +55571,8 @@ do
 	local function __mod()
 		-- @module FieldWindsTask: Selects and farms the highest-priority field with active field winds
 		local taskScheduler = Modules.TaskQueue()
-		local configState = Modules.ConfigManager().State
+		local config = Modules.ConfigManager()
+		local configState = config.State
 		local env = Modules.SessionState()
 
 		local fieldManager = Modules.Fields()
@@ -55523,9 +55608,11 @@ do
 					continue
 				end
 
+				local rank = if fieldName == configuredField then math.huge else remaining
+
 				if
 					combo < bestCombo
-					or combo == bestCombo and remaining <= bestRemaining
+					or combo == bestCombo and rank <= bestRemaining
 					or remaining < MIN_WIND_DURATION and fieldName ~= env.FieldName
 					or not isFieldAllowed(fieldName)
 				then
@@ -55534,7 +55621,7 @@ do
 
 				bestField = fieldName
 				bestCombo = combo
-				bestRemaining = if fieldName == configuredField then math.huge else remaining
+				bestRemaining = rank
 			end
 
 			if not bestField then
@@ -55549,6 +55636,13 @@ do
 			console.Status(true, `Farming {bestField} (winds x{bestCombo})`)
 			return "farm"
 		end)
+
+		local function refreshFieldWinds()
+			taskScheduler.Cancel("field_winds", configState.winds_farm, env.Task1, "Cancelled", true)
+		end
+
+		refreshFieldWinds()
+		config.OnChange("winds_farm", refreshFieldWinds)
 
 		return nil
 	end
@@ -56103,7 +56197,8 @@ do
 	local function __mod()
 		-- @module ConvertTask: Manages pollen and hive balloon conversion at the hive or via instant items
 		local tasks = Modules.TaskQueue()
-		local state = Modules.ConfigManager().State
+		local config = Modules.ConfigManager()
+		local state = config.State
 
 		local gameData = Modules.GameBridge()
 		local getCache = gameData.Cache
@@ -56125,6 +56220,13 @@ do
 		local localPlayer = utils.LocalPlayer
 
 		local waitStartTime
+		local function clearWaitStartTime()
+			waitStartTime = nil
+		end
+
+		config.Subscribe("convert_wait", clearWaitStartTime)
+		config.Subscribe("convert_honey_at", clearWaitStartTime)
+
 		local function getTrackedBagPercentage()
 			local bagPercentage = instantConverter.GetBagPercentage()
 
@@ -57064,16 +57166,19 @@ do
 				return true
 			end
 
+			local spot = taskCtx.OneSprinkler
+			local alreadyPlaced = if spot then CharacterState.SprinklersSpot == spot else CharacterState.SprinklersField == fieldName
+
 			local followSprinklerOnly = ConfigState.follow ~= "None" and ConfigState.follow_sprinkler_only
-			if CharacterState.SprinklersField == fieldName or followSprinklerOnly and FollowState.Field ~= fieldName then
+			if alreadyPlaced or followSprinklerOnly and FollowState.Field ~= fieldName then
 				return true
 			end
 
 			local equippedSprinkler = getCache().EquippedSprinkler
 			local positions
 
-			if taskCtx.OneSprinkler and taskCtx.Origin then
-				positions = { taskCtx.Origin }
+			if spot then
+				positions = { spot }
 			elseif equippedSprinkler == "The Supreme Saturator" or equippedSprinkler == "Basic Sprinkler" then
 				positions = { fieldPos }
 			else
@@ -57108,8 +57213,8 @@ do
 					task.wait(0.2)
 				end
 
-				MovementUtils.WaitUntilLanded(CharacterState.Character, CharacterState.Humanoid)
-				if taskCtx.Cancelled or taskCtx.Cancelled2 then
+				local landed = MovementUtils.WaitUntilLanded(CharacterState.Character, CharacterState.Humanoid)
+				if not landed or taskCtx.Cancelled or taskCtx.Cancelled2 then
 					return false
 				end
 
@@ -57122,7 +57227,8 @@ do
 				end
 			end
 
-			CharacterState.SprinklersField = fieldName
+			CharacterState.SprinklersField = if spot then nil else fieldName
+			CharacterState.SprinklersSpot = spot
 			return true
 		end, { "ComboField", "NoFarm", "SkipSprinklers" })
 		return nil
@@ -58337,7 +58443,7 @@ do
 		tasks.Add("duped_smiley", function(task)
 			if not next(dupedSmiley) then
 				tasks.EnabledTasks.duped_smiley = nil
-				return false
+				return true
 			end
 
 			local fieldName = playerState.FieldName
@@ -58591,7 +58697,7 @@ do
 		tasks.Add("duped_bear", function(task)
 			if not next(dupedBear) then
 				tasks.EnabledTasks.duped_bear = nil
-				return false
+				return true
 			end
 
 			if not configState.duped_tokens and not macroTasks.DupedTokens then
@@ -59529,7 +59635,7 @@ do
 			end
 
 			if
-				(not flameHeatTime or workspace:GetServerTimeNow() - flameHeatTime <= 4)
+				(not configState.flames or flameHeatTime and workspace:GetServerTimeNow() - flameHeatTime <= 4)
 				and (not scorchingScore or configState.scorching_score ~= 0 and scorchingScore >= configState.scorching_score)
 			then
 				return true
@@ -59617,6 +59723,7 @@ do
 		local updateInterval = 0.25
 
 		local activeCluster
+		local cachedField
 		local nextUpdateTime = 0
 
 		local function getClosestClusterDistSq(origin, cluster)
@@ -59807,19 +59914,22 @@ do
 		end
 
 		taskManager.Add("overlap", function()
-			local now = os.clock()
-			if now < nextUpdateTime then
-				return true
-			end
-
-			nextUpdateTime = now + updateInterval
 			local fieldName = playerState.FieldName
-
 			if not fieldName then
+				cachedField = nil
+				activeCluster = nil
 				return false
 			end
 
+			local now = os.clock()
+			if cachedField == fieldName and now < nextUpdateTime then
+				return true
+			end
+
 			activeCluster = findBestCluster(collectFieldZones(fieldName))
+			cachedField = fieldName
+
+			nextUpdateTime = now + updateInterval
 			return true
 		end, { "NoFarm" })
 

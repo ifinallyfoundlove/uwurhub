@@ -31,7 +31,7 @@ local buffNameMap = {
 tasks.Add("duped_smiley", function(task)
 	if not next(dupedSmiley) then
 		tasks.EnabledTasks.duped_smiley = nil
-		return false
+		return true
 	end
 
 	local fieldName = playerState.FieldName

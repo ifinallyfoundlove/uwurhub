@@ -251,7 +251,12 @@ return function()
 			end
 
 			if #candidates == 0 then
-				break
+				if countKeys(matchedTiles) == numTiles then
+					break
+				end
+
+				task.wait(0.15)
+				continue
 			end
 
 			local randomIndex = candidates[math.random(#candidates)]
