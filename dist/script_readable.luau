@@ -20721,6 +20721,18 @@ do
 		obstacleRaycastParams.IncludeInstances = obstacleInstances
 		obstacleRaycastParams.RespectCanCollide = true
 
+		local directObstacleInstances = table.clone(obstacleInstances)
+		for _, folderName in { "Toys", "Honeycombs", "HivePlatforms", "NPCs" } do
+			local folder = workspace:FindFirstChild(folderName)
+			if folder then
+				table.insert(directObstacleInstances, folder)
+			end
+		end
+
+		local directRaycastParams = RaycastParams.new()
+		directRaycastParams.IncludeInstances = directObstacleInstances
+		directRaycastParams.RespectCanCollide = true
+
 		local MAX_SEARCH_RADIUS = 100
 		local MAX_SEARCH_RADIUS_SQ = MAX_SEARCH_RADIUS * MAX_SEARCH_RADIUS
 
@@ -20791,19 +20803,19 @@ do
 
 			local origin = fromPos + TORSO_OFFSET
 			local segment = toPos - fromPos
-			if workspace:Raycast(origin, segment, obstacleRaycastParams) then
+			if workspace:Raycast(origin, segment, directRaycastParams) then
 				return false
 			end
 
 			local boxStart = CFrame.lookAlong(origin, flat.Unit)
-			if workspace:Blockcast(boxStart, BODY_CLEARANCE, segment, obstacleRaycastParams) then
+			if workspace:Blockcast(boxStart, BODY_CLEARANCE, segment, directRaycastParams) then
 				return false
 			end
 
 			local steps = math.max(1, math.ceil(dist / 6))
 			for step = 1, steps - 1 do
 				local sample = fromPos:Lerp(toPos, step / steps)
-				local hit = workspace:Raycast(sample + GROUND_PROBE_UP, GROUND_PROBE_DOWN, obstacleRaycastParams)
+				local hit = workspace:Raycast(sample + GROUND_PROBE_UP, GROUND_PROBE_DOWN, directRaycastParams)
 				if not hit or math.abs(hit.Position.Y - sample.Y) > 3.2 then
 					return false
 				end
