@@ -11,6 +11,30 @@ local enabledTasks = taskController.EnabledTasks
 local localPlayer = Modules.Services().LocalPlayer
 local connections = Modules.ConnectionManager()
 local findField = Modules.Fields().Find
+local fieldSafetyCheck = Modules.FieldSafetyCheck()
+local gameBridge = Modules.GameBridge()
+
+local function isViciousAllowed(data)
+	if
+		not state.vicious
+		or data.Lvl < (tonumber(state.vicious_min) or 1)
+		or data.Lvl > (tonumber(state.vicious_max) or 12)
+		or (state.vicious_gifted and not data.Gifted)
+		or not fieldSafetyCheck(data.Field)
+	then
+		return false
+	end
+
+	if not state.vicious_daily or (state.vicious_ignore and data.Gifted) then
+		return true
+	end
+
+	local okCache, cache = pcall(gameBridge.Cache)
+	local last = if okCache and type(cache) == "table" and type(cache.SystemTimes) == "table"
+		then cache.SystemTimes.DailyVStingers
+		else nil
+	return not last or workspace:GetServerTimeNow() - last > 24 * 3600
+end
 
 local mobs = items.Mob
 local trackedBosses = {}
@@ -106,7 +130,7 @@ local function onMonsterAdded(monster)
 		end
 
 		if isVicious then
-			items.Vicious = {
+			local data = {
 				Instance = monster,
 				Gifted = string.find(monsterName, "Gifted Vicious", 1, true) ~= nil,
 				Lvl = tonumber(string.match(monsterName, "%d+")) or 1,
@@ -114,8 +138,13 @@ local function onMonsterAdded(monster)
 				Root = root,
 			}
 
+			items.Vicious = data
 			enabledTasks.vicious = state.vicious
 			enabledTasks.avoid_vicious = true
+
+			if not items.SproutLooting and not items.PuffshroomLooting and isViciousAllowed(data) then
+				taskController.CancelTask1("vicious")
+			end
 		else
 			items.Aphid[monster] = { Field = field, Root = root }
 			enabledTasks.avoid_aphid = true

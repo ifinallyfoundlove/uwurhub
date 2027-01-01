@@ -88,6 +88,7 @@ return function(window)
 			statusLabel.Text = "Search settings by name or section"
 		else
 			local totalMatches = 0
+			local enabledKeys
 			for _, item in allItems do
 				if not item.IsAvailable() or not item.SearchText:find(currentQuery, 1, true) then
 					continue
@@ -142,7 +143,7 @@ return function(window)
 				elseif type(settingValue) == "boolean" then
 					resultButton.Value.Text = if settingValue then "On" else "Off"
 				elseif type(settingValue) == "table" then
-					local enabledKeys = {}
+					enabledKeys = enabledKeys or {}
 					for key, isEnabled in settingValue do
 						if isEnabled then
 							table.insert(enabledKeys, key)
@@ -151,6 +152,7 @@ return function(window)
 
 					table.sort(enabledKeys)
 					local joinedKeys = table.concat(enabledKeys, ", ")
+					table.clear(enabledKeys)
 
 					if item.Blacklist then
 						resultButton.Value.Text = if joinedKeys == "" then "All" else `All except {joinedKeys}`

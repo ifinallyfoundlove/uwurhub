@@ -16,6 +16,11 @@ local clickManager = Modules.Services().ReplicatedStorage.ClickManager
 
 local function onAutofarmChanged(enabled)
 	context.Cancelled = true
+	context.Cancelled2 = true
+
+	if not enabled and runtime.Humanoid then
+		runtime.Humanoid:Move(Vector3.zero, false)
+	end
 
 	if type(enabled) == "boolean" then
 		taskManager.Cancel("sprinklers", enabled, runtime.Task2, "Cancelled2", true)

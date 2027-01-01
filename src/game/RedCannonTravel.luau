@@ -42,5 +42,5 @@ return function(targetPos, flightWaitTime, steerDuration)
 		humanoid.Jump = true
 	end
 
-	return waitUntilLanded(character, humanoid)
+	return waitUntilLanded(character, humanoid) and root.Position.Y >= targetPos.Y - 6
 end

@@ -5,63 +5,137 @@ local configState = config.State
 local sessionState = Modules.SessionState()
 local gameBridge = Modules.GameBridge()
 local movement = Modules.MovementController()
+local getPath = Modules.Pathfinder_bO().GetPath
+local findNodes = Modules.PathNodeFinder().Find
+local waypoints = Modules.NavNodes()
 local fields = Modules.Fields()
 local toyRunner = Modules.ToyRunner()
 local items = Modules.TrackedItemsStore().Items
-local replicatedStorage = Modules.Services().ReplicatedStorage
+local services = Modules.Services()
+local replicatedStorage = services.ReplicatedStorage
+local waitWhile = services.WaitWhile
+local hiddenStickersMask = replicatedStorage.Stickers.HiddenStickers
+local context = sessionState.Context
 
-local eventsOk, eventsModule = pcall(function()
-	return require(replicatedStorage.Events)
-end)
-
-local hiddenStickers = {}
+local HIDDEN_CLICK_RANGE = 40
+local HIDDEN_RETRY_COOLDOWN = 300
+local hiddenRetryAt = {}
 local lastDapperCheck = 0
 local lastBeaconCheck = 0
 
-if eventsOk and type(eventsModule) == "table" and type(eventsModule.ClientListen) == "function" then
-	pcall(eventsModule.ClientListen, "HiddenStickerEvent", function(data)
-		if type(data) ~= "table" or data.ID == nil then
-			return
-		end
-		if data.CFrame then
-			hiddenStickers[data.ID] = {
-				ID = data.ID,
-				Type = data.Type,
-				Position = data.CFrame.Position,
-			}
-			tasks.EnabledTasks.hidden_stickers = true
-		else
-			hiddenStickers[data.ID] = nil
-			if not next(hiddenStickers) then
-				tasks.EnabledTasks.hidden_stickers = nil
-			end
-		end
-	end)
-end
-
-tasks.Add("hidden_stickers", function()
-	if not next(hiddenStickers) then
+local function moveToHiddenSticker(pos)
+	local root = sessionState.Root
+	if not root then
+		return false
+	end
+	local start = root.Position
+	if (start - pos).Magnitude <= HIDDEN_CLICK_RANGE then
 		return true
 	end
-	local okCache, cache = pcall(gameBridge.Cache)
-	local hasSeeker = okCache and type(cache) == "table" and cache.EquippedCollector == "Sticker-Seeker"
 
-	for id, info in hiddenStickers do
-		if info.Type ~= "Seeker" or hasSeeker then
-			local console = sessionState.Console
-			if console then
-				console.Status(true, "Collecting hidden sticker:", tostring(info.Type))
+	local _, id = findNodes(start, pos, waypoints)
+	local spot = if id then waypoints[id] else nil
+	if not spot or (spot - pos).Magnitude > HIDDEN_CLICK_RANGE then
+		return false
+	end
+
+	local path = getPath(start, spot, configState.cannon, configState.jump_shortcuts)
+	return path ~= nil and movement.Move(spot, "Hidden Sticker", path)
+end
+
+local function getNearestHiddenSticker()
+	local root = sessionState.Root
+	if not root then
+		return nil
+	end
+	local pos = root.Position
+	local nearestDist = math.huge
+	local nearest
+
+	for _, sticker in gameBridge.HiddenStickers do
+		local part = sticker.Part
+		if part and part:IsDescendantOf(workspace) then
+			local detector = part:FindFirstChildOfClass("ClickDetector")
+			local dist = (part.Position - pos).Magnitude
+			if
+				detector
+				and detector.MaxActivationDistance > 0
+				and dist < nearestDist
+				and os.clock() >= (hiddenRetryAt[sticker.ID] or 0)
+			then
+				nearest = sticker
+				nearestDist = dist
 			end
-			if movement.Move(info.Position, "Hidden Sticker", nil, true) then
-				pcall(gameBridge.Event.HiddenStickerEvent, id)
-				hiddenStickers[id] = nil
-				task.wait(0.3)
-			end
-			break
 		end
 	end
-	return true
-end)
+
+	return nearest
+end
+
+local function canClickHiddenSticker(part)
+	local root = sessionState.Root
+	local detector = if part then part:FindFirstChildOfClass("ClickDetector") else nil
+	return root ~= nil
+		and part ~= nil
+		and detector ~= nil
+		and part:IsDescendantOf(workspace)
+		and (root.Position - part.Position).Magnitude <= detector.MaxActivationDistance
+end
+
+local function collectHiddenSticker(part)
+	if not moveToHiddenSticker(part.Position) or not canClickHiddenSticker(part) then
+		return false
+	end
+
+	local detector = part:FindFirstChildOfClass("ClickDetector")
+	if detector and getconnections then
+		for _, conn in getconnections(detector.MouseClick) do
+			if conn.Function then
+				pcall(gameBridge.SecureCall, conn.Function, hiddenStickersMask, services.LocalPlayer)
+			end
+		end
+	end
+
+	return waitWhile(function()
+		return not context.Cancelled and part.Parent ~= nil
+	end, 4) and not context.Cancelled
+end
+
+tasks.Add("hidden_stickers", function(taskCtx)
+	if not configState.hidden_stickers then
+		return true
+	end
+	local sticker = getNearestHiddenSticker()
+	if not sticker then
+		return true
+	end
+
+	local console = sessionState.Console
+	if console then
+		console.Status(nil, `Collecting hidden sticker: {sticker.Type}`)
+	end
+
+	if collectHiddenSticker(sticker.Part) then
+		hiddenRetryAt[sticker.ID] = nil
+		if console then
+			console.Log("Collected hidden sticker:", sticker.Type)
+		end
+	elseif not taskCtx.Cancelled then
+		hiddenRetryAt[sticker.ID] = os.clock() + HIDDEN_RETRY_COOLDOWN
+		if console then
+			console.Warn("Failed to collect hidden sticker:", sticker.Type)
+		end
+	end
+
+	return false
+end, { "Passive" })
+
+local function syncHiddenStickers()
+	table.clear(hiddenRetryAt)
+	tasks.Cancel("hidden_stickers", configState.hidden_stickers == true, sessionState.Task1, "Cancelled", true)
+end
+syncHiddenStickers()
+config.OnChange("hidden_stickers", syncHiddenStickers)
 
 tasks.Add("amulet", function()
 	local autoAny = configState.amulet_ant or configState.amulet_kb or configState.amulet_snail or configState.amulet_cog

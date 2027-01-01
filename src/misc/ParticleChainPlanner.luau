@@ -61,11 +61,15 @@ return function(
 			end
 		end
 
+		local count = #candidates
+		if count == 0 then
+			return true
+		end
+
 		table.sort(candidates, function(nodeA, nodeB)
 			return nodeA.EndTime < nodeB.EndTime
 		end)
 
-		local count = #candidates
 		local bestChainWeight, bestChainEndTime, bestStartArrival = 0, math.huge, math.huge
 
 		local dpWeight = table.create(count, 0)

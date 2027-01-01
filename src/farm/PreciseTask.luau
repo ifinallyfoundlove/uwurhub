@@ -133,8 +133,9 @@ tasks.Add("precise", function(task)
 				preciseId = bestId
 			end
 		end
-	elseif not farmParticle(targetPos, 6, preciseItems, preciseId, nil, true) then
-		return true
+	else
+		farmParticle(targetPos, 6, preciseItems, preciseId, nil, true)
+		return false
 	end
 
 	return true

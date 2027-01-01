@@ -19,7 +19,7 @@ end
 tasks.Add("coconuts", function(task)
 	if not next(coconuts) then
 		tasks.EnabledTasks.coconuts = nil
-		return false
+		return true
 	end
 
 	local fieldName = playerState.FieldName

@@ -9,6 +9,8 @@ local gameBridge = Modules.GameBridge()
 local movement = Modules.MovementController()
 local walk = Modules.Movement()
 local fields = Modules.Fields()
+local fieldSafetyCheck = Modules.FieldSafetyCheck()
+local farm = Modules.FarmRunner().Farm
 local loot = Modules.LootHelper()
 local items = Modules.TrackedItemsStore().Items
 
@@ -619,14 +621,85 @@ tasks.Add("stump_snail", function()
 	return true
 end)
 
+local function isViciousAllowed(vicious)
+	if type(vicious) ~= "table" then
+		return false
+	end
+	if
+		not configState.vicious
+		or (vicious.Lvl or 1) < (tonumber(configState.vicious_min) or 1)
+		or (vicious.Lvl or 1) > (tonumber(configState.vicious_max) or 12)
+		or (configState.vicious_gifted and not vicious.Gifted)
+		or (vicious.Field and not fieldSafetyCheck(vicious.Field))
+	then
+		return false
+	end
+
+	if not configState.vicious_daily or (configState.vicious_ignore and vicious.Gifted) then
+		return true
+	end
+
+	local okCache, cache = pcall(gameBridge.Cache)
+	local last = if okCache and type(cache) == "table" and type(cache.SystemTimes) == "table"
+		then cache.SystemTimes.DailyVStingers
+		else nil
+	return not last or workspace:GetServerTimeNow() - last > 24 * 3600
+end
+
+local function killViciousBee(data)
+	local console = sessionState.Console
+	if console then
+		console.Status(nil, `Killing Lvl {data.Lvl or 1}{if data.Gifted then " Gifted" else ""} Vicious Bee in {data.Field}`)
+	end
+	fields.Set(data.Field, true)
+
+	local instance = data.Instance
+	local fieldPos = sessionState.FieldPosition
+	local fieldY = if fieldPos then fieldPos.Y else data.Root.Position.Y
+
+	local options = {
+		Range = 30,
+		SkipMask = true,
+		SkipMats = true,
+		SkipConvert = true,
+		SkipSprinklers = true,
+		SkipAvoidMobs = true,
+		SkipStatus = true,
+	}
+
+	while instance.Parent and heartbeat:Wait() and not context.Cancelled and not isPlayerDead() do
+		if data.Root and data.Root.Parent then
+			local pos = data.Root.Position
+			options.Origin = Vector3.new(pos.X, fieldY, pos.Z)
+		end
+		farm(options)
+	end
+
+	stopMoving()
+	if isPlayerDead() then
+		return "died"
+	end
+	if context.Cancelled then
+		return "cancelled"
+	end
+	return "killed"
+end
+
 tasks.Add("vicious", function()
-	if not configState.vicious then
+	local vicious = items.Vicious
+	if not configState.vicious or not vicious then
+		updateBabyLovePrio("vicious", false)
+		if not vicious then
+			tasks.EnabledTasks.vicious = nil
+		end
+		return true
+	end
+	local viciousInst = resolveMonsterInstance(vicious)
+	if not viciousInst or not isMobAlive(viciousInst) then
 		updateBabyLovePrio("vicious", false)
 		return true
 	end
-	local vicious = items.Vicious
-	local viciousInst = resolveMonsterInstance(vicious)
-	if not viciousInst or not isMobAlive(viciousInst) then
+	if type(vicious) == "table" and not isViciousAllowed(vicious) then
 		updateBabyLovePrio("vicious", false)
 		return true
 	end
@@ -639,7 +712,9 @@ tasks.Add("vicious", function()
 		fieldName = if pos then fields.Find(pos) else nil
 	end
 	if fieldName then
-		local outcome = engageFieldBoss("Vicious", fieldName, "Fighting Vicious Bee", 180)
+		local outcome = if type(vicious) == "table" and vicious.Root
+			then killViciousBee(vicious)
+			else engageFieldBoss("Vicious", fieldName, "Fighting Vicious Bee", 180)
 		if outcome == "killed" then
 			if configState.vicious_loot then
 				return lootBoss("Vicious Bee", fieldName, 3.0, 15)
@@ -679,13 +754,21 @@ for _, entry in BOSS_TOGGLES do
 	end)
 end
 
-config.OnChange("vicious", function(enabled)
-	if not enabled then
+local function syncVicious()
+	if not configState.vicious then
 		updateBabyLovePrio("vicious", false)
 	end
 	local hasVicious = resolveMonsterInstance(items.Vicious) ~= nil
-	tasks.Cancel("vicious", enabled == true and hasVicious, sessionState.Task1, "Cancelled", true)
-end)
+	tasks.Cancel("vicious", configState.vicious == true and hasVicious, sessionState.Task1, "Cancelled", true)
+end
+
+syncVicious()
+config.OnChange("vicious", syncVicious)
+config.OnChange("vicious_daily", syncVicious)
+config.OnChange("vicious_gifted", syncVicious)
+config.OnChange("vicious_ignore", syncVicious)
+config.OnChange("vicious_min", syncVicious)
+config.OnChange("vicious_max", syncVicious)
 
 config.OnChange("vicious_baby_love", function(enabled)
 	if not enabled then

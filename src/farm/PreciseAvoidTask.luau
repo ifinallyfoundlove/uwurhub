@@ -62,8 +62,7 @@ taskQueue.Add("precise_avoid", function(taskData)
 	local walkSpeed = playerState.Humanoid.WalkSpeed
 	local rootPos = playerState.Root.Position
 
-	local bestId, bestAction
-	local bestPos, bestDistSq
+	local actions = {}
 
 	for targetId, target in preciseTargets do
 		if target.Touched or target.Field ~= fieldName or preciseCollected[targetId] then
@@ -100,28 +99,42 @@ taskQueue.Add("precise_avoid", function(taskData)
 		end
 
 		if action then
-			local targetPos = target.Position
-			local dx = targetPos.X - rootPos.X
-			local dz = targetPos.Z - rootPos.Z
-			local distSq = dx * dx + dz * dz
-
-			if target.End - os.clock() - 0.5 < math.sqrt(distSq) / walkSpeed then
-				continue
-			end
-
-			if
-				(bestDistSq and distSq >= bestDistSq)
-				or (taskData.XFlame and not isWithinRange(targetPos, taskData.Origin, taskData.Range))
-				or (taskData.Avoid and shouldAvoid(taskData.Avoid, rootPos, targetPos))
-			then
-				continue
-			end
-
-			bestId = targetId
-			bestPos = targetPos
-			bestDistSq = distSq
-			bestAction = action
+			actions[targetId] = action
 		end
+	end
+
+	local bestId, bestAction
+	local bestPos, bestDistSq
+
+	for targetId, action in actions do
+		local target = preciseTargets[targetId]
+		if not target then
+			continue
+		end
+
+		local targetPos = target.Position
+		local dx = targetPos.X - rootPos.X
+		local dz = targetPos.Z - rootPos.Z
+		local distSq = dx * dx + dz * dz
+
+		if target.End - os.clock() - 0.5 < math.sqrt(distSq) / walkSpeed then
+			continue
+		end
+
+		local hitStart = if action == "Purple" and not taskData.AvoidMobs then targetPos else rootPos
+
+		if
+			(bestDistSq and distSq >= bestDistSq)
+			or (taskData.XFlame and not isWithinRange(targetPos, taskData.Origin, taskData.Range))
+			or (taskData.Avoid and shouldAvoid(taskData.Avoid, hitStart, targetPos))
+		then
+			continue
+		end
+
+		bestId = targetId
+		bestPos = targetPos
+		bestDistSq = distSq
+		bestAction = action
 	end
 
 	if bestId and bestAction and bestPos then

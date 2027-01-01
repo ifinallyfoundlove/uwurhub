@@ -91,13 +91,15 @@ local function pathfind(targetPos, targetName, precomputedPath)
 
 	local debugDrawer = nil
 
-	for attempt = 0, if precomputedPath then 0 else 2 do
+	for attempt = 0, 2 do
 		movement.WaitUntilLanded(character, humanoid)
 		if isStopped(humanoid) then
 			return false
 		end
 
-		local path = precomputedPath or getPath(rootPart.Position, targetPos, configState.cannon, configState.jump_shortcuts)
+		local path = if precomputedPath and attempt == 0
+			then precomputedPath
+			else getPath(rootPart.Position, targetPos, configState.cannon, configState.jump_shortcuts)
 		if not path then
 			if attempt == 0 then
 				local notify = playerState.Notify

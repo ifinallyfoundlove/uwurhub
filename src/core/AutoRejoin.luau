@@ -117,6 +117,12 @@ local function joinPrivateServer()
 		linkCode = linkCode,
 	})
 
+	if ok and typeof(err) == "string" then
+		pcall(function()
+			teleportService:TeleportToPlaceInstance(game.PlaceId, err, localPlayer)
+		end)
+	end
+
 	if not ok then
 		local notify = runtime.Notify
 		notify("Private Server", `Failed to join private server: {err}`, { Type = "error" })
@@ -254,6 +260,16 @@ onChange("private_server_join", function()
 	if state.private_server_link == "" then
 		local notify = runtime.Notify
 		notify("Private Server", "Add a private server link first", { Type = "error" })
+		return
+	end
+
+	local link = state.private_server_link
+	local linkCode = link:match("[?&]privateServerLinkCode=([%w_%-]+)")
+		or link:match("[?&]linkCode=([%w_%-]+)")
+		or link:match("^%s*(%d+)%s*$")
+	if not linkCode then
+		local notify = runtime.Notify
+		notify("Private Server", "The link needs to have privateServerLinkCode in it", { Type = "error" })
 		return
 	end
 

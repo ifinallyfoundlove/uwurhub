@@ -110,7 +110,7 @@ local function farmPuffshroom(puffModel, puffInfo)
 		Range = 25,
 	}
 
-	while puffModel.Parent and not context.Cancelled and runService.Heartbeat:Wait() do
+	while puffModel.Parent and runService.Heartbeat:Wait() and not context.Cancelled do
 		farm(farmOptions)
 	end
 

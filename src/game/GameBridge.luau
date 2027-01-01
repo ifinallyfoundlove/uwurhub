@@ -210,6 +210,12 @@ return {
 	MemoryMatchGameTypes = require(replicatedStorage.MemoryMatchGameTypes),
 
 	StickerTypes = debug.getupvalue(require(replicatedStorage.Stickers.StickerTypes).GetTypes, 1),
+	HiddenStickers = (function()
+		local ok, list = pcall(function()
+			return debug.getupvalue(require(replicatedStorage.Stickers.HiddenStickers).ClientInit, 1)
+		end)
+		return if ok and type(list) == "table" then list else {}
+	end)(),
 
 	StickerPrinterAnimator = require(replicatedStorage.Stickers.StickerPrinters.StickerPrinterAnimator),
 

@@ -2,6 +2,7 @@
 local createWindow = Modules.ResizableWindow()
 local consoleUI = Modules.ConsoleUI()
 local createConsoleLogger = Modules.ConsoleLogger()
+local createBarButton = Modules.BarButton()
 
 local services = Modules.Services()
 local GuiService = services.GuiService
@@ -13,6 +14,11 @@ return function(screenGui, anchorFrame)
 
 	local initialSize = Vector2.new(450, anchorFrame.AbsoluteSize.Y)
 	local windowController = createWindow(mainFrame, "uwurhub Console", screenGui, initialSize, Vector2.new(300, 180))
+
+	local closeButton = createBarButton(windowController.Bar, "Close", UDim2.new(1, -90, 0, 3.5))
+	closeButton.Activated:Connect(function()
+		mainFrame.Visible = false
+	end)
 
 	local logger = createConsoleLogger(consoleElements.Box, consoleElements.Layout)
 	consoleElements.CopyButton.Activated:Connect(logger.Copy)

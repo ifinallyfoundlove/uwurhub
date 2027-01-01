@@ -13,6 +13,7 @@ local isStopped = movement.Stopped
 local GLIDE_SPEED = 70
 local GLIDE_FALL_SPEED = 24
 local MIN_OPEN_DELAY = 0.24
+local TAKEOFF_TIMEOUT = 0.65
 local GLIDE_TRANSITION_TIME = 0.11
 local GLIDE_DECEL = 145
 local MAX_STEP_HEIGHT = 3
@@ -136,7 +137,11 @@ local function hasClearFlight(startPos, targetPos, flight, stats)
 	local prevPos = startPos
 
 	for _, waypoint in waypoints do
-		if workspace:Blockcast(boxOrientation + prevPos, Vector3.new(3, 4, 3), waypoint - prevPos, raycastParams) then
+		local segment = waypoint - prevPos
+		if
+			workspace:Raycast(prevPos, segment, raycastParams)
+			or workspace:Blockcast(boxOrientation + prevPos, Vector3.new(3, 4, 3), segment, raycastParams)
+		then
 			return false
 		end
 
@@ -352,12 +357,12 @@ local function waitUntilRunning(humanoid, timeout)
 end
 
 local function setGliderEquipped(humanoid, root, active)
+	humanoid.Jump = false
 	if (root:FindFirstChild("SteeringVelocity") ~= nil) == active then
-		humanoid.Jump = false
 		return true
 	end
 
-	humanoid.Jump = not humanoid.Jump
+	humanoid.Jump = true
 	return false
 end
 
@@ -394,6 +399,7 @@ local function executeGlide(humanoid, root, targetPos, stats, flight)
 
 	local openTime = flight.OpenTime
 	local shouldOpen, isOpen, shouldClose, isClosed = false, false, false, false
+	local airborne, pressed = false, false
 	movement.Jump()
 
 	while os.clock() < deadline do
@@ -407,7 +413,9 @@ local function executeGlide(humanoid, root, targetPos, stats, flight)
 
 		local elapsed = os.clock() - startTime
 
-		if elapsed > MIN_OPEN_DELAY and humanoid.FloorMaterial ~= Enum.Material.Air then
+		if humanoid.FloorMaterial == Enum.Material.Air then
+			airborne = true
+		elseif elapsed > (if airborne then MIN_OPEN_DELAY else TAKEOFF_TIMEOUT) then
 			break
 		end
 
@@ -415,15 +423,16 @@ local function executeGlide(humanoid, root, targetPos, stats, flight)
 		local moveDirection = if distance > 0 then toTarget.Unit else Vector3.zero
 		humanoid:Move(if distance > 1 then moveDirection else Vector3.zero, false)
 
-		if not isOpen then
+		if not isOpen and airborne then
 			if not shouldOpen and elapsed >= openTime then
 				shouldOpen = root.CFrame.LookVector:Dot(moveDirection) > 0.97
 			end
 
-			if shouldOpen then
+			if shouldOpen or (not pressed and elapsed < MIN_OPEN_DELAY) then
+				pressed = true
 				isOpen = setGliderEquipped(humanoid, root, true)
 			end
-		elseif not isClosed then
+		elseif isOpen and not isClosed then
 			if not shouldClose then
 				local dropDuration = fallTime(stats, currentPos.Y - targetPos.Y)
 				shouldClose = toTarget:Dot(moveDir) <= coastDistance(stats, dropDuration)

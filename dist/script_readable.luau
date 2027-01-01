@@ -370,6 +370,12 @@ do
 			MemoryMatchGameTypes = require(replicatedStorage.MemoryMatchGameTypes),
 
 			StickerTypes = debug.getupvalue(require(replicatedStorage.Stickers.StickerTypes).GetTypes, 1),
+			HiddenStickers = (function()
+				local ok, list = pcall(function()
+					return debug.getupvalue(require(replicatedStorage.Stickers.HiddenStickers).ClientInit, 1)
+				end)
+				return if ok and type(list) == "table" then list else {}
+			end)(),
 
 			StickerPrinterAnimator = require(replicatedStorage.Stickers.StickerPrinters.StickerPrinterAnimator),
 
@@ -12265,6 +12271,8 @@ do
 					}),
 					ui.Button("Configure Stickers (Discard)", "sticker_discard_open"),
 
+					ui.Switch("Collect Hidden Stickers", "hidden_stickers", false),
+
 					ui.Switch("Auto Sticker Printer", "printer", false),
 					ui.Dropdown("Egg Types", "printer_eggs", {
 						"Basic Egg",
@@ -13653,6 +13661,7 @@ do
 		local createWindow = Modules.ResizableWindow()
 		local consoleUI = Modules.ConsoleUI()
 		local createConsoleLogger = Modules.ConsoleLogger()
+		local createBarButton = Modules.BarButton()
 
 		local services = Modules.Services()
 		local GuiService = services.GuiService
@@ -13664,6 +13673,11 @@ do
 
 			local initialSize = Vector2.new(450, anchorFrame.AbsoluteSize.Y)
 			local windowController = createWindow(mainFrame, "uwurhub Console", screenGui, initialSize, Vector2.new(300, 180))
+
+			local closeButton = createBarButton(windowController.Bar, "Close", UDim2.new(1, -90, 0, 3.5))
+			closeButton.Activated:Connect(function()
+				mainFrame.Visible = false
+			end)
 
 			local logger = createConsoleLogger(consoleElements.Box, consoleElements.Layout)
 			consoleElements.CopyButton.Activated:Connect(logger.Copy)
@@ -14320,6 +14334,7 @@ do
 					statusLabel.Text = "Search settings by name or section"
 				else
 					local totalMatches = 0
+					local enabledKeys
 					for _, item in allItems do
 						if not item.IsAvailable() or not item.SearchText:find(currentQuery, 1, true) then
 							continue
@@ -14374,7 +14389,7 @@ do
 						elseif type(settingValue) == "boolean" then
 							resultButton.Value.Text = if settingValue then "On" else "Off"
 						elseif type(settingValue) == "table" then
-							local enabledKeys = {}
+							enabledKeys = enabledKeys or {}
 							for key, isEnabled in settingValue do
 								if isEnabled then
 									table.insert(enabledKeys, key)
@@ -14383,6 +14398,7 @@ do
 
 							table.sort(enabledKeys)
 							local joinedKeys = table.concat(enabledKeys, ", ")
+							table.clear(enabledKeys)
 
 							if item.Blacklist then
 								resultButton.Value.Text = if joinedKeys == "" then "All" else `All except {joinedKeys}`
@@ -16120,7 +16136,7 @@ do
 				humanoid.Jump = true
 			end
 
-			return waitUntilLanded(character, humanoid)
+			return waitUntilLanded(character, humanoid) and root.Position.Y >= targetPos.Y - 6
 		end
 	end
 	Modules.RedCannonTravel = function()
@@ -16197,6 +16213,7 @@ do
 		local GLIDE_SPEED = 70
 		local GLIDE_FALL_SPEED = 24
 		local MIN_OPEN_DELAY = 0.24
+		local TAKEOFF_TIMEOUT = 0.65
 		local GLIDE_TRANSITION_TIME = 0.11
 		local GLIDE_DECEL = 145
 		local MAX_STEP_HEIGHT = 3
@@ -16320,7 +16337,11 @@ do
 			local prevPos = startPos
 
 			for _, waypoint in waypoints do
-				if workspace:Blockcast(boxOrientation + prevPos, Vector3.new(3, 4, 3), waypoint - prevPos, raycastParams) then
+				local segment = waypoint - prevPos
+				if
+					workspace:Raycast(prevPos, segment, raycastParams)
+					or workspace:Blockcast(boxOrientation + prevPos, Vector3.new(3, 4, 3), segment, raycastParams)
+				then
 					return false
 				end
 
@@ -16536,12 +16557,12 @@ do
 		end
 
 		local function setGliderEquipped(humanoid, root, active)
+			humanoid.Jump = false
 			if (root:FindFirstChild("SteeringVelocity") ~= nil) == active then
-				humanoid.Jump = false
 				return true
 			end
 
-			humanoid.Jump = not humanoid.Jump
+			humanoid.Jump = true
 			return false
 		end
 
@@ -16578,6 +16599,7 @@ do
 
 			local openTime = flight.OpenTime
 			local shouldOpen, isOpen, shouldClose, isClosed = false, false, false, false
+			local airborne, pressed = false, false
 			movement.Jump()
 
 			while os.clock() < deadline do
@@ -16591,7 +16613,9 @@ do
 
 				local elapsed = os.clock() - startTime
 
-				if elapsed > MIN_OPEN_DELAY and humanoid.FloorMaterial ~= Enum.Material.Air then
+				if humanoid.FloorMaterial == Enum.Material.Air then
+					airborne = true
+				elseif elapsed > (if airborne then MIN_OPEN_DELAY else TAKEOFF_TIMEOUT) then
 					break
 				end
 
@@ -16599,15 +16623,16 @@ do
 				local moveDirection = if distance > 0 then toTarget.Unit else Vector3.zero
 				humanoid:Move(if distance > 1 then moveDirection else Vector3.zero, false)
 
-				if not isOpen then
+				if not isOpen and airborne then
 					if not shouldOpen and elapsed >= openTime then
 						shouldOpen = root.CFrame.LookVector:Dot(moveDirection) > 0.97
 					end
 
-					if shouldOpen then
+					if shouldOpen or (not pressed and elapsed < MIN_OPEN_DELAY) then
+						pressed = true
 						isOpen = setGliderEquipped(humanoid, root, true)
 					end
-				elseif not isClosed then
+				elseif isOpen and not isClosed then
 					if not shouldClose then
 						local dropDuration = fallTime(stats, currentPos.Y - targetPos.Y)
 						shouldClose = toTarget:Dot(moveDir) <= coastDistance(stats, dropDuration)
@@ -18887,18 +18912,18 @@ do
 			[1918] = Vector3.new(-353, 18, 214),
 			[1919] = Vector3.new(-353, 18, 227),
 			[1920] = Vector3.new(-353, 18, 240),
-			[1921] = Vector3.new(-340, 18, 188),
+			[1921] = Vector3.new(-340, 18.210371017456055, 190),
 			[1922] = Vector3.new(-340, 18, 201),
 			[1923] = Vector3.new(-340, 18, 214),
 			[1924] = Vector3.new(-340, 18, 227),
 			[1925] = Vector3.new(-340, 18, 240),
-			[1926] = Vector3.new(-327, 18, 188),
+			[1926] = Vector3.new(-327, 18.210371017456055, 190),
 			[1927] = Vector3.new(-327, 18, 201),
 			[1928] = Vector3.new(-327, 18, 214),
 			[1929] = Vector3.new(-327, 18, 227),
 			[1930] = Vector3.new(-327, 18, 240),
-			[1931] = Vector3.new(-314, 18, 188),
-			[1932] = Vector3.new(-314, 18, 201),
+			[1931] = Vector3.new(-314, 18.210371017456055, 193),
+			[1932] = Vector3.new(-305, 18.210371017456055, 206),
 			[1933] = Vector3.new(-314, 18, 214),
 			[1934] = Vector3.new(-314, 18, 227),
 			[1935] = Vector3.new(-314, 18, 240),
@@ -19667,7 +19692,7 @@ do
 			[2795] = Vector3.new(75, 5, 293),
 			[2796] = Vector3.new(-213, 13, 341),
 			[2797] = Vector3.new(-222, 17, 351),
-			[2798] = Vector3.new(-233, 18, 349),
+			[2798] = Vector3.new(-230.31602478027344, 15.47502326965332, 345.19586181640625),
 			[2799] = Vector3.new(-237, 18, 339),
 			[2800] = Vector3.new(-247, 18, 341),
 			[2801] = Vector3.new(-245, 18, 351),
@@ -19725,7 +19750,7 @@ do
 			[2854] = Vector3.new(55, 2, 128),
 			[2855] = Vector3.new(-206, 5, 323),
 			[2856] = Vector3.new(-202, 3, 328),
-			[2857] = Vector3.new(-221, 15, 348),
+			[2857] = Vector3.new(-221.02188110351562, 14.73867130279541, 350.0121765136719),
 			[2858] = Vector3.new(-216, 4, 319),
 			[2859] = Vector3.new(56, 5, 218),
 			[2860] = Vector3.new(104, 34, 180),
@@ -49864,29 +49889,6 @@ do
 				[3176] = "Polar Bear",
 				[3367] = "Mythic Meteor Shower",
 			},
-			[2799] = {
-				[70] = "Bamboo Field",
-				[326] = "Blue Flower Field",
-				[361] = "Blue HQ",
-				[411] = "Badge Guild",
-				[438] = "Pine Tree Forest",
-				[570] = "Pumpkin Patch",
-				[577] = "Cactus Field",
-				[685] = "Clover Field",
-				[777] = "Brown Bear",
-				[973] = "Mountain Top Field",
-				[1617] = "Honey Bee",
-				[1737] = "Pineapple Patch",
-				[1792] = "Treat Dispenser",
-				[1876] = "Rose Field",
-				[2426] = "Spider Field",
-				[2489] = "Star Hall",
-				[2524] = "Strawberry Field",
-				[2584] = "Stump Field",
-				[2743] = "20BeeGate",
-				[3176] = "Polar Bear",
-				[3367] = "Mythic Meteor Shower",
-			},
 			[2800] = {
 				[70] = "Bamboo Field",
 				[326] = "Blue Flower Field",
@@ -50156,13 +50158,15 @@ do
 
 			local debugDrawer = nil
 
-			for attempt = 0, if precomputedPath then 0 else 2 do
+			for attempt = 0, 2 do
 				movement.WaitUntilLanded(character, humanoid)
 				if isStopped(humanoid) then
 					return false
 				end
 
-				local path = precomputedPath or getPath(rootPart.Position, targetPos, configState.cannon, configState.jump_shortcuts)
+				local path = if precomputedPath and attempt == 0
+					then precomputedPath
+					else getPath(rootPart.Position, targetPos, configState.cannon, configState.jump_shortcuts)
 				if not path then
 					if attempt == 0 then
 						local notify = playerState.Notify
@@ -50900,6 +50904,12 @@ do
 				linkCode = linkCode,
 			})
 
+			if ok and typeof(err) == "string" then
+				pcall(function()
+					teleportService:TeleportToPlaceInstance(game.PlaceId, err, localPlayer)
+				end)
+			end
+
 			if not ok then
 				local notify = runtime.Notify
 				notify("Private Server", `Failed to join private server: {err}`, { Type = "error" })
@@ -51040,6 +51050,16 @@ do
 				return
 			end
 
+			local link = state.private_server_link
+			local linkCode = link:match("[?&]privateServerLinkCode=([%w_%-]+)")
+				or link:match("[?&]linkCode=([%w_%-]+)")
+				or link:match("^%s*(%d+)%s*$")
+			if not linkCode then
+				local notify = runtime.Notify
+				notify("Private Server", "The link needs to have privateServerLinkCode in it", { Type = "error" })
+				return
+			end
+
 			joinPrivateServer()
 		end)
 
@@ -51079,6 +51099,30 @@ do
 		local localPlayer = Modules.Services().LocalPlayer
 		local connections = Modules.ConnectionManager()
 		local findField = Modules.Fields().Find
+		local fieldSafetyCheck = Modules.FieldSafetyCheck()
+		local gameBridge = Modules.GameBridge()
+
+		local function isViciousAllowed(data)
+			if
+				not state.vicious
+				or data.Lvl < (tonumber(state.vicious_min) or 1)
+				or data.Lvl > (tonumber(state.vicious_max) or 12)
+				or (state.vicious_gifted and not data.Gifted)
+				or not fieldSafetyCheck(data.Field)
+			then
+				return false
+			end
+
+			if not state.vicious_daily or (state.vicious_ignore and data.Gifted) then
+				return true
+			end
+
+			local okCache, cache = pcall(gameBridge.Cache)
+			local last = if okCache and type(cache) == "table" and type(cache.SystemTimes) == "table"
+				then cache.SystemTimes.DailyVStingers
+				else nil
+			return not last or workspace:GetServerTimeNow() - last > 24 * 3600
+		end
 
 		local mobs = items.Mob
 		local trackedBosses = {}
@@ -51174,7 +51218,7 @@ do
 				end
 
 				if isVicious then
-					items.Vicious = {
+					local data = {
 						Instance = monster,
 						Gifted = string.find(monsterName, "Gifted Vicious", 1, true) ~= nil,
 						Lvl = tonumber(string.match(monsterName, "%d+")) or 1,
@@ -51182,8 +51226,13 @@ do
 						Root = root,
 					}
 
+					items.Vicious = data
 					enabledTasks.vicious = state.vicious
 					enabledTasks.avoid_vicious = true
+
+					if not items.SproutLooting and not items.PuffshroomLooting and isViciousAllowed(data) then
+						taskController.CancelTask1("vicious")
+					end
 				else
 					items.Aphid[monster] = { Field = field, Root = root }
 					enabledTasks.avoid_aphid = true
@@ -52245,6 +52294,11 @@ do
 
 		local function onAutofarmChanged(enabled)
 			context.Cancelled = true
+			context.Cancelled2 = true
+
+			if not enabled and runtime.Humanoid then
+				runtime.Humanoid:Move(Vector3.zero, false)
+			end
 
 			if type(enabled) == "boolean" then
 				taskManager.Cancel("sprinklers", enabled, runtime.Task2, "Cancelled2", true)
@@ -54426,7 +54480,7 @@ do
 				Range = 25,
 			}
 
-			while puffModel.Parent and not context.Cancelled and runService.Heartbeat:Wait() do
+			while puffModel.Parent and runService.Heartbeat:Wait() and not context.Cancelled do
 				farm(farmOptions)
 			end
 
@@ -56605,21 +56659,47 @@ end
 -- [SetFieldTask] src/farm/SetFieldTask.luau
 do
 	local function __mod()
-		-- @module SetFieldTask: Sets the configured target field before farming
+		-- @module SetFieldTask: Sets the configured target field before farming, switching away if a field boss is alive
 		local tasks = Modules.TaskQueue()
-		local state = Modules.ConfigManager().State
+		local config = Modules.ConfigManager()
+		local state = config.State
 		local fields = Modules.Fields()
+		local isMobReady = Modules.GameBridge().IsMobReady
 		local botState = Modules.SessionState()
 
 		tasks.Add("set_field", function()
 			local targetField = state.field
+			local console = botState.Console
+
+			local reason
+			if targetField == "Coconut Field" and isMobReady("CoconutCrab") then
+				targetField = "Spider Field"
+				reason = "Coconut Crab is alive"
+			elseif targetField == "Stump Field" and not state.snail and isMobReady("StumpSnail") then
+				targetField = "Pine Tree Forest"
+				reason = "Stump Snail is alive"
+			end
+
+			if reason then
+				local previous = state.field
+				config.Set("field", targetField, true)
+
+				local notify = botState.Notify
+				if notify then
+					notify("Field switched", `Switched from {previous} to {targetField} because {reason}.`, { Persistent = true })
+				end
+				if console then
+					console.Log(`Switched from {previous} to {targetField} ({reason})`)
+				end
+			end
 
 			if targetField ~= botState.FieldName then
 				fields.Set(targetField, true, true)
 			end
 
-			local console = botState.Console
-			console.Status(true, `Farming {targetField}`)
+			if console then
+				console.Status(true, `Farming {targetField}`)
+			end
 			return "farm"
 		end)
 
@@ -58374,8 +58454,7 @@ do
 			local walkSpeed = playerState.Humanoid.WalkSpeed
 			local rootPos = playerState.Root.Position
 
-			local bestId, bestAction
-			local bestPos, bestDistSq
+			local actions = {}
 
 			for targetId, target in preciseTargets do
 				if target.Touched or target.Field ~= fieldName or preciseCollected[targetId] then
@@ -58412,28 +58491,42 @@ do
 				end
 
 				if action then
-					local targetPos = target.Position
-					local dx = targetPos.X - rootPos.X
-					local dz = targetPos.Z - rootPos.Z
-					local distSq = dx * dx + dz * dz
-
-					if target.End - os.clock() - 0.5 < math.sqrt(distSq) / walkSpeed then
-						continue
-					end
-
-					if
-						(bestDistSq and distSq >= bestDistSq)
-						or (taskData.XFlame and not isWithinRange(targetPos, taskData.Origin, taskData.Range))
-						or (taskData.Avoid and shouldAvoid(taskData.Avoid, rootPos, targetPos))
-					then
-						continue
-					end
-
-					bestId = targetId
-					bestPos = targetPos
-					bestDistSq = distSq
-					bestAction = action
+					actions[targetId] = action
 				end
+			end
+
+			local bestId, bestAction
+			local bestPos, bestDistSq
+
+			for targetId, action in actions do
+				local target = preciseTargets[targetId]
+				if not target then
+					continue
+				end
+
+				local targetPos = target.Position
+				local dx = targetPos.X - rootPos.X
+				local dz = targetPos.Z - rootPos.Z
+				local distSq = dx * dx + dz * dz
+
+				if target.End - os.clock() - 0.5 < math.sqrt(distSq) / walkSpeed then
+					continue
+				end
+
+				local hitStart = if action == "Purple" and not taskData.AvoidMobs then targetPos else rootPos
+
+				if
+					(bestDistSq and distSq >= bestDistSq)
+					or (taskData.XFlame and not isWithinRange(targetPos, taskData.Origin, taskData.Range))
+					or (taskData.Avoid and shouldAvoid(taskData.Avoid, hitStart, targetPos))
+				then
+					continue
+				end
+
+				bestId = targetId
+				bestPos = targetPos
+				bestDistSq = distSq
+				bestAction = action
 			end
 
 			if bestId and bestAction and bestPos then
@@ -58565,11 +58658,15 @@ do
 					end
 				end
 
+				local count = #candidates
+				if count == 0 then
+					return true
+				end
+
 				table.sort(candidates, function(nodeA, nodeB)
 					return nodeA.EndTime < nodeB.EndTime
 				end)
 
-				local count = #candidates
 				local bestChainWeight, bestChainEndTime, bestStartArrival = 0, math.huge, math.huge
 
 				local dpWeight = table.create(count, 0)
@@ -59105,8 +59202,9 @@ do
 						preciseId = bestId
 					end
 				end
-			elseif not farmParticle(targetPos, 6, preciseItems, preciseId, nil, true) then
-				return true
+			else
+				farmParticle(targetPos, 6, preciseItems, preciseId, nil, true)
+				return false
 			end
 
 			return true
@@ -59585,7 +59683,7 @@ do
 		tasks.Add("coconuts", function(task)
 			if not next(coconuts) then
 				tasks.EnabledTasks.coconuts = nil
-				return false
+				return true
 			end
 
 			local fieldName = playerState.FieldName
@@ -61593,6 +61691,8 @@ do
 		local movement = Modules.MovementController()
 		local walk = Modules.Movement()
 		local fields = Modules.Fields()
+		local fieldSafetyCheck = Modules.FieldSafetyCheck()
+		local farm = Modules.FarmRunner().Farm
 		local loot = Modules.LootHelper()
 		local items = Modules.TrackedItemsStore().Items
 
@@ -62203,14 +62303,85 @@ do
 			return true
 		end)
 
+		local function isViciousAllowed(vicious)
+			if type(vicious) ~= "table" then
+				return false
+			end
+			if
+				not configState.vicious
+				or (vicious.Lvl or 1) < (tonumber(configState.vicious_min) or 1)
+				or (vicious.Lvl or 1) > (tonumber(configState.vicious_max) or 12)
+				or (configState.vicious_gifted and not vicious.Gifted)
+				or (vicious.Field and not fieldSafetyCheck(vicious.Field))
+			then
+				return false
+			end
+
+			if not configState.vicious_daily or (configState.vicious_ignore and vicious.Gifted) then
+				return true
+			end
+
+			local okCache, cache = pcall(gameBridge.Cache)
+			local last = if okCache and type(cache) == "table" and type(cache.SystemTimes) == "table"
+				then cache.SystemTimes.DailyVStingers
+				else nil
+			return not last or workspace:GetServerTimeNow() - last > 24 * 3600
+		end
+
+		local function killViciousBee(data)
+			local console = sessionState.Console
+			if console then
+				console.Status(nil, `Killing Lvl {data.Lvl or 1}{if data.Gifted then " Gifted" else ""} Vicious Bee in {data.Field}`)
+			end
+			fields.Set(data.Field, true)
+
+			local instance = data.Instance
+			local fieldPos = sessionState.FieldPosition
+			local fieldY = if fieldPos then fieldPos.Y else data.Root.Position.Y
+
+			local options = {
+				Range = 30,
+				SkipMask = true,
+				SkipMats = true,
+				SkipConvert = true,
+				SkipSprinklers = true,
+				SkipAvoidMobs = true,
+				SkipStatus = true,
+			}
+
+			while instance.Parent and heartbeat:Wait() and not context.Cancelled and not isPlayerDead() do
+				if data.Root and data.Root.Parent then
+					local pos = data.Root.Position
+					options.Origin = Vector3.new(pos.X, fieldY, pos.Z)
+				end
+				farm(options)
+			end
+
+			stopMoving()
+			if isPlayerDead() then
+				return "died"
+			end
+			if context.Cancelled then
+				return "cancelled"
+			end
+			return "killed"
+		end
+
 		tasks.Add("vicious", function()
-			if not configState.vicious then
+			local vicious = items.Vicious
+			if not configState.vicious or not vicious then
+				updateBabyLovePrio("vicious", false)
+				if not vicious then
+					tasks.EnabledTasks.vicious = nil
+				end
+				return true
+			end
+			local viciousInst = resolveMonsterInstance(vicious)
+			if not viciousInst or not isMobAlive(viciousInst) then
 				updateBabyLovePrio("vicious", false)
 				return true
 			end
-			local vicious = items.Vicious
-			local viciousInst = resolveMonsterInstance(vicious)
-			if not viciousInst or not isMobAlive(viciousInst) then
+			if type(vicious) == "table" and not isViciousAllowed(vicious) then
 				updateBabyLovePrio("vicious", false)
 				return true
 			end
@@ -62223,7 +62394,9 @@ do
 				fieldName = if pos then fields.Find(pos) else nil
 			end
 			if fieldName then
-				local outcome = engageFieldBoss("Vicious", fieldName, "Fighting Vicious Bee", 180)
+				local outcome = if type(vicious) == "table" and vicious.Root
+					then killViciousBee(vicious)
+					else engageFieldBoss("Vicious", fieldName, "Fighting Vicious Bee", 180)
 				if outcome == "killed" then
 					if configState.vicious_loot then
 						return lootBoss("Vicious Bee", fieldName, 3.0, 15)
@@ -62263,13 +62436,21 @@ do
 			end)
 		end
 
-		config.OnChange("vicious", function(enabled)
-			if not enabled then
+		local function syncVicious()
+			if not configState.vicious then
 				updateBabyLovePrio("vicious", false)
 			end
 			local hasVicious = resolveMonsterInstance(items.Vicious) ~= nil
-			tasks.Cancel("vicious", enabled == true and hasVicious, sessionState.Task1, "Cancelled", true)
-		end)
+			tasks.Cancel("vicious", configState.vicious == true and hasVicious, sessionState.Task1, "Cancelled", true)
+		end
+
+		syncVicious()
+		config.OnChange("vicious", syncVicious)
+		config.OnChange("vicious_daily", syncVicious)
+		config.OnChange("vicious_gifted", syncVicious)
+		config.OnChange("vicious_ignore", syncVicious)
+		config.OnChange("vicious_min", syncVicious)
+		config.OnChange("vicious_max", syncVicious)
 
 		config.OnChange("vicious_baby_love", function(enabled)
 			if not enabled then
@@ -63128,63 +63309,137 @@ do
 		local sessionState = Modules.SessionState()
 		local gameBridge = Modules.GameBridge()
 		local movement = Modules.MovementController()
+		local getPath = Modules.Pathfinder_bO().GetPath
+		local findNodes = Modules.PathNodeFinder().Find
+		local waypoints = Modules.NavNodes()
 		local fields = Modules.Fields()
 		local toyRunner = Modules.ToyRunner()
 		local items = Modules.TrackedItemsStore().Items
-		local replicatedStorage = Modules.Services().ReplicatedStorage
+		local services = Modules.Services()
+		local replicatedStorage = services.ReplicatedStorage
+		local waitWhile = services.WaitWhile
+		local hiddenStickersMask = replicatedStorage.Stickers.HiddenStickers
+		local context = sessionState.Context
 
-		local eventsOk, eventsModule = pcall(function()
-			return require(replicatedStorage.Events)
-		end)
-
-		local hiddenStickers = {}
+		local HIDDEN_CLICK_RANGE = 40
+		local HIDDEN_RETRY_COOLDOWN = 300
+		local hiddenRetryAt = {}
 		local lastDapperCheck = 0
 		local lastBeaconCheck = 0
 
-		if eventsOk and type(eventsModule) == "table" and type(eventsModule.ClientListen) == "function" then
-			pcall(eventsModule.ClientListen, "HiddenStickerEvent", function(data)
-				if type(data) ~= "table" or data.ID == nil then
-					return
-				end
-				if data.CFrame then
-					hiddenStickers[data.ID] = {
-						ID = data.ID,
-						Type = data.Type,
-						Position = data.CFrame.Position,
-					}
-					tasks.EnabledTasks.hidden_stickers = true
-				else
-					hiddenStickers[data.ID] = nil
-					if not next(hiddenStickers) then
-						tasks.EnabledTasks.hidden_stickers = nil
-					end
-				end
-			end)
-		end
-
-		tasks.Add("hidden_stickers", function()
-			if not next(hiddenStickers) then
+		local function moveToHiddenSticker(pos)
+			local root = sessionState.Root
+			if not root then
+				return false
+			end
+			local start = root.Position
+			if (start - pos).Magnitude <= HIDDEN_CLICK_RANGE then
 				return true
 			end
-			local okCache, cache = pcall(gameBridge.Cache)
-			local hasSeeker = okCache and type(cache) == "table" and cache.EquippedCollector == "Sticker-Seeker"
 
-			for id, info in hiddenStickers do
-				if info.Type ~= "Seeker" or hasSeeker then
-					local console = sessionState.Console
-					if console then
-						console.Status(true, "Collecting hidden sticker:", tostring(info.Type))
+			local _, id = findNodes(start, pos, waypoints)
+			local spot = if id then waypoints[id] else nil
+			if not spot or (spot - pos).Magnitude > HIDDEN_CLICK_RANGE then
+				return false
+			end
+
+			local path = getPath(start, spot, configState.cannon, configState.jump_shortcuts)
+			return path ~= nil and movement.Move(spot, "Hidden Sticker", path)
+		end
+
+		local function getNearestHiddenSticker()
+			local root = sessionState.Root
+			if not root then
+				return nil
+			end
+			local pos = root.Position
+			local nearestDist = math.huge
+			local nearest
+
+			for _, sticker in gameBridge.HiddenStickers do
+				local part = sticker.Part
+				if part and part:IsDescendantOf(workspace) then
+					local detector = part:FindFirstChildOfClass("ClickDetector")
+					local dist = (part.Position - pos).Magnitude
+					if
+						detector
+						and detector.MaxActivationDistance > 0
+						and dist < nearestDist
+						and os.clock() >= (hiddenRetryAt[sticker.ID] or 0)
+					then
+						nearest = sticker
+						nearestDist = dist
 					end
-					if movement.Move(info.Position, "Hidden Sticker", nil, true) then
-						pcall(gameBridge.Event.HiddenStickerEvent, id)
-						hiddenStickers[id] = nil
-						task.wait(0.3)
-					end
-					break
 				end
 			end
-			return true
-		end)
+
+			return nearest
+		end
+
+		local function canClickHiddenSticker(part)
+			local root = sessionState.Root
+			local detector = if part then part:FindFirstChildOfClass("ClickDetector") else nil
+			return root ~= nil
+				and part ~= nil
+				and detector ~= nil
+				and part:IsDescendantOf(workspace)
+				and (root.Position - part.Position).Magnitude <= detector.MaxActivationDistance
+		end
+
+		local function collectHiddenSticker(part)
+			if not moveToHiddenSticker(part.Position) or not canClickHiddenSticker(part) then
+				return false
+			end
+
+			local detector = part:FindFirstChildOfClass("ClickDetector")
+			if detector and getconnections then
+				for _, conn in getconnections(detector.MouseClick) do
+					if conn.Function then
+						pcall(gameBridge.SecureCall, conn.Function, hiddenStickersMask, services.LocalPlayer)
+					end
+				end
+			end
+
+			return waitWhile(function()
+				return not context.Cancelled and part.Parent ~= nil
+			end, 4) and not context.Cancelled
+		end
+
+		tasks.Add("hidden_stickers", function(taskCtx)
+			if not configState.hidden_stickers then
+				return true
+			end
+			local sticker = getNearestHiddenSticker()
+			if not sticker then
+				return true
+			end
+
+			local console = sessionState.Console
+			if console then
+				console.Status(nil, `Collecting hidden sticker: {sticker.Type}`)
+			end
+
+			if collectHiddenSticker(sticker.Part) then
+				hiddenRetryAt[sticker.ID] = nil
+				if console then
+					console.Log("Collected hidden sticker:", sticker.Type)
+				end
+			elseif not taskCtx.Cancelled then
+				hiddenRetryAt[sticker.ID] = os.clock() + HIDDEN_RETRY_COOLDOWN
+				if console then
+					console.Warn("Failed to collect hidden sticker:", sticker.Type)
+				end
+			end
+
+			return false
+		end, { "Passive" })
+
+		local function syncHiddenStickers()
+			table.clear(hiddenRetryAt)
+			tasks.Cancel("hidden_stickers", configState.hidden_stickers == true, sessionState.Task1, "Cancelled", true)
+		end
+		syncHiddenStickers()
+		config.OnChange("hidden_stickers", syncHiddenStickers)
 
 		tasks.Add("amulet", function()
 			local autoAny = configState.amulet_ant or configState.amulet_kb or configState.amulet_snail or configState.amulet_cog
