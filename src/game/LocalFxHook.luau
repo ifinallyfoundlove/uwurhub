@@ -366,6 +366,7 @@ local function onLocalFx(fxName, payload)
 					Active = true,
 					Position = pos,
 					Dark = payload.D,
+					Start = clock(),
 					End = endTime,
 				}
 
@@ -376,6 +377,9 @@ local function onLocalFx(fxName, payload)
 				cancelTask2("flames")
 			else
 				flame.Active = true
+				if not flame.Dark and payload.D then
+					flame.Start = clock()
+				end
 				flame.Dark = payload.D
 				flame.End = endTime
 			end

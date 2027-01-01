@@ -11457,6 +11457,16 @@ do
 					}),
 
 					ui.Switch("Farm Fires", "flames", false),
+					ui.Switch("Refresh Flames", "flames_refresh", false, {
+						Indent = true,
+						ShowIf = { Id = "flames" },
+						Tooltip = "Waits before stepping into normal flames so Dark Scythe refreshes them later for more Scorching Star",
+					}),
+					ui.Slider("Refresh Delay (seconds)", "flames_refresh_delay", 1, 8, 3.5, {
+						Indent = true,
+						Step = 0.5,
+						ShowIf = { Id = "flames_refresh" },
+					}),
 					ui.Switch("Farm Precise", "precise", true),
 
 					ui.Switch("Farm Precise Mark", "precise_mark", true, {
@@ -52028,6 +52038,7 @@ do
 							Active = true,
 							Position = pos,
 							Dark = payload.D,
+							Start = clock(),
 							End = endTime,
 						}
 
@@ -52038,6 +52049,9 @@ do
 						cancelTask2("flames")
 					else
 						flame.Active = true
+						if not flame.Dark and payload.D then
+							flame.Start = clock()
+						end
 						flame.Dark = payload.D
 						flame.End = endTime
 					end
@@ -60719,6 +60733,9 @@ do
 			end
 
 			local validFlames = {}
+			local refreshEnabled = configState.flames_refresh == true
+			local refreshDelay = tonumber(configState.flames_refresh_delay) or 3.5
+			local now = os.clock()
 
 			for flamePos, flameData in flames do
 				if
@@ -60728,7 +60745,19 @@ do
 					continue
 				end
 
+				if refreshEnabled and not flameData.Dark and flameData.Start then
+					local age = now - flameData.Start
+					local remaining = flameData.End - now
+					if age < refreshDelay and remaining > 1.5 then
+						continue
+					end
+				end
+
 				validFlames[flamePos] = true
+			end
+
+			if not next(validFlames) then
+				return true
 			end
 
 			local rootPos = playerState.Root.Position

@@ -44,6 +44,9 @@ taskQueue.Add("flames", function(taskArgs)
 	end
 
 	local validFlames = {}
+	local refreshEnabled = configState.flames_refresh == true
+	local refreshDelay = tonumber(configState.flames_refresh_delay) or 3.5
+	local now = os.clock()
 
 	for flamePos, flameData in flames do
 		if
@@ -53,7 +56,19 @@ taskQueue.Add("flames", function(taskArgs)
 			continue
 		end
 
+		if refreshEnabled and not flameData.Dark and flameData.Start then
+			local age = now - flameData.Start
+			local remaining = flameData.End - now
+			if age < refreshDelay and remaining > 1.5 then
+				continue
+			end
+		end
+
 		validFlames[flamePos] = true
+	end
+
+	if not next(validFlames) then
+		return true
 	end
 
 	local rootPos = playerState.Root.Position

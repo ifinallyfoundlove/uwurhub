@@ -131,6 +131,16 @@ return ui.Tab("Farming", "rbxassetid://10723407389", {
 			}),
 
 			ui.Switch("Farm Fires", "flames", false),
+			ui.Switch("Refresh Flames", "flames_refresh", false, {
+				Indent = true,
+				ShowIf = { Id = "flames" },
+				Tooltip = "Waits before stepping into normal flames so Dark Scythe refreshes them later for more Scorching Star",
+			}),
+			ui.Slider("Refresh Delay (seconds)", "flames_refresh_delay", 1, 8, 3.5, {
+				Indent = true,
+				Step = 0.5,
+				ShowIf = { Id = "flames_refresh" },
+			}),
 			ui.Switch("Farm Precise", "precise", true),
 
 			ui.Switch("Farm Precise Mark", "precise_mark", true, {
