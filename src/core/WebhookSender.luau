@@ -324,12 +324,12 @@ local function getPlantersText()
 		local planterText = emojis.Planters[displayName] or ` {displayName}`
 		local fieldText = emojis.Fields[fieldName] or `{fieldName} `
 
+		local pct = math.floor((planter.GrowthPercent or 0) * 1000) / 10
+		local pctText = if pct % 1 == 0 then `%{math.floor(pct)}` else `%{string.format("%.1f", pct)}`
+
 		local okFmt, formatted = pcall(planterTimerFormatter, planter)
-		local timerText = if okFmt and type(formatted) == "string" then formatted:match(": (.+) %(") else nil
-		if not timerText then
-			local pct = math.floor((planter.GrowthPercent or 0) * 1000) / 10
-			timerText = `{string.format("%.1f", pct)}%`
-		end
+		local timeLeft = if okFmt and type(formatted) == "string" then formatted:match(": (.+ left) %(") else nil
+		local timerText = if timeLeft then `{pctText} ({timeLeft})` else pctText
 
 		table.insert(lines, `{fieldText}{nectarText}{planterText} {timerText}`)
 	end
