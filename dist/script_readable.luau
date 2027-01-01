@@ -59303,6 +59303,9 @@ do
 				return true
 			end
 
+			-- Prevent subsequent Precise target spawns ("Make" #2/#3) and lower tasks from cancelling mid-step
+			task.Priority = tasks.Priorities.precise_avoid
+
 			local shouldConvertStand = configState.convert_precise_stand
 				and pollen.Value / capacity.Value * 100 >= configState.convert_precise_stand_at
 
@@ -59343,9 +59346,11 @@ do
 					if shouldConvertStand or configState.convert_precise_stand and not getBuffInfo("Scorching Star Aura") then
 						task.Priority = tasks.Priorities.precise_avoid
 						local deadline = os.clock() + 4
+						playerState.Humanoid:Move(Vector3.zero, false)
 
 						while not task.Cancelled and not task.Cancelled2 and preciseItems[preciseId] and os.clock() < deadline do
-							runService.Heartbeat:Wait()
+							playerState.Humanoid:Move(Vector3.zero, false)
+							runService.PreRender:Wait()
 						end
 					end
 
