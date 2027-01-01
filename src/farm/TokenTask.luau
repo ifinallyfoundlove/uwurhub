@@ -35,11 +35,13 @@ local function findBestToken(
 		table.insert(tokenGroups, fieldData.TreatToken)
 	end
 
+	local maxHeight = taskArgs.MaxHeight or 6
+
 	for _, tokenGroup in tokenGroups do
 		for tokenId, tokenEntry in tokenGroup do
 			local tokenPos = if typeof(tokenEntry) == "Vector3" then tokenEntry else tokenEntry.Pos
 
-			if not taskArgs.IgnoreHeight and math.abs(tokenPos.Y - rootPos.Y) > 6 then
+			if not taskArgs.IgnoreHeight and math.abs(tokenPos.Y - rootPos.Y) > maxHeight then
 				continue
 			end
 
@@ -93,7 +95,7 @@ local function findBestToken(
 			for tokenId, tokenEntry in tokenGroup do
 				local tokenPos = if typeof(tokenEntry) == "Vector3" then tokenEntry else tokenEntry.Pos
 
-				if not taskArgs.IgnoreHeight and math.abs(tokenPos.Y - rootPos.Y) > 6 then
+				if not taskArgs.IgnoreHeight and math.abs(tokenPos.Y - rootPos.Y) > maxHeight then
 					continue
 				end
 
@@ -136,11 +138,18 @@ taskManager.Add("token", function(taskArgs)
 	local bestTokenId, bestTokenPos, bestDistSq
 
 	if taskArgs.NoField then
-		for _, fieldData in fieldItems do
-			local group, tokenId, tokenPos, distSq = findBestToken(taskArgs, fieldData, bestDistSq, rootPos, walkSpeed, now)
+		if taskArgs.OnlyNoneField then
+			local fieldData = fieldItems.None
+			if fieldData then
+				bestGroup, bestTokenId, bestTokenPos, bestDistSq = findBestToken(taskArgs, fieldData, bestDistSq, rootPos, walkSpeed, now)
+			end
+		else
+			for _, fieldData in fieldItems do
+				local group, tokenId, tokenPos, distSq = findBestToken(taskArgs, fieldData, bestDistSq, rootPos, walkSpeed, now)
 
-			if tokenPos then
-				bestGroup, bestTokenId, bestTokenPos, bestDistSq = group, tokenId, tokenPos, distSq
+				if tokenPos then
+					bestGroup, bestTokenId, bestTokenPos, bestDistSq = group, tokenId, tokenPos, distSq
+				end
 			end
 		end
 	else

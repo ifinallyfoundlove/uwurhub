@@ -43,7 +43,11 @@ return ui.Tab("Combat", "rbxassetid://10734975692", {
 		ui.Switch("Wait For Baby Love", "baby_love", false),
 		ui.Switch("Farm Baby Love", "baby_love_farm", false, { Indent = true, ShowIf = { Id = "baby_love" } }),
 		ui.Switch("Auto Kill Tunnel Bear", "tunnel_bear", false),
+		ui.Switch("Collect Loot", "tunnel_bear_loot", true, { Indent = true, ShowIf = { Id = "tunnel_bear" } }),
+		ui.Switch("Wait For Baby Love", "tunnel_bear_baby_love", false, { Indent = true, ShowIf = { Id = "tunnel_bear" } }),
 		ui.Switch("Auto Kill King Beetle", "king_beetle", false),
+		ui.Switch("Collect Loot", "king_beetle_loot", true, { Indent = true, ShowIf = { Id = "king_beetle" } }),
+		ui.Switch("Wait For Baby Love", "king_beetle_baby_love", false, { Indent = true, ShowIf = { Id = "king_beetle" } }),
 		ui.Switch("Auto King Beetle Amulet", "amulet_kb", false),
 		ui.Switch("Auto Keep Old", "amulet_kb_old", false),
 		ui.Button("Configure Amulet", "amulet_kb_open"),
@@ -62,6 +66,8 @@ return ui.Tab("Combat", "rbxassetid://10734975692", {
 
 	ui.Folder("Vicious Bee", {
 		ui.Switch("Auto Kill Vicious Bee", "vicious", false),
+		ui.Switch("Collect Loot", "vicious_loot", true, { Indent = true, ShowIf = { Id = "vicious" } }),
+		ui.Switch("Wait For Baby Love", "vicious_baby_love", false, { Indent = true, ShowIf = { Id = "vicious" } }),
 		ui.Switch("Daily Reward Only", "vicious_daily", false, { Indent = true }),
 		ui.Switch("Gifted Vicious Only", "vicious_gifted", false, { Indent = true }),
 		ui.Switch("Ignore Daily If Gifted", "vicious_ignore", false, { Indent = true }),
@@ -85,12 +91,15 @@ return ui.Tab("Combat", "rbxassetid://10734975692", {
 
 	ui.Folder("Coconut Crab", {
 		ui.Switch("Auto Kill Coconut Crab", "crab", false),
+		ui.Switch("Collect Loot", "crab_loot", true, { Indent = true, ShowIf = { Id = "crab" } }),
+		ui.Switch("Wait For Baby Love", "crab_baby_love", false, { Indent = true, ShowIf = { Id = "crab" } }),
 		ui.Switch("Auto Oil", "crab_oil", false, { Indent = true }),
 	}),
 
 	ui.Folder("Mondo Chick", {
 		ui.Switch("Auto Kill Mondo Chick", "mondo", false),
-		ui.Switch("Collect Mondo Chick Loot", "mondo_loot", false),
+		ui.Switch("Collect Mondo Chick Loot", "mondo_loot", false, { Indent = true, ShowIf = { Id = "mondo" } }),
+		ui.Switch("Wait For Baby Love", "mondo_baby_love", false, { Indent = true, ShowIf = { Id = "mondo" } }),
 		ui.Slider("Time To Kill Mondo Chick At (minutes)", "mondo_time", 1, 15, 15),
 		ui.Switch("Prepare To Kill Mondo Chick", "mondo_prep", false),
 		ui.Slider("Time Before Spawning (seconds)", "mondo_prep_time", 1, 60, 20, {
@@ -101,6 +110,8 @@ return ui.Tab("Combat", "rbxassetid://10734975692", {
 
 	ui.Folder("Stump Snail", {
 		ui.Switch("Train Stump Snail", "snail", false),
+		ui.Switch("Collect Loot", "snail_loot", true, { Indent = true, ShowIf = { Id = "snail" } }),
+		ui.Switch("Wait For Baby Love", "snail_baby_love", false, { Indent = true, ShowIf = { Id = "snail" } }),
 		ui.Switch("Auto Shell Amulet", "amulet_snail", false),
 		ui.Switch("Auto Keep Old", "amulet_snail_old", false),
 		ui.Button("Configure Amulet", "amulet_snail_open"),

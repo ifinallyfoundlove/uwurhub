@@ -11502,7 +11502,11 @@ do
 				ui.Switch("Wait For Baby Love", "baby_love", false),
 				ui.Switch("Farm Baby Love", "baby_love_farm", false, { Indent = true, ShowIf = { Id = "baby_love" } }),
 				ui.Switch("Auto Kill Tunnel Bear", "tunnel_bear", false),
+				ui.Switch("Collect Loot", "tunnel_bear_loot", true, { Indent = true, ShowIf = { Id = "tunnel_bear" } }),
+				ui.Switch("Wait For Baby Love", "tunnel_bear_baby_love", false, { Indent = true, ShowIf = { Id = "tunnel_bear" } }),
 				ui.Switch("Auto Kill King Beetle", "king_beetle", false),
+				ui.Switch("Collect Loot", "king_beetle_loot", true, { Indent = true, ShowIf = { Id = "king_beetle" } }),
+				ui.Switch("Wait For Baby Love", "king_beetle_baby_love", false, { Indent = true, ShowIf = { Id = "king_beetle" } }),
 				ui.Switch("Auto King Beetle Amulet", "amulet_kb", false),
 				ui.Switch("Auto Keep Old", "amulet_kb_old", false),
 				ui.Button("Configure Amulet", "amulet_kb_open"),
@@ -11521,6 +11525,8 @@ do
 
 			ui.Folder("Vicious Bee", {
 				ui.Switch("Auto Kill Vicious Bee", "vicious", false),
+				ui.Switch("Collect Loot", "vicious_loot", true, { Indent = true, ShowIf = { Id = "vicious" } }),
+				ui.Switch("Wait For Baby Love", "vicious_baby_love", false, { Indent = true, ShowIf = { Id = "vicious" } }),
 				ui.Switch("Daily Reward Only", "vicious_daily", false, { Indent = true }),
 				ui.Switch("Gifted Vicious Only", "vicious_gifted", false, { Indent = true }),
 				ui.Switch("Ignore Daily If Gifted", "vicious_ignore", false, { Indent = true }),
@@ -11544,12 +11550,15 @@ do
 
 			ui.Folder("Coconut Crab", {
 				ui.Switch("Auto Kill Coconut Crab", "crab", false),
+				ui.Switch("Collect Loot", "crab_loot", true, { Indent = true, ShowIf = { Id = "crab" } }),
+				ui.Switch("Wait For Baby Love", "crab_baby_love", false, { Indent = true, ShowIf = { Id = "crab" } }),
 				ui.Switch("Auto Oil", "crab_oil", false, { Indent = true }),
 			}),
 
 			ui.Folder("Mondo Chick", {
 				ui.Switch("Auto Kill Mondo Chick", "mondo", false),
-				ui.Switch("Collect Mondo Chick Loot", "mondo_loot", false),
+				ui.Switch("Collect Mondo Chick Loot", "mondo_loot", false, { Indent = true, ShowIf = { Id = "mondo" } }),
+				ui.Switch("Wait For Baby Love", "mondo_baby_love", false, { Indent = true, ShowIf = { Id = "mondo" } }),
 				ui.Slider("Time To Kill Mondo Chick At (minutes)", "mondo_time", 1, 15, 15),
 				ui.Switch("Prepare To Kill Mondo Chick", "mondo_prep", false),
 				ui.Slider("Time Before Spawning (seconds)", "mondo_prep_time", 1, 60, 20, {
@@ -11560,6 +11569,8 @@ do
 
 			ui.Folder("Stump Snail", {
 				ui.Switch("Train Stump Snail", "snail", false),
+				ui.Switch("Collect Loot", "snail_loot", true, { Indent = true, ShowIf = { Id = "snail" } }),
+				ui.Switch("Wait For Baby Love", "snail_baby_love", false, { Indent = true, ShowIf = { Id = "snail" } }),
 				ui.Switch("Auto Shell Amulet", "amulet_snail", false),
 				ui.Switch("Auto Keep Old", "amulet_snail_old", false),
 				ui.Button("Configure Amulet", "amulet_snail_open"),
@@ -60534,11 +60545,13 @@ do
 				table.insert(tokenGroups, fieldData.TreatToken)
 			end
 
+			local maxHeight = taskArgs.MaxHeight or 6
+
 			for _, tokenGroup in tokenGroups do
 				for tokenId, tokenEntry in tokenGroup do
 					local tokenPos = if typeof(tokenEntry) == "Vector3" then tokenEntry else tokenEntry.Pos
 
-					if not taskArgs.IgnoreHeight and math.abs(tokenPos.Y - rootPos.Y) > 6 then
+					if not taskArgs.IgnoreHeight and math.abs(tokenPos.Y - rootPos.Y) > maxHeight then
 						continue
 					end
 
@@ -60592,7 +60605,7 @@ do
 					for tokenId, tokenEntry in tokenGroup do
 						local tokenPos = if typeof(tokenEntry) == "Vector3" then tokenEntry else tokenEntry.Pos
 
-						if not taskArgs.IgnoreHeight and math.abs(tokenPos.Y - rootPos.Y) > 6 then
+						if not taskArgs.IgnoreHeight and math.abs(tokenPos.Y - rootPos.Y) > maxHeight then
 							continue
 						end
 
@@ -60635,11 +60648,18 @@ do
 			local bestTokenId, bestTokenPos, bestDistSq
 
 			if taskArgs.NoField then
-				for _, fieldData in fieldItems do
-					local group, tokenId, tokenPos, distSq = findBestToken(taskArgs, fieldData, bestDistSq, rootPos, walkSpeed, now)
+				if taskArgs.OnlyNoneField then
+					local fieldData = fieldItems.None
+					if fieldData then
+						bestGroup, bestTokenId, bestTokenPos, bestDistSq = findBestToken(taskArgs, fieldData, bestDistSq, rootPos, walkSpeed, now)
+					end
+				else
+					for _, fieldData in fieldItems do
+						local group, tokenId, tokenPos, distSq = findBestToken(taskArgs, fieldData, bestDistSq, rootPos, walkSpeed, now)
 
-					if tokenPos then
-						bestGroup, bestTokenId, bestTokenPos, bestDistSq = group, tokenId, tokenPos, distSq
+						if tokenPos then
+							bestGroup, bestTokenId, bestTokenPos, bestDistSq = group, tokenId, tokenPos, distSq
+						end
 					end
 				end
 			else
@@ -61345,7 +61365,7 @@ end
 -- [CombatTasks] src/game/CombatTasks.luau
 do
 	local function __mod()
-		-- @module CombatTasks: Registers boss combat tasks with Baby Love gating, death/cancel exit, and grounded King Beetle circling (no Tween/WalkSpeed/Glider)
+		-- @module CombatTasks: Registers boss combat tasks with per-boss Baby Love gating, loot collection, death/cancel exit, and grounded King Beetle circling (no Tween/WalkSpeed/Glider)
 		local tasks = Modules.TaskQueue()
 		local config = Modules.ConfigManager()
 		local configState = config.State
@@ -61356,9 +61376,11 @@ do
 		local movement = Modules.MovementController()
 		local walk = Modules.Movement()
 		local fields = Modules.Fields()
+		local loot = Modules.LootHelper()
 		local items = Modules.TrackedItemsStore().Items
 
 		local retryAt = {}
+		local waitingForBabyLove = {}
 		-- Exact walkable center computed from 49 NavNodes inside King Beetle Cave (X: 160..238, Z: 149..214, Y: 2)
 		local KB_CAVE_CENTER = Vector3.new(199, 2, 181)
 		local KB_MIN_X, KB_MAX_X = 166, 232
@@ -61463,37 +61485,77 @@ do
 			return sessionState.Active and configState.king_beetle and not isPlayerDead()
 		end
 
-		local function clearBabyLovePrio()
-			if items.TaskPrioTokens then
+		local function syncBabyLovePrio()
+			if not items.TaskPrioTokens then
+				return
+			end
+			if configState.baby_love_farm and next(waitingForBabyLove) ~= nil then
+				items.TaskPrioTokens["Baby Love"] = true
+			else
 				items.TaskPrioTokens["Baby Love"] = nil
 			end
 		end
 
-		local function checkBabyLoveReady(bossLabel)
-			if not configState.baby_love then
-				clearBabyLovePrio()
+		local function updateBabyLovePrio(bossTaskKey, isWaiting)
+			waitingForBabyLove[bossTaskKey] = if isWaiting then true else nil
+			syncBabyLovePrio()
+		end
+
+		local function clearBabyLovePrio()
+			table.clear(waitingForBabyLove)
+			syncBabyLovePrio()
+		end
+
+		local function checkBabyLoveReady(bossTaskKey, bossLabel, bossBabyLoveKey)
+			local needBabyLove = configState.baby_love == true
+				or (bossBabyLoveKey ~= nil and configState[bossBabyLoveKey] == true)
+			if not needBabyLove then
+				updateBabyLovePrio(bossTaskKey, false)
 				return true
 			end
 
 			local startTick, stacks = gameBridge.GetBuffInfo("Baby Love")
 			if startTick or stacks then
-				clearBabyLovePrio()
+				updateBabyLovePrio(bossTaskKey, false)
 				return true
 			end
 
-			if configState.baby_love_farm and items.TaskPrioTokens then
-				items.TaskPrioTokens["Baby Love"] = true
-				local console = sessionState.Console
-				if console then
+			updateBabyLovePrio(bossTaskKey, true)
+			local console = sessionState.Console
+			if console then
+				if configState.baby_love_farm then
 					console.Status(true, "Farming Baby Love for", bossLabel)
+				else
+					console.Status(true, "Waiting for Baby Love for", bossLabel)
 				end
-			else
-				clearBabyLovePrio()
 			end
 			return false
 		end
 
-		local function engageFieldBoss(bossKey, fieldName, statusLabel, maxWaitSec)
+		local function lootBoss(bossLabel, fieldName, waitTime, timeLimit, origins, extraOptions)
+			local console = sessionState.Console
+			if console then
+				console.Status(true, `Looting {bossLabel}`)
+			end
+			local spawnWaitDeadline = os.clock() + 0.6
+			while sessionState.Active and not context.Cancelled and not isPlayerDead() and os.clock() < spawnWaitDeadline do
+				task.wait(0.1)
+			end
+			if not sessionState.Active or context.Cancelled or isPlayerDead() then
+				return false
+			end
+			loot(fieldName, waitTime, timeLimit, origins, extraOptions)
+			stopMoving()
+			if isPlayerDead() then
+				return false
+			end
+			if context.Cancelled then
+				return false
+			end
+			return true
+		end
+
+		local function engageFieldBoss(bossKey, fieldName, statusLabel, maxWaitSec, spawnerName)
 			local console = sessionState.Console
 			if console then
 				console.Status(true, statusLabel)
@@ -61502,28 +61564,48 @@ do
 				fields.Set(fieldName, true)
 			end
 
-			local deadline = os.clock() + (maxWaitSec or 180)
+			local startAt = os.clock()
+			local deadline = startAt + (maxWaitSec or 180)
+			local sawBoss = false
+
 			while sessionState.Active and not context.Cancelled and not isPlayerDead() and os.clock() < deadline do
 				local boss = resolveMonsterInstance(items[bossKey])
-				if not isMobAlive(boss) then
+				if isMobAlive(boss) then
+					sawBoss = true
+					local bossPos = getMonsterPosition(boss)
+					local root = sessionState.Root
+					if bossPos and root then
+						local angle = os.clock() * 1.4
+						local targetPos = bossPos + Vector3.new(math.cos(angle) * 14, 0, math.sin(angle) * 14)
+						movement.FarmParticle(targetPos, 4)
+					end
+				elseif sawBoss then
 					stopMoving()
-					return true
-				end
-				local bossPos = getMonsterPosition(boss)
-				local root = sessionState.Root
-				if bossPos and root then
-					local angle = os.clock() * 1.4
-					local targetPos = bossPos + Vector3.new(math.cos(angle) * 14, 0, math.sin(angle) * 14)
-					movement.FarmParticle(targetPos, 4)
+					return "killed"
+				else
+					if spawnerName then
+						local okReady, ready = pcall(gameBridge.IsMobReady, spawnerName)
+						if okReady and not ready then
+							stopMoving()
+							return "killed"
+						end
+					end
+					if os.clock() - startAt >= 5 then
+						stopMoving()
+						return "missing"
+					end
 				end
 				task.wait(0.1)
 			end
 
 			stopMoving()
-			if isPlayerDead() or context.Cancelled then
-				return false
+			if isPlayerDead() then
+				return "died"
 			end
-			return true
+			if context.Cancelled then
+				return "cancelled"
+			end
+			return "timeout"
 		end
 
 		local function findSpawnerByMonsterType(monsterTypeName)
@@ -61549,6 +61631,7 @@ do
 			local lastReadyCheck = 0
 			local lastStatusAt = 0
 			local orbitDir = 1
+			local lastKbPos = KB_CAVE_CENTER
 			local console = sessionState.Console
 
 			while sessionState.Active and not context.Cancelled and not isPlayerDead() and os.clock() < deadline do
@@ -61558,7 +61641,7 @@ do
 					local okStill, stillReady = pcall(gameBridge.IsMobReady, spawnerName)
 					if okStill and not stillReady then
 						stopMoving()
-						return "killed"
+						return "killed", lastKbPos
 					end
 				end
 
@@ -61585,6 +61668,7 @@ do
 				local kbDist = math.huge
 
 				if kbPos then
+					lastKbPos = kbPos
 					local ax = rootPos.X - kbPos.X
 					local az = rootPos.Z - kbPos.Z
 					kbDist = math.sqrt(ax * ax + az * az)
@@ -61660,14 +61744,14 @@ do
 			return "timeout"
 		end
 
-		local function runSpawnerByType(monsterTypeName, statusLabel, maxWaitSec)
+		local function runSpawnerByType(monsterTypeName, trackedKey, statusLabel, maxWaitSec)
 			local spawnerName, spawner = findSpawnerByMonsterType(monsterTypeName)
 			if not spawnerName or not spawner then
-				return true
+				return "not_ready", nil
 			end
 			local part = if spawner:IsA("BasePart") then spawner else spawner:FindFirstChildWhichIsA("BasePart")
 			if not part then
-				return true
+				return "not_ready", nil
 			end
 
 			local console = sessionState.Console
@@ -61675,60 +61759,86 @@ do
 				console.Status(true, statusLabel)
 			end
 			if not movement.Move(part.Position, spawnerName, nil, true) then
-				return false
+				return "move_failed", nil
 			end
 
-			if isPlayerDead() or context.Cancelled then
+			if isPlayerDead() then
 				stopMoving()
-				return false
+				return "died", nil
+			end
+			if context.Cancelled then
+				stopMoving()
+				return "cancelled", nil
 			end
 
+			local lastPos = part.Position
 			local deadline = os.clock() + (maxWaitSec or 25)
 			while sessionState.Active and not context.Cancelled and not isPlayerDead() and os.clock() < deadline do
+				if trackedKey then
+					local inst = resolveMonsterInstance(items[trackedKey])
+					local pos = getMonsterPosition(inst)
+					if pos then
+						lastPos = pos
+					end
+				end
 				local okStill, stillReady = pcall(gameBridge.IsMobReady, spawnerName)
 				if okStill and not stillReady then
 					stopMoving()
-					return true
+					return "killed", lastPos
 				end
 				task.wait(0.25)
 			end
 
 			stopMoving()
-			if isPlayerDead() or context.Cancelled then
-				return false
+			if isPlayerDead() then
+				return "died", lastPos
 			end
-			return true
+			if context.Cancelled then
+				return "cancelled", lastPos
+			end
+			return "timeout", lastPos
 		end
 
 		tasks.Add("crab", function()
 			if not configState.crab or os.clock() < (retryAt.crab or 0) then
-				return true
-			end
-			if not checkBabyLoveReady("Coconut Crab") then
+				updateBabyLovePrio("crab", false)
 				return true
 			end
 			if not isMobAlive(items.CocoCrab) then
 				local okReady, ready = pcall(gameBridge.IsMobReady, "CoconutCrab")
 				if not okReady or not ready then
+					updateBabyLovePrio("crab", false)
 					return true
 				end
 			end
-			local ok = engageFieldBoss("CocoCrab", "Coconut Field", "Fighting Coconut Crab", 300)
-			if not ok then
-				retryAt.crab = os.clock() + (if isPlayerDead() then 180 else 30)
+			if not checkBabyLoveReady("crab", "Coconut Crab", "crab_baby_love") then
+				return true
 			end
-			return ok
+			local outcome = engageFieldBoss("CocoCrab", "Coconut Field", "Fighting Coconut Crab", 300, "CoconutCrab")
+			if outcome == "killed" then
+				if configState.crab_loot then
+					return lootBoss("Coconut Crab", "Coconut Field", 3.5, 25)
+				end
+				return true
+			end
+			if outcome == "died" or outcome == "cancelled" or outcome == "timeout" then
+				retryAt.crab = os.clock() + (if outcome == "died" then 180 else 30)
+				return false
+			end
+			return true
 		end)
 
 		tasks.Add("king_beetle", function()
 			if not configState.king_beetle or os.clock() < (retryAt.king_beetle or 0) then
+				updateBabyLovePrio("king_beetle", false)
 				return true
 			end
 			local spawnerName = findSpawnerByMonsterType("King Beetle")
 			if not spawnerName then
+				updateBabyLovePrio("king_beetle", false)
 				return true
 			end
-			if not checkBabyLoveReady("King Beetle") then
+			if not checkBabyLoveReady("king_beetle", "King Beetle", "king_beetle_baby_love") then
 				return true
 			end
 
@@ -61761,11 +61871,25 @@ do
 				return false
 			end
 
-			local outcome = fightKingBeetleInCircle(spawnerName, 180)
+			local outcome, lastKbPos = fightKingBeetleInCircle(spawnerName, 180)
 			if outcome == "died" then
 				waitForBeesAfterDeath("King Beetle")
 				return false
 			elseif outcome == "killed" then
+				if configState.king_beetle_loot then
+					local origins = {}
+					if lastKbPos and isInKingBeetleCave(lastKbPos) then
+						table.insert(origins, lastKbPos)
+					end
+					table.insert(origins, KB_CAVE_CENTER)
+					return lootBoss("King Beetle", nil, 3.0, 20, origins, {
+						OnlyNoneField = true,
+						IgnoreHeight = false,
+						MaxHeight = 8,
+						Range = 60,
+						WaitTreats = true,
+					})
+				end
 				return true
 			elseif outcome == "cancelled" then
 				return false
@@ -61776,56 +61900,105 @@ do
 
 		tasks.Add("tunnel_bear", function()
 			if not configState.tunnel_bear or os.clock() < (retryAt.tunnel_bear or 0) then
+				updateBabyLovePrio("tunnel_bear", false)
 				return true
 			end
-			if not checkBabyLoveReady("Tunnel Bear") then
+			local spawnerName = findSpawnerByMonsterType("Tunnel Bear")
+			if not spawnerName then
+				updateBabyLovePrio("tunnel_bear", false)
 				return true
 			end
-			local ok = runSpawnerByType("Tunnel Bear", "Fighting Tunnel Bear", 60)
-			if not ok then
-				retryAt.tunnel_bear = os.clock() + (if isPlayerDead() then 180 else 30)
+			if not checkBabyLoveReady("tunnel_bear", "Tunnel Bear", "tunnel_bear_baby_love") then
+				return true
 			end
-			return ok
+			local outcome, lastPos = runSpawnerByType("Tunnel Bear", "TunnelBear", "Fighting Tunnel Bear", 60)
+			if outcome == "killed" then
+				if configState.tunnel_bear_loot and lastPos then
+					local origins = { lastPos }
+					local root = sessionState.Root
+					if root and (root.Position - lastPos).Magnitude > 12 then
+						table.insert(origins, root.Position)
+					end
+					return lootBoss("Tunnel Bear", nil, 3.0, 20, origins, {
+						OnlyNoneField = true,
+						IgnoreHeight = false,
+						MaxHeight = 10,
+						Range = 75,
+						WaitTreats = true,
+					})
+				end
+				return true
+			end
+			if outcome == "died" or outcome == "cancelled" or outcome == "move_failed" or outcome == "timeout" then
+				retryAt.tunnel_bear = os.clock() + (if outcome == "died" then 180 else 30)
+				return false
+			end
+			return true
 		end)
 
 		tasks.Add("mondo", function()
 			if not configState.mondo or not isMobAlive(items.Mondo) or os.clock() < (retryAt.mondo or 0) then
+				updateBabyLovePrio("mondo", false)
 				return true
 			end
-			local ok = engageFieldBoss("Mondo", "Mountain Top Field", "Fighting Mondo Chick", 240)
-			if not ok then
-				retryAt.mondo = os.clock() + (if isPlayerDead() then 180 else 30)
+			if not checkBabyLoveReady("mondo", "Mondo Chick", "mondo_baby_love") then
+				return true
 			end
-			return ok
+			local outcome = engageFieldBoss("Mondo", "Mountain Top Field", "Fighting Mondo Chick", 240)
+			if outcome == "killed" then
+				if configState.mondo_loot then
+					return lootBoss("Mondo Chick", "Mountain Top Field", 4.0, 30)
+				end
+				return true
+			end
+			if outcome == "died" or outcome == "cancelled" or outcome == "timeout" then
+				retryAt.mondo = os.clock() + (if outcome == "died" then 180 else 30)
+				return false
+			end
+			return true
 		end)
 
 		tasks.Add("stump_snail", function()
 			if not configState.snail or os.clock() < (retryAt.stump_snail or 0) then
-				return true
-			end
-			if not checkBabyLoveReady("Stump Snail") then
+				updateBabyLovePrio("stump_snail", false)
 				return true
 			end
 			if not isMobAlive(items.StumpSnail) then
 				local okReady, ready = pcall(gameBridge.IsMobReady, "StumpSnail")
 				if not okReady or not ready then
+					updateBabyLovePrio("stump_snail", false)
 					return true
 				end
 			end
-			local ok = engageFieldBoss("StumpSnail", "Stump Field", "Training Stump Snail", 180)
-			if not ok then
-				retryAt.stump_snail = os.clock() + (if isPlayerDead() then 180 else 30)
+			if not checkBabyLoveReady("stump_snail", "Stump Snail", "snail_baby_love") then
+				return true
 			end
-			return ok
+			local outcome = engageFieldBoss("StumpSnail", "Stump Field", "Training Stump Snail", 180, "StumpSnail")
+			if outcome == "killed" then
+				if configState.snail_loot then
+					return lootBoss("Stump Snail", "Stump Field", 3.5, 25)
+				end
+				return true
+			end
+			if outcome == "died" or outcome == "cancelled" or outcome == "timeout" then
+				retryAt.stump_snail = os.clock() + (if outcome == "died" then 180 else 30)
+				return false
+			end
+			return true
 		end)
 
 		tasks.Add("vicious", function()
 			if not configState.vicious then
+				updateBabyLovePrio("vicious", false)
 				return true
 			end
 			local vicious = items.Vicious
 			local viciousInst = resolveMonsterInstance(vicious)
 			if not viciousInst or not isMobAlive(viciousInst) then
+				updateBabyLovePrio("vicious", false)
+				return true
+			end
+			if not checkBabyLoveReady("vicious", "Vicious Bee", "vicious_baby_love") then
 				return true
 			end
 			local fieldName = if type(vicious) == "table" and type(vicious.Field) == "string" then vicious.Field else nil
@@ -61834,17 +62007,24 @@ do
 				fieldName = if pos then fields.Find(pos) else nil
 			end
 			if fieldName then
-				return engageFieldBoss("Vicious", fieldName, "Fighting Vicious Bee", 180)
+				local outcome = engageFieldBoss("Vicious", fieldName, "Fighting Vicious Bee", 180)
+				if outcome == "killed" then
+					if configState.vicious_loot then
+						return lootBoss("Vicious Bee", fieldName, 3.0, 15)
+					end
+					return true
+				end
+				return outcome ~= "died" and outcome ~= "cancelled"
 			end
 			return true
 		end)
 
 		local BOSS_TOGGLES = {
-			{ Config = "crab", Task = "crab" },
-			{ Config = "king_beetle", Task = "king_beetle" },
-			{ Config = "tunnel_bear", Task = "tunnel_bear" },
-			{ Config = "mondo", Task = "mondo" },
-			{ Config = "snail", Task = "stump_snail" },
+			{ Config = "crab", Task = "crab", BabyLove = "crab_baby_love" },
+			{ Config = "king_beetle", Task = "king_beetle", BabyLove = "king_beetle_baby_love" },
+			{ Config = "tunnel_bear", Task = "tunnel_bear", BabyLove = "tunnel_bear_baby_love" },
+			{ Config = "mondo", Task = "mondo", BabyLove = "mondo_baby_love" },
+			{ Config = "snail", Task = "stump_snail", BabyLove = "snail_baby_love" },
 		}
 
 		for _, entry in BOSS_TOGGLES do
@@ -61853,26 +62033,53 @@ do
 				if entry.Task == "king_beetle" then
 					kingBeetleWaitBeesUntil = 0
 				end
+				if configState[entry.Config] ~= true then
+					updateBabyLovePrio(entry.Task, false)
+				end
 				tasks.Cancel(entry.Task, configState[entry.Config] == true, sessionState.Task1, "Cancelled", true)
 			end
 			syncBoss()
 			config.OnChange(entry.Config, syncBoss)
+			config.OnChange(entry.BabyLove, function(enabled)
+				if not enabled and not configState.baby_love then
+					updateBabyLovePrio(entry.Task, false)
+				end
+			end)
 		end
 
 		config.OnChange("vicious", function(enabled)
+			if not enabled then
+				updateBabyLovePrio("vicious", false)
+			end
 			local hasVicious = resolveMonsterInstance(items.Vicious) ~= nil
 			tasks.Cancel("vicious", enabled == true and hasVicious, sessionState.Task1, "Cancelled", true)
 		end)
 
+		config.OnChange("vicious_baby_love", function(enabled)
+			if not enabled and not configState.baby_love then
+				updateBabyLovePrio("vicious", false)
+			end
+		end)
+
 		config.OnChange("baby_love", function(enabled)
 			if not enabled then
-				clearBabyLovePrio()
+				for _, entry in BOSS_TOGGLES do
+					if not configState[entry.BabyLove] then
+						waitingForBabyLove[entry.Task] = nil
+					end
+				end
+				if not configState.vicious_baby_love then
+					waitingForBabyLove.vicious = nil
+				end
+				syncBabyLovePrio()
 			end
 		end)
 
 		config.OnChange("baby_love_farm", function(enabled)
 			if not enabled then
 				clearBabyLovePrio()
+			else
+				syncBabyLovePrio()
 			end
 		end)
 
@@ -62537,8 +62744,9 @@ end
 -- [LootHelper] src/farm/LootHelper.luau
 do
 	local function __mod()
-		-- @module LootHelper: Reusable field and origin-based loot token collector
-		local context = Modules.SessionState().Context
+		-- @module LootHelper: Reusable field and origin-based loot token collector (supports None-field cave drops)
+		local sessionState = Modules.SessionState()
+		local context = sessionState.Context
 		local items = Modules.TrackedItemsStore().Items
 		local heartbeat = Modules.Services().RunService.Heartbeat
 		local fields = Modules.Fields()
@@ -62568,46 +62776,101 @@ do
 		local LOOT_RANGE = 60
 		rangeOptions.Range = LOOT_RANGE
 
-		local function hasNearbyLoot(origin)
-			for _, fieldBucket in items.Field do
-				for _, bucket in { fieldBucket.Sticker, fieldBucket.ItemToken } do
-					for _, pos in bucket do
-						if isWithinRange(pos, origin, LOOT_RANGE) then
-							return true
-						end
+		local function hasLootInBucket(fieldBucket, origin, range, rootY, maxHeight, waitTreats)
+			if not fieldBucket then
+				return false
+			end
+			local buckets = if waitTreats
+				then { fieldBucket.Sticker, fieldBucket.ItemToken, fieldBucket.TreatToken }
+				else { fieldBucket.Sticker, fieldBucket.ItemToken }
+			for _, bucket in buckets do
+				for _, pos in bucket do
+					if isWithinRange(pos, origin, range) and (not maxHeight or not rootY or math.abs(pos.Y - rootY) <= maxHeight) then
+						return true
 					end
 				end
 			end
 			return false
 		end
 
-		return function(fieldName, waitTime, timeLimit, origins)
-			fields.Set(fieldName)
-			local bucket = items.Field[fieldName]
+		local function hasNearbyLoot(origin, range, onlyNoneField, rootY, maxHeight, waitTreats)
+			if onlyNoneField then
+				return hasLootInBucket(items.Field.None, origin, range, rootY, maxHeight, waitTreats)
+			end
+			for _, fieldBucket in items.Field do
+				if hasLootInBucket(fieldBucket, origin, range, rootY, maxHeight, waitTreats) then
+					return true
+				end
+			end
+			return false
+		end
+
+		return function(fieldName, waitTime, timeLimit, origins, extraOptions)
+			local onlyNoneField = extraOptions and extraOptions.OnlyNoneField == true
+			local isNone = onlyNoneField or fieldName == nil or fieldName == "None"
+			local resolvedField = if isNone then "None" else fieldName
+
+			if not isNone then
+				fields.Set(fieldName)
+			end
+
+			local bucket = items.Field[resolvedField]
 			if not bucket then
 				return
 			end
 
-			local options = if origins then rangeOptions else baseOptions
-			rangeOptions.Origin = if origins then origins[1] else nil
+			if isNone and (not origins or #origins == 0) then
+				return
+			end
+
+			local useRange = origins ~= nil
+			local options = if useRange then table.clone(rangeOptions) else table.clone(baseOptions)
+			local range = if extraOptions and extraOptions.Range then extraOptions.Range else LOOT_RANGE
+			local waitTreats = extraOptions ~= nil and extraOptions.WaitTreats == true
+			local maxHeight = if extraOptions then extraOptions.MaxHeight else nil
+
+			if useRange then
+				options.Origin = origins[1]
+				options.Range = range
+				if onlyNoneField then
+					options.OnlyNoneField = true
+				end
+				if extraOptions and extraOptions.IgnoreHeight ~= nil then
+					options.IgnoreHeight = extraOptions.IgnoreHeight
+				end
+				if maxHeight then
+					options.MaxHeight = maxHeight
+				end
+			end
 
 			local start = os.clock()
 			local maxTime = start + (timeLimit or math.huge)
 			local endTime = start + waitTime
 
 			while not context.Cancelled and os.clock() < maxTime do
-				local found = false
+				local hum = sessionState.Humanoid
+				if hum and hum.Health <= 0 then
+					break
+				end
 
-				if origins then
+				local found = false
+				local root = sessionState.Root
+				local rootY = if root and not options.IgnoreHeight then root.Position.Y else nil
+
+				if useRange then
+					local checkHeight = if options.IgnoreHeight then nil else (maxHeight or 6)
 					for _, origin in origins do
-						if hasNearbyLoot(origin) then
-							rangeOptions.Origin = origin
+						if hasNearbyLoot(origin, range, onlyNoneField, rootY, checkHeight, waitTreats) then
+							options.Origin = origin
 							found = true
 							break
 						end
 					end
 				else
 					found = next(bucket.Sticker) ~= nil or next(bucket.ItemToken) ~= nil
+					if not found and waitTreats then
+						found = next(bucket.TreatToken) ~= nil
+					end
 				end
 
 				if found then
