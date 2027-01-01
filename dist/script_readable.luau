@@ -14392,58 +14392,83 @@ do
 		local MASCOT_URL = "https://raw.githubusercontent.com/ifinallyfoundlove/uwurhub/main/icon.png"
 		local MASCOT_DIR = "uwurhub"
 		local MASCOT_PATH = "uwurhub/icon.png"
+		local PNG_MAGIC = "\137PNG\r\n\26\n"
+
+		local function isValidPng(data)
+			return type(data) == "string" and #data > 64 and data:sub(1, 8) == PNG_MAGIC
+		end
 
 		local function loadMascotAsset()
 			local customAsset = getcustomasset or getsynasset
 			if not customAsset then
-				return nil
+				return nil, "no getcustomasset"
 			end
 
-			local hasFile = isfile and isfile(MASCOT_PATH)
-			if not hasFile and writefile then
+			local hasValidFile = false
+			if isfile and isfile(MASCOT_PATH) then
+				if readfile then
+					local okRead, existing = pcall(readfile, MASCOT_PATH)
+					hasValidFile = okRead and isValidPng(existing)
+				else
+					hasValidFile = true
+				end
+			end
+
+			if not hasValidFile and writefile then
 				local httpRequest = request or http_request
 				local body
 				if httpRequest then
 					local ok, res = pcall(httpRequest, { Url = MASCOT_URL, Method = "GET" })
-					if ok and res and (res.Success or res.StatusCode == 200) and type(res.Body) == "string" and #res.Body > 0 then
+					if ok and res and (res.Success or res.StatusCode == 200) and isValidPng(res.Body) then
 						body = res.Body
 					end
 				end
 				if not body then
 					local ok, data = pcall(game.HttpGet, game, MASCOT_URL, true)
-					if ok and type(data) == "string" and #data > 0 then
+					if ok and isValidPng(data) then
 						body = data
 					end
 				end
 				if body then
-					pcall(function()
+					local okWrite = pcall(function()
 						if isfolder and makefolder and not isfolder(MASCOT_DIR) then
 							makefolder(MASCOT_DIR)
 						end
 						writefile(MASCOT_PATH, body)
 					end)
-					hasFile = isfile and isfile(MASCOT_PATH)
+					hasValidFile = okWrite and (not isfile or isfile(MASCOT_PATH))
+				else
+					return nil, "download failed or invalid PNG"
 				end
 			end
 
-			if hasFile then
+			if hasValidFile then
 				local okAsset, asset = pcall(customAsset, MASCOT_PATH)
 				if okAsset and type(asset) == "string" and asset ~= "" then
-					return asset
+					return asset, nil
 				end
+				return nil, `getcustomasset failed: {tostring(asset)}`
 			end
 
-			return nil
+			return nil, "no valid icon file"
 		end
 
 		return function(screenGui, mainFrame)
 			local toggleButton = Instance.new("ImageButton")
-			toggleButton.BackgroundTransparency = 1
-			toggleButton.Image = "rbxasset://textures/ui/TopBar/iconBase.png"
+			toggleButton.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
+			toggleButton.BackgroundTransparency = 0.2
+			toggleButton.Image = ""
 			toggleButton.Position = UDim2.new(0.5, -22, 0, 12)
 			toggleButton.Size = UDim2.fromOffset(44, 44)
+			toggleButton.ZIndex = 10
 			toggleButton.Visible = false
 			uiTheme.AddCorner(toggleButton, 22)
+
+			local stroke = Instance.new("UIStroke")
+			stroke.Color = Color3.fromRGB(255, 255, 255)
+			stroke.Transparency = 0.75
+			stroke.Thickness = 1
+			stroke.Parent = toggleButton
 
 			local icon = Instance.new("ImageLabel")
 			icon.BackgroundTransparency = 1
@@ -14451,13 +14476,29 @@ do
 			icon.ScaleType = Enum.ScaleType.Crop
 			icon.Position = UDim2.fromOffset(3, 3)
 			icon.Size = UDim2.fromOffset(38, 38)
+			icon.ZIndex = toggleButton.ZIndex + 1
 			uiTheme.AddCorner(icon, 19)
 			icon.Parent = toggleButton
 
 			task.spawn(function()
-				local mascotAsset = loadMascotAsset()
-				if mascotAsset and icon.Parent then
-					icon.Image = mascotAsset
+				local mascotAsset, err = loadMascotAsset()
+				if not icon.Parent then
+					return
+				end
+				if not mascotAsset then
+					warn("[uwurhub] mascot icon unavailable:", err)
+					return
+				end
+
+				icon.Image = mascotAsset
+				local deadline = os.clock() + 3
+				while icon.Parent and not icon.IsLoaded and os.clock() < deadline do
+					task.wait(0.1)
+				end
+
+				if icon.Parent and not icon.IsLoaded then
+					warn("[uwurhub] mascot asset did not load, reverting to fallback:", mascotAsset)
+					icon.Image = FALLBACK_ICON
 				end
 			end)
 
