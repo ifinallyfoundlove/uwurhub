@@ -80,7 +80,9 @@ local stickerFileOk, stickerFileModule = pcall(function()
 end)
 
 local sessionStart = os.clock()
-local startHoney = localPlayer.CoreStats.Honey.Value
+local initCoreStats = localPlayer:FindFirstChild("CoreStats")
+local initHoneyVal = initCoreStats and initCoreStats:FindFirstChild("Honey")
+local startHoney = if initHoneyVal then initHoneyVal.Value else 0
 local lastSentAt = 0
 local lastHourlyAt = os.clock()
 local hourlyStartHoney = startHoney
@@ -542,7 +544,27 @@ local function buildStatsFields()
 			table.insert(stickerLines, `Book: {bookTotal}/{bookSize} | Inbox: {inboxTotal}`)
 		end
 
-		addField("Stickers:", table.concat(stickerLines, "\n"), false)
+		local stickerBody = table.concat(stickerLines, "\n")
+		if #stickerBody <= MAX_ITEMS_FIELD then
+			addField("Stickers:", stickerBody, false)
+		else
+			local chunk = {}
+			local chunkLen = 0
+			local chunkIdx = 1
+			for _, line in stickerLines do
+				if chunkLen > 0 and chunkLen + #line + 1 > MAX_ITEMS_FIELD then
+					addField(if chunkIdx == 1 then "Stickers:" else `Stickers ({chunkIdx}):`, table.concat(chunk, "\n"), false)
+					chunk = {}
+					chunkLen = 0
+					chunkIdx += 1
+				end
+				table.insert(chunk, line)
+				chunkLen += #line + 1
+			end
+			if #chunk > 0 then
+				addField(if chunkIdx == 1 then "Stickers:" else `Stickers ({chunkIdx}):`, table.concat(chunk, "\n"), false)
+			end
+		end
 	end
 
 	if state.webhook_beequips then
@@ -719,45 +741,55 @@ local function startStickerWatcher()
 	threadManager.Add("webhook_stickers_watch", function()
 		local prevCounts = getStickerInventory()
 		local prevQuests = snapshotCompletedQuests()
+		local wasStickerActive = false
+		local wasQuestActive = false
 		initialItemsSnapshot = initialItemsSnapshot or snapshotItems()
 		while (state.webhook_sticker_instant or state.webhook_quest_done or state.webhook_hourly or (tonumber(state.webhook_honey_target) or 0) > 0) and sessionState.Active do
 			ensureConsoleHook()
 			task.wait(2)
 			local validUrl = isValidUrl(trim(state.webhook_url))
 
-			if state.webhook_sticker_instant and validUrl then
+			local stickerActive = state.webhook_sticker_instant == true and validUrl
+			if stickerActive then
 				local currentCounts = getStickerInventory()
-				local tracked = state.webhook_tracked_stickers
-				if type(tracked) == "table" then
-					for stickerName, isSelected in tracked do
-						if isSelected then
-							local oldCount = prevCounts[stickerName] or 0
-							local newCount = currentCounts[stickerName] or 0
-							if newCount > oldCount then
-								sendStickerFoundAlert(stickerName, newCount - oldCount, newCount)
+				if wasStickerActive then
+					local tracked = state.webhook_tracked_stickers
+					if type(tracked) == "table" then
+						for stickerName, isSelected in tracked do
+							if isSelected then
+								local oldCount = prevCounts[stickerName] or 0
+								local newCount = currentCounts[stickerName] or 0
+								if newCount > oldCount then
+									sendStickerFoundAlert(stickerName, newCount - oldCount, newCount)
+								end
 							end
 						end
 					end
 				end
 				prevCounts = currentCounts
 			end
+			wasStickerActive = stickerActive
 
-			if state.webhook_quest_done and validUrl then
+			local questActive = state.webhook_quest_done == true and validUrl
+			if questActive then
 				local currentQuests = snapshotCompletedQuests()
-				for questName in currentQuests do
-					if not prevQuests[questName] then
-						sendWebhook(
-							state.webhook_url,
-							`Quest Completed: {questName}`,
-							`**{questName}** görevi tamamlandı!`,
-							nil,
-							nil,
-							0xFEE75C
-						)
+				if wasQuestActive then
+					for questName in currentQuests do
+						if not prevQuests[questName] then
+							sendWebhook(
+								state.webhook_url,
+								`Quest Completed: {questName}`,
+								`**{questName}** görevi tamamlandı!`,
+								nil,
+								nil,
+								0xFEE75C
+							)
+						end
 					end
 				end
 				prevQuests = currentQuests
 			end
+			wasQuestActive = questActive
 
 			if validUrl then
 				local targetHoney = tonumber(state.webhook_honey_target) or 0
@@ -822,6 +854,7 @@ onChange("webhook_hourly", ensureWatcherRunning)
 onChange("webhook_honey_target", ensureWatcherRunning)
 
 task.delay(2, function()
+	initialItemsSnapshot = initialItemsSnapshot or snapshotItems()
 	ensureConsoleHook()
 	ensureWatcherRunning()
 end)

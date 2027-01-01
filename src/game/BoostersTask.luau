@@ -17,7 +17,7 @@ local lastCheck = 0
 local function runBoosters()
 	local inRbc = sessionState.RbcActive == true
 	local rbcRound = tonumber(sessionState.RbcRound) or 0
-	local allowNormal = configState.boosters_enabled == true and not (configState.rbc_booster_srbc and not inRbc)
+	local allowNormal = configState.boosters_enabled == true and not configState.rbc_booster_srbc
 	local allowRbc = inRbc and configState.rbc_boosters == true and rbcRound >= (tonumber(configState.rbc_boosters_round) or 20)
 	if not allowNormal and not allowRbc then
 		return true

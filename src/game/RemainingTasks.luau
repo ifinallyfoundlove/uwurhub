@@ -22,6 +22,8 @@ local HIDDEN_RETRY_COOLDOWN = 300
 local hiddenRetryAt = {}
 local lastDapperCheck = 0
 local lastBeaconCheck = 0
+local lastAntPassBuyAt = 0
+local lastAntStartAt = 0
 
 local function moveToHiddenSticker(pos)
 	local root = sessionState.Root
@@ -137,22 +139,45 @@ end
 syncHiddenStickers()
 config.OnChange("hidden_stickers", syncHiddenStickers)
 
+local AMULET_CONFIGS = {
+	{ Match = "ant amulet", Enable = "amulet_ant", KeepOld = "amulet_ant_old" },
+	{ Match = "king beetle amulet", Enable = "amulet_kb", KeepOld = "amulet_kb_old" },
+	{ Match = "shell amulet", Enable = "amulet_snail", KeepOld = "amulet_snail_old" },
+	{ Match = "cog amulet", Enable = "amulet_cog", KeepOld = "amulet_cog_old" },
+}
+
+local function matchAmuletPopup(rewards)
+	for _, desc in rewards:GetDescendants() do
+		if desc:IsA("TextLabel") and type(desc.Text) == "string" and desc.Text ~= "" then
+			local lower = string.lower(desc.Text)
+			for _, cfg in AMULET_CONFIGS do
+				if string.find(lower, cfg.Match, 1, true) then
+					return cfg
+				end
+			end
+		end
+	end
+	return nil
+end
+
 tasks.Add("amulet", function()
 	local autoAny = configState.amulet_ant or configState.amulet_kb or configState.amulet_snail or configState.amulet_cog
 	if not autoAny then
 		return true
 	end
-	local keepOld = configState.amulet_ant_old or configState.amulet_kb_old or configState.amulet_snail_old or configState.amulet_cog_old
-	local playerGui = Modules.Services().LocalPlayer:FindFirstChild("PlayerGui")
+	local playerGui = services.LocalPlayer:FindFirstChild("PlayerGui")
 	local screenGui = playerGui and playerGui:FindFirstChild("ScreenGui")
 	local rewards = screenGui and screenGui:FindFirstChild("RewardsPopUp")
 	if rewards and rewards.Visible then
-		local btnName = if keepOld then "NoButton" else "YesButton"
-		local btn = rewards:FindFirstChild(btnName)
-		if btn and btn:IsA("GuiButton") and getconnections then
-			for _, conn in getconnections(btn.MouseButton1Click) do
-				if conn.Function then
-					pcall(conn.Function)
+		local cfg = matchAmuletPopup(rewards)
+		if cfg and configState[cfg.Enable] then
+			local btnName = if configState[cfg.KeepOld] then "NoButton" else "YesButton"
+			local btn = rewards:FindFirstChild(btnName)
+			if btn and btn:IsA("GuiButton") and getconnections then
+				for _, conn in getconnections(btn.MouseButton1Click) do
+					if conn.Function then
+						pcall(conn.Function)
+					end
 				end
 			end
 		end
@@ -164,21 +189,33 @@ tasks.Add("ant_challenge", function()
 	if not configState.ant then
 		return true
 	end
+	local root = sessionState.Root
+	if root and fields.Find(root.Position) == "Ant Field" then
+		return true
+	end
 	local okCache, cache = pcall(gameBridge.Cache)
 	local antPasses = if okCache and type(cache) == "table" and type(cache.Eggs) == "table" then (tonumber(cache.Eggs.AntPass) or 0) else 0
 	if antPasses <= 0 then
-		if configState.ant_buy_pass then
+		if configState.ant_buy_pass and os.clock() - lastAntPassBuyAt >= 30 then
 			local dispenser = workspace.Toys:FindFirstChild("Ant Pass Dispenser")
 			local platform = dispenser and dispenser:FindFirstChild("Platform")
 			if dispenser and platform and platform:IsA("BasePart") then
-				toyRunner.DoToy("Ant Pass Dispenser", { Instance = dispenser, Position = platform.Position })
+				lastAntPassBuyAt = os.clock()
+				if movement.Move(platform.Position, "Ant Pass Dispenser", nil, true) then
+					pcall(gameBridge.Button, "Toys", false, services.LocalPlayer, dispenser)
+					task.wait(0.4)
+				end
 			end
 		end
+		return true
+	end
+	if os.clock() - lastAntStartAt < 20 then
 		return true
 	end
 	local toy = workspace.Toys:FindFirstChild("Ant Challenge")
 	local platform = toy and toy:FindFirstChild("Platform")
 	if toy and platform and platform:IsA("BasePart") then
+		lastAntStartAt = os.clock()
 		if movement.Move(platform.Position, "Ant Challenge", nil, true) then
 			pcall(gameBridge.Event.ToyEvent, "Ant Challenge")
 			task.wait(0.5)
@@ -196,10 +233,9 @@ tasks.Add("dapper_shop", function()
 		return true
 	end
 	lastDapperCheck = now
-	local shop = workspace.Toys:FindFirstChild("Dapper Bear's Shop") or workspace.Toys:FindFirstChild("Dapper Bear")
-	local platform = shop and shop:FindFirstChild("Platform")
-	if shop and platform and platform:IsA("BasePart") then
-		movement.Move(platform.Position, "Dapper Bear's Shop", nil, true)
+	local shopPos = Modules.ShopLocations().DapperBeequipShop
+	if shopPos then
+		movement.Move(shopPos, "Dapper Bear's Shop", nil, true)
 	end
 	return true
 end)

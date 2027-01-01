@@ -34,7 +34,9 @@ local function canRunFarm()
 end
 
 local function runTask(taskObj, isFallback)
-	context.Cancelled = nil
+	if not isFallback then
+		context.Cancelled = nil
+	end
 	context.Cancelled2 = nil
 
 	if isFallback then
@@ -105,6 +107,10 @@ local function runFallbackTasks()
 end
 
 local function farm(overrides)
+	if context.Cancelled then
+		return false
+	end
+
 	table.clear(context)
 
 	if overrides then

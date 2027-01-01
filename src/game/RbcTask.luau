@@ -50,6 +50,8 @@ local lastMatUse = {}
 local lastDriveUseRound = {}
 local lastDriveBuyAt = {}
 local lastPassBuyAt = 0
+local lastChallengeStartAt = 0
+local lastQuitAt = 0
 local lastGumdropAt = 0
 local lastEquipCheckAt = 0
 local beeRerollsUsed = 0
@@ -261,15 +263,31 @@ local function ensureRoboPass()
 	if paidToy and paidPlatform and paidPlatform:IsA("BasePart") then
 		lastPassBuyAt = os.clock()
 		logRbc("Buying Robo Pass")
-		toyRunner.DoToy("Robo Pass Dispenser", {
-			Instance = paidToy,
-			Position = paidPlatform.Position,
-		})
-		task.wait(0.4)
+		if movement.Move(paidPlatform.Position, "Robo Pass Dispenser", nil, true) then
+			pcall(gameBridge.Button, "Toys", false, Modules.Services().LocalPlayer, paidToy)
+			task.wait(0.4)
+		end
 		local _, refreshed = getActiveChallenge()
 		return getOwnedEggs(refreshed, "RoboPass") > 0
 	end
 	return false
+end
+
+local function tryStartChallenge()
+	if os.clock() - lastChallengeStartAt < 20 then
+		return
+	end
+	local npcs = workspace:FindFirstChild("NPCs")
+	local roboBear = npcs and npcs:FindFirstChild("Robo Bear")
+	local platform = roboBear and (roboBear:FindFirstChild("Platform") or roboBear:FindFirstChildWhichIsA("BasePart"))
+	if roboBear and platform and platform:IsA("BasePart") then
+		lastChallengeStartAt = os.clock()
+		logRbc("Talking to Robo Bear to start challenge")
+		if movement.Move(platform.Position, "Robo Bear", nil, true) then
+			pcall(gameBridge.Button, "NPCs", false, Modules.Services().LocalPlayer, roboBear)
+			task.wait(0.5)
+		end
+	end
 end
 
 local function useConfiguredDrives(roundNum, cache)
@@ -398,18 +416,32 @@ local function huntGoldCogmower(roundNum)
 	if type(goldBucket) ~= "table" or next(goldBucket) == nil then
 		return false
 	end
-	for _, mobModel in goldBucket do
+	for _, entry in goldBucket do
+		local mobModel = if typeof(entry) == "Instance"
+			then entry
+			elseif type(entry) == "table" then entry.Model
+			else nil
+		local targetPos
 		if typeof(mobModel) == "Instance" and mobModel.Parent then
 			local hum = mobModel:FindFirstChildOfClass("Humanoid")
 			local rootPart = mobModel.PrimaryPart or mobModel:FindFirstChild("HumanoidRootPart") or mobModel:FindFirstChildWhichIsA("BasePart")
 			if rootPart and (not hum or hum.Health > 0) then
-				local console = sessionState.Console
-				if console then
-					console.Status(true, "[RBC] Hunting Golden Cogmower")
-				end
-				movement.FarmParticle(rootPart.Position, 10)
-				return true
+				targetPos = rootPart.Position
 			end
+		elseif type(entry) == "table" then
+			if typeof(entry.Position) == "Vector3" then
+				targetPos = entry.Position
+			elseif type(entry.Entity) == "table" and typeof(entry.Entity.Position) == "Vector3" then
+				targetPos = entry.Entity.Position
+			end
+		end
+		if targetPos then
+			local console = sessionState.Console
+			if console then
+				console.Status(true, "[RBC] Hunting Golden Cogmower")
+			end
+			movement.FarmParticle(targetPos, 10)
+			return true
 		end
 	end
 	return false
@@ -638,8 +670,18 @@ tasks.Add("rbc_start", function()
 	end
 
 	if not inChallenge then
-		ensureRoboPass()
-		return true
+		local existing = getActiveChallenge()
+		if type(existing) == "table" then
+			inChallenge = true
+			currentRound = tonumber(existing.Round) or currentRound
+			roundActive = existing.ActiveQuest ~= nil
+			syncRbcSession()
+		else
+			if ensureRoboPass() then
+				tryStartChallenge()
+			end
+			return true
+		end
 	end
 
 	local activeChallenge, cache = getActiveChallenge()
@@ -678,6 +720,9 @@ tasks.Add("rbc_start", function()
 			logRbc("Selecting upgrade slot:", pickedIdx)
 			pcall(gameBridge.Event.RoboBearUpgradeSelect, pickedIdx)
 			task.wait(0.35)
+			if pendingUpgrades ~= nil then
+				return true
+			end
 		end
 
 		local maxUpgRerolls = tonumber(configState.rbc_reroll_upgrades_max) or 2
@@ -733,13 +778,21 @@ tasks.Add("rbc", function()
 	end
 
 	local roundCap = tonumber(configState.rbc_disable_at_round_min) or 15
-	if configState.rbc_disable_at_round and currentRound >= roundCap then
-		config.Set("rbc_enabled", false)
+	if configState.rbc_quit_at_round and currentRound >= roundCap then
+		if os.clock() - lastQuitAt >= 3 then
+			lastQuitAt = os.clock()
+			roundActive = false
+			syncRbcSession()
+			pcall(gameBridge.Event.RoboBearRoundEnd, true)
+		end
+		if configState.rbc_disable_at_round then
+			config.Set("rbc_enabled", false)
+		end
 		return true
 	end
 
-	if configState.rbc_quit_at_round and currentRound >= roundCap then
-		pcall(gameBridge.Event.RoboBearRoundEnd, true)
+	if configState.rbc_disable_at_round and currentRound >= roundCap then
+		config.Set("rbc_enabled", false)
 		return true
 	end
 

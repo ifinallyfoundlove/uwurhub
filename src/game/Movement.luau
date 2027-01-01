@@ -13,7 +13,8 @@ local function inAir(character, humanoid)
 	end
 
 	local humanoidState = humanoid:GetState()
-	return humanoidState == Enum.HumanoidStateType.Freefall
+	return humanoidState == Enum.HumanoidStateType.Jumping
+		or humanoidState == Enum.HumanoidStateType.Freefall
 		or humanoidState == Enum.HumanoidStateType.Landed
 		or character:FindFirstChild("Glider") ~= nil
 end

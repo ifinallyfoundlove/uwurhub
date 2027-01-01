@@ -1355,7 +1355,8 @@ do
 			end
 
 			local humanoidState = humanoid:GetState()
-			return humanoidState == Enum.HumanoidStateType.Freefall
+			return humanoidState == Enum.HumanoidStateType.Jumping
+				or humanoidState == Enum.HumanoidStateType.Freefall
 				or humanoidState == Enum.HumanoidStateType.Landed
 				or character:FindFirstChild("Glider") ~= nil
 		end
@@ -4472,7 +4473,9 @@ do
 		end)
 
 		local sessionStart = os.clock()
-		local startHoney = localPlayer.CoreStats.Honey.Value
+		local initCoreStats = localPlayer:FindFirstChild("CoreStats")
+		local initHoneyVal = initCoreStats and initCoreStats:FindFirstChild("Honey")
+		local startHoney = if initHoneyVal then initHoneyVal.Value else 0
 		local lastSentAt = 0
 		local lastHourlyAt = os.clock()
 		local hourlyStartHoney = startHoney
@@ -4934,7 +4937,27 @@ do
 					table.insert(stickerLines, `Book: {bookTotal}/{bookSize} | Inbox: {inboxTotal}`)
 				end
 
-				addField("Stickers:", table.concat(stickerLines, "\n"), false)
+				local stickerBody = table.concat(stickerLines, "\n")
+				if #stickerBody <= MAX_ITEMS_FIELD then
+					addField("Stickers:", stickerBody, false)
+				else
+					local chunk = {}
+					local chunkLen = 0
+					local chunkIdx = 1
+					for _, line in stickerLines do
+						if chunkLen > 0 and chunkLen + #line + 1 > MAX_ITEMS_FIELD then
+							addField(if chunkIdx == 1 then "Stickers:" else `Stickers ({chunkIdx}):`, table.concat(chunk, "\n"), false)
+							chunk = {}
+							chunkLen = 0
+							chunkIdx += 1
+						end
+						table.insert(chunk, line)
+						chunkLen += #line + 1
+					end
+					if #chunk > 0 then
+						addField(if chunkIdx == 1 then "Stickers:" else `Stickers ({chunkIdx}):`, table.concat(chunk, "\n"), false)
+					end
+				end
 			end
 
 			if state.webhook_beequips then
@@ -5111,45 +5134,55 @@ do
 			threadManager.Add("webhook_stickers_watch", function()
 				local prevCounts = getStickerInventory()
 				local prevQuests = snapshotCompletedQuests()
+				local wasStickerActive = false
+				local wasQuestActive = false
 				initialItemsSnapshot = initialItemsSnapshot or snapshotItems()
 				while (state.webhook_sticker_instant or state.webhook_quest_done or state.webhook_hourly or (tonumber(state.webhook_honey_target) or 0) > 0) and sessionState.Active do
 					ensureConsoleHook()
 					task.wait(2)
 					local validUrl = isValidUrl(trim(state.webhook_url))
 
-					if state.webhook_sticker_instant and validUrl then
+					local stickerActive = state.webhook_sticker_instant == true and validUrl
+					if stickerActive then
 						local currentCounts = getStickerInventory()
-						local tracked = state.webhook_tracked_stickers
-						if type(tracked) == "table" then
-							for stickerName, isSelected in tracked do
-								if isSelected then
-									local oldCount = prevCounts[stickerName] or 0
-									local newCount = currentCounts[stickerName] or 0
-									if newCount > oldCount then
-										sendStickerFoundAlert(stickerName, newCount - oldCount, newCount)
+						if wasStickerActive then
+							local tracked = state.webhook_tracked_stickers
+							if type(tracked) == "table" then
+								for stickerName, isSelected in tracked do
+									if isSelected then
+										local oldCount = prevCounts[stickerName] or 0
+										local newCount = currentCounts[stickerName] or 0
+										if newCount > oldCount then
+											sendStickerFoundAlert(stickerName, newCount - oldCount, newCount)
+										end
 									end
 								end
 							end
 						end
 						prevCounts = currentCounts
 					end
+					wasStickerActive = stickerActive
 
-					if state.webhook_quest_done and validUrl then
+					local questActive = state.webhook_quest_done == true and validUrl
+					if questActive then
 						local currentQuests = snapshotCompletedQuests()
-						for questName in currentQuests do
-							if not prevQuests[questName] then
-								sendWebhook(
-									state.webhook_url,
-									`Quest Completed: {questName}`,
-									`**{questName}** görevi tamamlandı!`,
-									nil,
-									nil,
-									0xFEE75C
-								)
+						if wasQuestActive then
+							for questName in currentQuests do
+								if not prevQuests[questName] then
+									sendWebhook(
+										state.webhook_url,
+										`Quest Completed: {questName}`,
+										`**{questName}** görevi tamamlandı!`,
+										nil,
+										nil,
+										0xFEE75C
+									)
+								end
 							end
 						end
 						prevQuests = currentQuests
 					end
+					wasQuestActive = questActive
 
 					if validUrl then
 						local targetHoney = tonumber(state.webhook_honey_target) or 0
@@ -5214,6 +5247,7 @@ do
 		onChange("webhook_honey_target", ensureWatcherRunning)
 
 		task.delay(2, function()
+			initialItemsSnapshot = initialItemsSnapshot or snapshotItems()
 			ensureConsoleHook()
 			ensureWatcherRunning()
 		end)
@@ -50369,6 +50403,10 @@ do
 					end
 				end
 
+				if not itemsState.GummyBee then
+					return false
+				end
+
 				gameBridge.Event.PlayerActivesCommand({
 					Name = "Gumdrops",
 				})
@@ -50427,6 +50465,11 @@ do
 				playerState.Humanoid.Health = 0
 				localPlayer.CharacterAdded:Wait()
 				task.wait(1)
+				if playerState.Active and playerState.Humanoid and playerState.Humanoid.Health > 0 then
+					context.Cancelled = nil
+					return true
+				end
+				return false
 			end
 
 			return not context.Cancelled
@@ -50479,8 +50522,14 @@ do
 							end
 						end
 
+						if not checkCloudBoost then
+							humanoid:Move(Vector3.zero, false)
+							return true
+						end
+
 						if not (wasMoving and distSq > 9) then
 							wasMoving = nil
+							humanoid:Move(Vector3.zero, false)
 							runService.Heartbeat:Wait()
 							continue
 						end
@@ -51587,7 +51636,8 @@ do
 		local clock = os.clock
 
 		local events = Modules.GameBridge().Events
-		local localFxCallback = getconnections(events.LocalFX.OnClientEvent)[1].Function
+		local fxConnections = getconnections(events.LocalFX.OnClientEvent)
+		local localFxCallback = if fxConnections and fxConnections[1] then fxConnections[1].Function else nil
 		local originalLocalFx
 		local hiddenParticleTypes = {
 			AquaWave = true,
@@ -52593,7 +52643,9 @@ do
 		end
 
 		local function runTask(taskObj, isFallback)
-			context.Cancelled = nil
+			if not isFallback then
+				context.Cancelled = nil
+			end
 			context.Cancelled2 = nil
 
 			if isFallback then
@@ -52664,6 +52716,10 @@ do
 		end
 
 		local function farm(overrides)
+			if context.Cancelled then
+				return false
+			end
+
 			table.clear(context)
 
 			if overrides then
@@ -57749,7 +57805,7 @@ end
 -- [MoveToActiveTarget] src/misc/MoveToActiveTarget.luau
 do
 	local function __mod()
-		-- @module MoveToActiveTarget: Moves the character to an active target position and waits until it expires
+		-- @module MoveToActiveTarget: Moves the character to an active target position and holds on target until it expires
 		local CharacterState = Modules.SessionState()
 		local RunService = Modules.Services().RunService
 
@@ -57769,6 +57825,7 @@ do
 
 			while true do
 				if taskCtx.Cancelled or taskCtx.Cancelled2 or not itemMap[itemId] then
+					humanoid:Move(Vector3.zero, false)
 					return false
 				end
 
@@ -57792,7 +57849,7 @@ do
 					stuckTime += dt
 					if stuckTime > 0.1 then
 						humanoid:Move(Vector3.zero, false)
-						return true
+						return false
 					end
 				else
 					lastPos = newPos
@@ -57812,15 +57869,11 @@ do
 					humanoid:Move(Vector3.new(deltaX, 0, deltaZ).Unit, false)
 				end
 
-				if stopAtTarget then
-					RunService.PreRender:Wait()
-				else
-					RunService.Heartbeat:Wait()
-				end
+				RunService.PreRender:Wait()
 			end
 
 			humanoid:Move(Vector3.zero, false)
-			return true
+			return not taskCtx.Cancelled and not taskCtx.Cancelled2
 		end
 	end
 	Modules.MoveToActiveTarget = function()
@@ -58764,7 +58817,7 @@ do
 				end
 			end
 
-			return true
+			return not taskData.Cancelled and not taskData.Cancelled2
 		end
 	end
 	Modules.ParticleChainPlanner = function()
@@ -61456,7 +61509,7 @@ do
 		local function runBoosters()
 			local inRbc = sessionState.RbcActive == true
 			local rbcRound = tonumber(sessionState.RbcRound) or 0
-			local allowNormal = configState.boosters_enabled == true and not (configState.rbc_booster_srbc and not inRbc)
+			local allowNormal = configState.boosters_enabled == true and not configState.rbc_booster_srbc
 			local allowRbc = inRbc and configState.rbc_boosters == true and rbcRound >= (tonumber(configState.rbc_boosters_round) or 20)
 			if not allowNormal and not allowRbc then
 				return true
@@ -61593,7 +61646,7 @@ do
 		local function runStacker()
 			local inRbc = sessionState.RbcActive == true
 			local rbcRound = tonumber(sessionState.RbcRound) or 0
-			local allowStackNormal = configState.stacker == true and not (configState.rbc_stacker_rbc and not inRbc)
+			local allowStackNormal = configState.stacker == true and not configState.rbc_stacker_rbc
 			local allowStackRbc = inRbc and configState.rbc_stacker == true and rbcRound >= (tonumber(configState.rbc_stacker_round) or 20)
 			local canStack = allowStackNormal or allowStackRbc
 			if not canStack and not configState.stacker_discard then
@@ -61650,15 +61703,21 @@ do
 			end
 
 			local toy = workspace.Toys:FindFirstChild("Sticker Stack")
-			local platform = toy and (toy:FindFirstChild("Platform") or toy:FindFirstChild("StackModel"))
-			if platform and platform:IsA("BasePart") then
-				local console = sessionState.Console
-				if console then
-					console.Status(true, "Activating Sticker Stack", if type(targetArg) == "string" then "(Tickets)" else "")
-				end
-				if not movement.Move(platform.Position, "Sticker Stack", nil, true) then
-					return false
-				end
+			local platform = toy and toy:FindFirstChild("Platform")
+			if not (platform and platform:IsA("BasePart")) and toy then
+				local stackModel = toy:FindFirstChild("StackModel")
+				platform = if stackModel then stackModel:FindFirstChildWhichIsA("BasePart") else toy:FindFirstChildWhichIsA("BasePart")
+			end
+			if not (platform and platform:IsA("BasePart")) then
+				return true
+			end
+
+			local console = sessionState.Console
+			if console then
+				console.Status(true, "Activating Sticker Stack", if type(targetArg) == "string" then "(Tickets)" else "")
+			end
+			if not movement.Move(platform.Position, "Sticker Stack", nil, true) then
+				return false
 			end
 
 			pcall(gameBridge.Event.StickerStackActivate, targetArg)
@@ -61788,16 +61847,16 @@ do
 
 		local function waitForBeesAfterDeath(label)
 			local console = sessionState.Console
-			while sessionState.Active and configState.king_beetle and isPlayerDead() do
+			while sessionState.Active and configState.autofarm and configState.king_beetle and not context.Cancelled and isPlayerDead() do
 				task.wait(0.25)
 			end
-			if not sessionState.Active or not configState.king_beetle then
+			if not sessionState.Active or not configState.autofarm or not configState.king_beetle or context.Cancelled then
 				return false
 			end
 
 			kingBeetleWaitBeesUntil = os.clock() + KB_BEE_WAIT_SEC
 			local lastShown = -1
-			while sessionState.Active and configState.king_beetle and os.clock() < kingBeetleWaitBeesUntil do
+			while sessionState.Active and configState.autofarm and configState.king_beetle and not context.Cancelled and os.clock() < kingBeetleWaitBeesUntil do
 				if isPlayerDead() then
 					return false
 				end
@@ -61810,10 +61869,7 @@ do
 			end
 
 			kingBeetleWaitBeesUntil = 0
-			if context.Cancelled and not isPlayerDead() and configState.king_beetle then
-				context.Cancelled = nil
-			end
-			return sessionState.Active and configState.king_beetle and not isPlayerDead()
+			return sessionState.Active and configState.autofarm and configState.king_beetle and not context.Cancelled and not isPlayerDead()
 		end
 
 		local function syncBabyLovePrio()
@@ -61891,14 +61947,23 @@ do
 				console.Status(true, statusLabel)
 			end
 			if sessionState.FieldName ~= fieldName then
-				fields.Set(fieldName, true)
+				fields.Set(fieldName)
+			end
+
+			local root0 = sessionState.Root
+			if not root0 or fields.Find(root0.Position) ~= fieldName then
+				local fieldPos = sessionState.FieldPosition
+				if not fieldPos or not movement.Move(fieldPos, fieldName, nil, true) then
+					stopMoving()
+					return if isPlayerDead() then "died" elseif context.Cancelled then "cancelled" else "move_failed"
+				end
 			end
 
 			local startAt = os.clock()
 			local deadline = startAt + (maxWaitSec or 180)
 			local sawBoss = false
 
-			while sessionState.Active and not context.Cancelled and not isPlayerDead() and os.clock() < deadline do
+			while sessionState.Active and configState.autofarm and not context.Cancelled and not isPlayerDead() and os.clock() < deadline do
 				local boss = resolveMonsterInstance(items[bossKey])
 				if isMobAlive(boss) then
 					sawBoss = true
@@ -62151,7 +62216,7 @@ do
 				end
 				return true
 			end
-			if outcome == "died" or outcome == "cancelled" or outcome == "timeout" then
+			if outcome == "died" or outcome == "cancelled" or outcome == "timeout" or outcome == "missing" or outcome == "move_failed" then
 				retryAt.crab = os.clock() + (if outcome == "died" then 180 else 30)
 				return false
 			end
@@ -62281,7 +62346,7 @@ do
 				end
 				return true
 			end
-			if outcome == "died" or outcome == "cancelled" or outcome == "timeout" then
+			if outcome == "died" or outcome == "cancelled" or outcome == "timeout" or outcome == "missing" or outcome == "move_failed" then
 				retryAt.mondo = os.clock() + (if outcome == "died" then 180 else 30)
 				return false
 			end
@@ -62310,7 +62375,7 @@ do
 				end
 				return true
 			end
-			if outcome == "died" or outcome == "cancelled" or outcome == "timeout" then
+			if outcome == "died" or outcome == "cancelled" or outcome == "timeout" or outcome == "missing" or outcome == "move_failed" then
 				retryAt.stump_snail = os.clock() + (if outcome == "died" then 180 else 30)
 				return false
 			end
@@ -62347,7 +62412,7 @@ do
 			if console then
 				console.Status(nil, `Killing Lvl {data.Lvl or 1}{if data.Gifted then " Gifted" else ""} Vicious Bee in {data.Field}`)
 			end
-			fields.Set(data.Field, true)
+			fields.Set(data.Field)
 
 			local instance = data.Instance
 			local fieldPos = sessionState.FieldPosition
@@ -62363,7 +62428,7 @@ do
 				SkipStatus = true,
 			}
 
-			while instance.Parent and heartbeat:Wait() and not context.Cancelled and not isPlayerDead() do
+			while sessionState.Active and configState.autofarm and instance.Parent and heartbeat:Wait() and not context.Cancelled and not isPlayerDead() do
 				if data.Root and data.Root.Parent then
 					local pos = data.Root.Position
 					options.Origin = Vector3.new(pos.X, fieldY, pos.Z)
@@ -62547,6 +62612,8 @@ do
 		local lastDriveUseRound = {}
 		local lastDriveBuyAt = {}
 		local lastPassBuyAt = 0
+		local lastChallengeStartAt = 0
+		local lastQuitAt = 0
 		local lastGumdropAt = 0
 		local lastEquipCheckAt = 0
 		local beeRerollsUsed = 0
@@ -62758,15 +62825,31 @@ do
 			if paidToy and paidPlatform and paidPlatform:IsA("BasePart") then
 				lastPassBuyAt = os.clock()
 				logRbc("Buying Robo Pass")
-				toyRunner.DoToy("Robo Pass Dispenser", {
-					Instance = paidToy,
-					Position = paidPlatform.Position,
-				})
-				task.wait(0.4)
+				if movement.Move(paidPlatform.Position, "Robo Pass Dispenser", nil, true) then
+					pcall(gameBridge.Button, "Toys", false, Modules.Services().LocalPlayer, paidToy)
+					task.wait(0.4)
+				end
 				local _, refreshed = getActiveChallenge()
 				return getOwnedEggs(refreshed, "RoboPass") > 0
 			end
 			return false
+		end
+
+		local function tryStartChallenge()
+			if os.clock() - lastChallengeStartAt < 20 then
+				return
+			end
+			local npcs = workspace:FindFirstChild("NPCs")
+			local roboBear = npcs and npcs:FindFirstChild("Robo Bear")
+			local platform = roboBear and (roboBear:FindFirstChild("Platform") or roboBear:FindFirstChildWhichIsA("BasePart"))
+			if roboBear and platform and platform:IsA("BasePart") then
+				lastChallengeStartAt = os.clock()
+				logRbc("Talking to Robo Bear to start challenge")
+				if movement.Move(platform.Position, "Robo Bear", nil, true) then
+					pcall(gameBridge.Button, "NPCs", false, Modules.Services().LocalPlayer, roboBear)
+					task.wait(0.5)
+				end
+			end
 		end
 
 		local function useConfiguredDrives(roundNum, cache)
@@ -62895,18 +62978,32 @@ do
 			if type(goldBucket) ~= "table" or next(goldBucket) == nil then
 				return false
 			end
-			for _, mobModel in goldBucket do
+			for _, entry in goldBucket do
+				local mobModel = if typeof(entry) == "Instance"
+					then entry
+					elseif type(entry) == "table" then entry.Model
+					else nil
+				local targetPos
 				if typeof(mobModel) == "Instance" and mobModel.Parent then
 					local hum = mobModel:FindFirstChildOfClass("Humanoid")
 					local rootPart = mobModel.PrimaryPart or mobModel:FindFirstChild("HumanoidRootPart") or mobModel:FindFirstChildWhichIsA("BasePart")
 					if rootPart and (not hum or hum.Health > 0) then
-						local console = sessionState.Console
-						if console then
-							console.Status(true, "[RBC] Hunting Golden Cogmower")
-						end
-						movement.FarmParticle(rootPart.Position, 10)
-						return true
+						targetPos = rootPart.Position
 					end
+				elseif type(entry) == "table" then
+					if typeof(entry.Position) == "Vector3" then
+						targetPos = entry.Position
+					elseif type(entry.Entity) == "table" and typeof(entry.Entity.Position) == "Vector3" then
+						targetPos = entry.Entity.Position
+					end
+				end
+				if targetPos then
+					local console = sessionState.Console
+					if console then
+						console.Status(true, "[RBC] Hunting Golden Cogmower")
+					end
+					movement.FarmParticle(targetPos, 10)
+					return true
 				end
 			end
 			return false
@@ -63135,8 +63232,18 @@ do
 			end
 
 			if not inChallenge then
-				ensureRoboPass()
-				return true
+				local existing = getActiveChallenge()
+				if type(existing) == "table" then
+					inChallenge = true
+					currentRound = tonumber(existing.Round) or currentRound
+					roundActive = existing.ActiveQuest ~= nil
+					syncRbcSession()
+				else
+					if ensureRoboPass() then
+						tryStartChallenge()
+					end
+					return true
+				end
 			end
 
 			local activeChallenge, cache = getActiveChallenge()
@@ -63175,6 +63282,9 @@ do
 					logRbc("Selecting upgrade slot:", pickedIdx)
 					pcall(gameBridge.Event.RoboBearUpgradeSelect, pickedIdx)
 					task.wait(0.35)
+					if pendingUpgrades ~= nil then
+						return true
+					end
 				end
 
 				local maxUpgRerolls = tonumber(configState.rbc_reroll_upgrades_max) or 2
@@ -63230,13 +63340,21 @@ do
 			end
 
 			local roundCap = tonumber(configState.rbc_disable_at_round_min) or 15
-			if configState.rbc_disable_at_round and currentRound >= roundCap then
-				config.Set("rbc_enabled", false)
+			if configState.rbc_quit_at_round and currentRound >= roundCap then
+				if os.clock() - lastQuitAt >= 3 then
+					lastQuitAt = os.clock()
+					roundActive = false
+					syncRbcSession()
+					pcall(gameBridge.Event.RoboBearRoundEnd, true)
+				end
+				if configState.rbc_disable_at_round then
+					config.Set("rbc_enabled", false)
+				end
 				return true
 			end
 
-			if configState.rbc_quit_at_round and currentRound >= roundCap then
-				pcall(gameBridge.Event.RoboBearRoundEnd, true)
+			if configState.rbc_disable_at_round and currentRound >= roundCap then
+				config.Set("rbc_enabled", false)
 				return true
 			end
 
@@ -63340,6 +63458,8 @@ do
 		local hiddenRetryAt = {}
 		local lastDapperCheck = 0
 		local lastBeaconCheck = 0
+		local lastAntPassBuyAt = 0
+		local lastAntStartAt = 0
 
 		local function moveToHiddenSticker(pos)
 			local root = sessionState.Root
@@ -63455,22 +63575,45 @@ do
 		syncHiddenStickers()
 		config.OnChange("hidden_stickers", syncHiddenStickers)
 
+		local AMULET_CONFIGS = {
+			{ Match = "ant amulet", Enable = "amulet_ant", KeepOld = "amulet_ant_old" },
+			{ Match = "king beetle amulet", Enable = "amulet_kb", KeepOld = "amulet_kb_old" },
+			{ Match = "shell amulet", Enable = "amulet_snail", KeepOld = "amulet_snail_old" },
+			{ Match = "cog amulet", Enable = "amulet_cog", KeepOld = "amulet_cog_old" },
+		}
+
+		local function matchAmuletPopup(rewards)
+			for _, desc in rewards:GetDescendants() do
+				if desc:IsA("TextLabel") and type(desc.Text) == "string" and desc.Text ~= "" then
+					local lower = string.lower(desc.Text)
+					for _, cfg in AMULET_CONFIGS do
+						if string.find(lower, cfg.Match, 1, true) then
+							return cfg
+						end
+					end
+				end
+			end
+			return nil
+		end
+
 		tasks.Add("amulet", function()
 			local autoAny = configState.amulet_ant or configState.amulet_kb or configState.amulet_snail or configState.amulet_cog
 			if not autoAny then
 				return true
 			end
-			local keepOld = configState.amulet_ant_old or configState.amulet_kb_old or configState.amulet_snail_old or configState.amulet_cog_old
-			local playerGui = Modules.Services().LocalPlayer:FindFirstChild("PlayerGui")
+			local playerGui = services.LocalPlayer:FindFirstChild("PlayerGui")
 			local screenGui = playerGui and playerGui:FindFirstChild("ScreenGui")
 			local rewards = screenGui and screenGui:FindFirstChild("RewardsPopUp")
 			if rewards and rewards.Visible then
-				local btnName = if keepOld then "NoButton" else "YesButton"
-				local btn = rewards:FindFirstChild(btnName)
-				if btn and btn:IsA("GuiButton") and getconnections then
-					for _, conn in getconnections(btn.MouseButton1Click) do
-						if conn.Function then
-							pcall(conn.Function)
+				local cfg = matchAmuletPopup(rewards)
+				if cfg and configState[cfg.Enable] then
+					local btnName = if configState[cfg.KeepOld] then "NoButton" else "YesButton"
+					local btn = rewards:FindFirstChild(btnName)
+					if btn and btn:IsA("GuiButton") and getconnections then
+						for _, conn in getconnections(btn.MouseButton1Click) do
+							if conn.Function then
+								pcall(conn.Function)
+							end
 						end
 					end
 				end
@@ -63482,21 +63625,33 @@ do
 			if not configState.ant then
 				return true
 			end
+			local root = sessionState.Root
+			if root and fields.Find(root.Position) == "Ant Field" then
+				return true
+			end
 			local okCache, cache = pcall(gameBridge.Cache)
 			local antPasses = if okCache and type(cache) == "table" and type(cache.Eggs) == "table" then (tonumber(cache.Eggs.AntPass) or 0) else 0
 			if antPasses <= 0 then
-				if configState.ant_buy_pass then
+				if configState.ant_buy_pass and os.clock() - lastAntPassBuyAt >= 30 then
 					local dispenser = workspace.Toys:FindFirstChild("Ant Pass Dispenser")
 					local platform = dispenser and dispenser:FindFirstChild("Platform")
 					if dispenser and platform and platform:IsA("BasePart") then
-						toyRunner.DoToy("Ant Pass Dispenser", { Instance = dispenser, Position = platform.Position })
+						lastAntPassBuyAt = os.clock()
+						if movement.Move(platform.Position, "Ant Pass Dispenser", nil, true) then
+							pcall(gameBridge.Button, "Toys", false, services.LocalPlayer, dispenser)
+							task.wait(0.4)
+						end
 					end
 				end
+				return true
+			end
+			if os.clock() - lastAntStartAt < 20 then
 				return true
 			end
 			local toy = workspace.Toys:FindFirstChild("Ant Challenge")
 			local platform = toy and toy:FindFirstChild("Platform")
 			if toy and platform and platform:IsA("BasePart") then
+				lastAntStartAt = os.clock()
 				if movement.Move(platform.Position, "Ant Challenge", nil, true) then
 					pcall(gameBridge.Event.ToyEvent, "Ant Challenge")
 					task.wait(0.5)
@@ -63514,10 +63669,9 @@ do
 				return true
 			end
 			lastDapperCheck = now
-			local shop = workspace.Toys:FindFirstChild("Dapper Bear's Shop") or workspace.Toys:FindFirstChild("Dapper Bear")
-			local platform = shop and shop:FindFirstChild("Platform")
-			if shop and platform and platform:IsA("BasePart") then
-				movement.Move(platform.Position, "Dapper Bear's Shop", nil, true)
+			local shopPos = Modules.ShopLocations().DapperBeequipShop
+			if shopPos then
+				movement.Move(shopPos, "Dapper Bear's Shop", nil, true)
 			end
 			return true
 		end)
@@ -63770,6 +63924,7 @@ do
 		-- @module LootHelper: Reusable field and origin-based loot token collector (supports None-field cave drops)
 		local sessionState = Modules.SessionState()
 		local context = sessionState.Context
+		local configState = Modules.ConfigManager().State
 		local items = Modules.TrackedItemsStore().Items
 		local heartbeat = Modules.Services().RunService.Heartbeat
 		local fields = Modules.Fields()
@@ -63870,7 +64025,7 @@ do
 			local maxTime = start + (timeLimit or math.huge)
 			local endTime = start + waitTime
 
-			while not context.Cancelled and os.clock() < maxTime do
+			while sessionState.Active and configState.autofarm and not context.Cancelled and os.clock() < maxTime do
 				local hum = sessionState.Humanoid
 				if hum and hum.Health <= 0 then
 					break
@@ -64208,7 +64363,7 @@ do
 			local mobRoots = {}
 			local killed = 0
 
-			while next(remaining) and os.clock() - start < 90 do
+			while playerState.Active and configState.autofarm and next(remaining) and os.clock() - start < 90 do
 				for mob in items.Mob do
 					local root = if avoidMobs.IsChasing(mob) then mob:FindFirstChild("HumanoidRootPart") else nil
 					if root and root:IsA("BasePart") and (root.Position - playerState.Root.Position).Magnitude < 90 then
@@ -64251,6 +64406,10 @@ do
 						killed += 1
 					end
 				end
+			end
+
+			if not playerState.Active or not configState.autofarm then
+				return false
 			end
 
 			skipSpawnersFor(remaining, 180)

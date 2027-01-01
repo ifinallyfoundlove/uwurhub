@@ -1,4 +1,4 @@
--- @module MoveToActiveTarget: Moves the character to an active target position and waits until it expires
+-- @module MoveToActiveTarget: Moves the character to an active target position and holds on target until it expires
 local CharacterState = Modules.SessionState()
 local RunService = Modules.Services().RunService
 
@@ -18,6 +18,7 @@ return function(
 
 	while true do
 		if taskCtx.Cancelled or taskCtx.Cancelled2 or not itemMap[itemId] then
+			humanoid:Move(Vector3.zero, false)
 			return false
 		end
 
@@ -41,7 +42,7 @@ return function(
 			stuckTime += dt
 			if stuckTime > 0.1 then
 				humanoid:Move(Vector3.zero, false)
-				return true
+				return false
 			end
 		else
 			lastPos = newPos
@@ -61,13 +62,9 @@ return function(
 			humanoid:Move(Vector3.new(deltaX, 0, deltaZ).Unit, false)
 		end
 
-		if stopAtTarget then
-			RunService.PreRender:Wait()
-		else
-			RunService.Heartbeat:Wait()
-		end
+		RunService.PreRender:Wait()
 	end
 
 	humanoid:Move(Vector3.zero, false)
-	return true
+	return not taskCtx.Cancelled and not taskCtx.Cancelled2
 end

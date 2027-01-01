@@ -154,5 +154,5 @@ return function(
 		end
 	end
 
-	return true
+	return not taskData.Cancelled and not taskData.Cancelled2
 end

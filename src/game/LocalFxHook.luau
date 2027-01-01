@@ -37,7 +37,8 @@ local serverTimeValue = workspace.ServerTime
 local clock = os.clock
 
 local events = Modules.GameBridge().Events
-local localFxCallback = getconnections(events.LocalFX.OnClientEvent)[1].Function
+local fxConnections = getconnections(events.LocalFX.OnClientEvent)
+local localFxCallback = if fxConnections and fxConnections[1] then fxConnections[1].Function else nil
 local originalLocalFx
 local hiddenParticleTypes = {
 	AquaWave = true,

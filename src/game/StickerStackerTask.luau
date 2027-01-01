@@ -65,7 +65,7 @@ end
 local function runStacker()
 	local inRbc = sessionState.RbcActive == true
 	local rbcRound = tonumber(sessionState.RbcRound) or 0
-	local allowStackNormal = configState.stacker == true and not (configState.rbc_stacker_rbc and not inRbc)
+	local allowStackNormal = configState.stacker == true and not configState.rbc_stacker_rbc
 	local allowStackRbc = inRbc and configState.rbc_stacker == true and rbcRound >= (tonumber(configState.rbc_stacker_round) or 20)
 	local canStack = allowStackNormal or allowStackRbc
 	if not canStack and not configState.stacker_discard then
@@ -122,15 +122,21 @@ local function runStacker()
 	end
 
 	local toy = workspace.Toys:FindFirstChild("Sticker Stack")
-	local platform = toy and (toy:FindFirstChild("Platform") or toy:FindFirstChild("StackModel"))
-	if platform and platform:IsA("BasePart") then
-		local console = sessionState.Console
-		if console then
-			console.Status(true, "Activating Sticker Stack", if type(targetArg) == "string" then "(Tickets)" else "")
-		end
-		if not movement.Move(platform.Position, "Sticker Stack", nil, true) then
-			return false
-		end
+	local platform = toy and toy:FindFirstChild("Platform")
+	if not (platform and platform:IsA("BasePart")) and toy then
+		local stackModel = toy:FindFirstChild("StackModel")
+		platform = if stackModel then stackModel:FindFirstChildWhichIsA("BasePart") else toy:FindFirstChildWhichIsA("BasePart")
+	end
+	if not (platform and platform:IsA("BasePart")) then
+		return true
+	end
+
+	local console = sessionState.Console
+	if console then
+		console.Status(true, "Activating Sticker Stack", if type(targetArg) == "string" then "(Tickets)" else "")
+	end
+	if not movement.Move(platform.Position, "Sticker Stack", nil, true) then
+		return false
 	end
 
 	pcall(gameBridge.Event.StickerStackActivate, targetArg)

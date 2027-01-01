@@ -116,7 +116,7 @@ taskQueue.Add("mobs", function()
 	local mobRoots = {}
 	local killed = 0
 
-	while next(remaining) and os.clock() - start < 90 do
+	while playerState.Active and configState.autofarm and next(remaining) and os.clock() - start < 90 do
 		for mob in items.Mob do
 			local root = if avoidMobs.IsChasing(mob) then mob:FindFirstChild("HumanoidRootPart") else nil
 			if root and root:IsA("BasePart") and (root.Position - playerState.Root.Position).Magnitude < 90 then
@@ -159,6 +159,10 @@ taskQueue.Add("mobs", function()
 				killed += 1
 			end
 		end
+	end
+
+	if not playerState.Active or not configState.autofarm then
+		return false
 	end
 
 	skipSpawnersFor(remaining, 180)

@@ -94,6 +94,10 @@ enterGummyLair = function(targetPos)
 			end
 		end
 
+		if not itemsState.GummyBee then
+			return false
+		end
+
 		gameBridge.Event.PlayerActivesCommand({
 			Name = "Gumdrops",
 		})
@@ -152,6 +156,11 @@ gummyLeave = function()
 		playerState.Humanoid.Health = 0
 		localPlayer.CharacterAdded:Wait()
 		task.wait(1)
+		if playerState.Active and playerState.Humanoid and playerState.Humanoid.Health > 0 then
+			context.Cancelled = nil
+			return true
+		end
+		return false
 	end
 
 	return not context.Cancelled
@@ -204,8 +213,14 @@ local function farmParticle(
 					end
 				end
 
+				if not checkCloudBoost then
+					humanoid:Move(Vector3.zero, false)
+					return true
+				end
+
 				if not (wasMoving and distSq > 9) then
 					wasMoving = nil
+					humanoid:Move(Vector3.zero, false)
 					runService.Heartbeat:Wait()
 					continue
 				end

@@ -1,6 +1,7 @@
 -- @module LootHelper: Reusable field and origin-based loot token collector (supports None-field cave drops)
 local sessionState = Modules.SessionState()
 local context = sessionState.Context
+local configState = Modules.ConfigManager().State
 local items = Modules.TrackedItemsStore().Items
 local heartbeat = Modules.Services().RunService.Heartbeat
 local fields = Modules.Fields()
@@ -101,7 +102,7 @@ return function(fieldName, waitTime, timeLimit, origins, extraOptions)
 	local maxTime = start + (timeLimit or math.huge)
 	local endTime = start + waitTime
 
-	while not context.Cancelled and os.clock() < maxTime do
+	while sessionState.Active and configState.autofarm and not context.Cancelled and os.clock() < maxTime do
 		local hum = sessionState.Humanoid
 		if hum and hum.Health <= 0 then
 			break

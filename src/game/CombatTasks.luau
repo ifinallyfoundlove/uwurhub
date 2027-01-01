@@ -93,16 +93,16 @@ end
 
 local function waitForBeesAfterDeath(label)
 	local console = sessionState.Console
-	while sessionState.Active and configState.king_beetle and isPlayerDead() do
+	while sessionState.Active and configState.autofarm and configState.king_beetle and not context.Cancelled and isPlayerDead() do
 		task.wait(0.25)
 	end
-	if not sessionState.Active or not configState.king_beetle then
+	if not sessionState.Active or not configState.autofarm or not configState.king_beetle or context.Cancelled then
 		return false
 	end
 
 	kingBeetleWaitBeesUntil = os.clock() + KB_BEE_WAIT_SEC
 	local lastShown = -1
-	while sessionState.Active and configState.king_beetle and os.clock() < kingBeetleWaitBeesUntil do
+	while sessionState.Active and configState.autofarm and configState.king_beetle and not context.Cancelled and os.clock() < kingBeetleWaitBeesUntil do
 		if isPlayerDead() then
 			return false
 		end
@@ -115,10 +115,7 @@ local function waitForBeesAfterDeath(label)
 	end
 
 	kingBeetleWaitBeesUntil = 0
-	if context.Cancelled and not isPlayerDead() and configState.king_beetle then
-		context.Cancelled = nil
-	end
-	return sessionState.Active and configState.king_beetle and not isPlayerDead()
+	return sessionState.Active and configState.autofarm and configState.king_beetle and not context.Cancelled and not isPlayerDead()
 end
 
 local function syncBabyLovePrio()
@@ -196,14 +193,23 @@ local function engageFieldBoss(bossKey, fieldName, statusLabel, maxWaitSec, spaw
 		console.Status(true, statusLabel)
 	end
 	if sessionState.FieldName ~= fieldName then
-		fields.Set(fieldName, true)
+		fields.Set(fieldName)
+	end
+
+	local root0 = sessionState.Root
+	if not root0 or fields.Find(root0.Position) ~= fieldName then
+		local fieldPos = sessionState.FieldPosition
+		if not fieldPos or not movement.Move(fieldPos, fieldName, nil, true) then
+			stopMoving()
+			return if isPlayerDead() then "died" elseif context.Cancelled then "cancelled" else "move_failed"
+		end
 	end
 
 	local startAt = os.clock()
 	local deadline = startAt + (maxWaitSec or 180)
 	local sawBoss = false
 
-	while sessionState.Active and not context.Cancelled and not isPlayerDead() and os.clock() < deadline do
+	while sessionState.Active and configState.autofarm and not context.Cancelled and not isPlayerDead() and os.clock() < deadline do
 		local boss = resolveMonsterInstance(items[bossKey])
 		if isMobAlive(boss) then
 			sawBoss = true
@@ -456,7 +462,7 @@ tasks.Add("crab", function()
 		end
 		return true
 	end
-	if outcome == "died" or outcome == "cancelled" or outcome == "timeout" then
+	if outcome == "died" or outcome == "cancelled" or outcome == "timeout" or outcome == "missing" or outcome == "move_failed" then
 		retryAt.crab = os.clock() + (if outcome == "died" then 180 else 30)
 		return false
 	end
@@ -586,7 +592,7 @@ tasks.Add("mondo", function()
 		end
 		return true
 	end
-	if outcome == "died" or outcome == "cancelled" or outcome == "timeout" then
+	if outcome == "died" or outcome == "cancelled" or outcome == "timeout" or outcome == "missing" or outcome == "move_failed" then
 		retryAt.mondo = os.clock() + (if outcome == "died" then 180 else 30)
 		return false
 	end
@@ -615,7 +621,7 @@ tasks.Add("stump_snail", function()
 		end
 		return true
 	end
-	if outcome == "died" or outcome == "cancelled" or outcome == "timeout" then
+	if outcome == "died" or outcome == "cancelled" or outcome == "timeout" or outcome == "missing" or outcome == "move_failed" then
 		retryAt.stump_snail = os.clock() + (if outcome == "died" then 180 else 30)
 		return false
 	end
@@ -652,7 +658,7 @@ local function killViciousBee(data)
 	if console then
 		console.Status(nil, `Killing Lvl {data.Lvl or 1}{if data.Gifted then " Gifted" else ""} Vicious Bee in {data.Field}`)
 	end
-	fields.Set(data.Field, true)
+	fields.Set(data.Field)
 
 	local instance = data.Instance
 	local fieldPos = sessionState.FieldPosition
@@ -668,7 +674,7 @@ local function killViciousBee(data)
 		SkipStatus = true,
 	}
 
-	while instance.Parent and heartbeat:Wait() and not context.Cancelled and not isPlayerDead() do
+	while sessionState.Active and configState.autofarm and instance.Parent and heartbeat:Wait() and not context.Cancelled and not isPlayerDead() do
 		if data.Root and data.Root.Parent then
 			local pos = data.Root.Position
 			options.Origin = Vector3.new(pos.X, fieldY, pos.Z)
