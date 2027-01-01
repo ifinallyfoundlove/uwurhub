@@ -62,8 +62,13 @@ local function processAutoDiscard(cache)
 	end
 end
 
-tasks.Add("stacker", function()
-	if not configState.stacker and not configState.stacker_discard then
+local function runStacker()
+	local inRbc = sessionState.RbcActive == true
+	local rbcRound = tonumber(sessionState.RbcRound) or 0
+	local allowStackNormal = configState.stacker == true and not (configState.rbc_stacker_rbc and not inRbc)
+	local allowStackRbc = inRbc and configState.rbc_stacker == true and rbcRound >= (tonumber(configState.rbc_stacker_round) or 20)
+	local canStack = allowStackNormal or allowStackRbc
+	if not canStack and not configState.stacker_discard then
 		return true
 	end
 
@@ -80,7 +85,7 @@ tasks.Add("stacker", function()
 	lastAttempt = now
 	processAutoDiscard(cache)
 
-	if not configState.stacker or not stackOk or type(stickerStack) ~= "table" then
+	if not canStack or not stackOk or type(stickerStack) ~= "table" then
 		return true
 	end
 
@@ -131,14 +136,18 @@ tasks.Add("stacker", function()
 	pcall(gameBridge.Event.StickerStackActivate, targetArg)
 	task.wait(0.5)
 	return true
-end)
+end
+
+tasks.Add("stacker", runStacker)
 
 local function syncStacker()
-	local enabled = configState.stacker == true or configState.stacker_discard == true
+	local enabled = configState.stacker == true or configState.rbc_stacker == true or configState.stacker_discard == true
 	tasks.Cancel("stacker", enabled, sessionState.Task1, "Cancelled", true)
 end
 syncStacker()
 config.OnChange("stacker", syncStacker)
+config.OnChange("rbc_stacker", syncStacker)
+config.OnChange("rbc_stacker_rbc", syncStacker)
 config.OnChange("stacker_discard", syncStacker)
 
-return nil
+return runStacker

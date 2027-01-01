@@ -14,8 +14,12 @@ local BOOSTER_NAMES = {
 
 local lastCheck = 0
 
-tasks.Add("boosters", function()
-	if not configState.boosters_enabled then
+local function runBoosters()
+	local inRbc = sessionState.RbcActive == true
+	local rbcRound = tonumber(sessionState.RbcRound) or 0
+	local allowNormal = configState.boosters_enabled == true and not (configState.rbc_booster_srbc and not inRbc)
+	local allowRbc = inRbc and configState.rbc_boosters == true and rbcRound >= (tonumber(configState.rbc_boosters_round) or 20)
+	if not allowNormal and not allowRbc then
 		return true
 	end
 
@@ -26,7 +30,8 @@ tasks.Add("boosters", function()
 	lastCheck = now
 
 	local allowed = configState.boosters_allowed
-	if type(allowed) ~= "table" or next(allowed) == nil then
+	local hasAllowed = type(allowed) == "table" and next(allowed) ~= nil
+	if not hasAllowed and not allowRbc then
 		return true
 	end
 
@@ -36,7 +41,7 @@ tasks.Add("boosters", function()
 	end
 
 	for _, boosterName in BOOSTER_NAMES do
-		if allowed[boosterName] then
+		if (hasAllowed and allowed[boosterName]) or (not hasAllowed and allowRbc) then
 			local toy = workspace.Toys:FindFirstChild(boosterName)
 			local platform = toy and toy:FindFirstChild("Platform")
 			if toy and platform and platform:IsA("BasePart") then
@@ -54,12 +59,17 @@ tasks.Add("boosters", function()
 	end
 
 	return true
-end)
+end
+
+tasks.Add("boosters", runBoosters)
 
 local function syncBoosters()
-	tasks.Cancel("boosters", configState.boosters_enabled == true, sessionState.Task1, "Cancelled", true)
+	local enabled = configState.boosters_enabled == true or configState.rbc_boosters == true
+	tasks.Cancel("boosters", enabled, sessionState.Task1, "Cancelled", true)
 end
 syncBoosters()
 config.OnChange("boosters_enabled", syncBoosters)
+config.OnChange("rbc_boosters", syncBoosters)
+config.OnChange("rbc_booster_srbc", syncBoosters)
 
-return nil
+return runBoosters

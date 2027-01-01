@@ -7,10 +7,10 @@ local config = Modules.ConfigManager()
 local state = config.State
 
 tasks.Add("mask", function(_context)
-	local defaultMask = state.convert_default_mask
+	local targetMask = botState.RbcMaskOverride or state.convert_default_mask
 	local character = botState.Character
 
-	local failedEquip = not character:FindFirstChild(defaultMask) and not equipItem(defaultMask)
+	local failedEquip = not character:FindFirstChild(targetMask) and not equipItem(targetMask)
 	return not failedEquip
 end, { "ComboField", "SkipMask" })
 
