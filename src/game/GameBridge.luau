@@ -104,20 +104,40 @@ local function isGateOpen(toyName, stats)
 	return false
 end
 
-local function isMobReady(monsterName)
+local function getAlignedServerTime()
+	local serverTime = workspace:GetServerTimeNow()
+	local netOffset = workspace:GetAttribute("ClockNetOffset")
+	if type(netOffset) == "number" and netOffset == netOffset then
+		return serverTime + netOffset
+	end
+	return serverTime
+end
+
+local function getMobCooldownRemaining(monsterName)
 	local cooldown = secureCall(
 		clientMonsterTools.GetSpawnerCooldown,
 		replicatedStorage.ClientScripts.Listeners.MonsterListener,
 		monsterName
 	)
 
-	if not cooldown then
-		return false
+	if type(cooldown) ~= "number" then
+		return nil, nil
 	end
 
-	local lastTime = getStatCache().MonsterTimes[monsterName]
-	local serverTime = workspace:GetServerTimeNow()
-	return type(lastTime) ~= "number" or serverTime - lastTime > cooldown
+	local cache = getStatCache()
+	local monsterTimes = if type(cache) == "table" then cache.MonsterTimes else nil
+	local lastTime = if type(monsterTimes) == "table" then monsterTimes[monsterName] else nil
+	if type(lastTime) ~= "number" then
+		return 0, cooldown
+	end
+
+	local remaining = math.max(0, cooldown - (getAlignedServerTime() - lastTime))
+	return remaining, cooldown
+end
+
+local function isMobReady(monsterName)
+	local remaining = getMobCooldownRemaining(monsterName)
+	return remaining ~= nil and remaining <= 0
 end
 
 local function getQuestProgress(arg1, arg2, arg3, arg4)
@@ -163,6 +183,7 @@ return {
 
 	IsPlayerFrozen = isPlayerFrozen,
 	IsGateOpen = isGateOpen,
+	GetMobCooldownRemaining = getMobCooldownRemaining,
 	IsMobReady = isMobReady,
 
 	LocalAnimation = localAnimation,

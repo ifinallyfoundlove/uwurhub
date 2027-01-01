@@ -2,6 +2,7 @@
 Modules.SessionStatsTracker()
 Modules.AutoDigController()
 Modules.PlanterTimerLoop()
+Modules.BossTimerLoop()
 Modules.VisualOptimizer()
 Modules.InitRunner()
 Modules.MenuTaskHandler()

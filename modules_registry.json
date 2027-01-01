@@ -2032,11 +2032,19 @@
     "summary": "Registers remaining 15 TaskPriorities tasks."
   },
   {
+    "id": "bossTimer",
+    "name": "BossTimerLoop",
+    "path": "src/ui/BossTimerLoop.luau",
+    "category": "ui",
+    "lines": 32,
+    "summary": "Runs a background loop every second to update the five UI boss respawn timer labels."
+  },
+  {
     "id": "dJ",
     "name": "ModuleBootstrap",
     "path": "src/misc/ModuleBootstrap.luau",
     "category": "misc",
-    "lines": 81,
-    "summary": "Sequentially invokes module loaders from a.b2() through a.dI() to initialize the remaining feature and task modules."
+    "lines": 62,
+    "summary": "Sequentially invokes module loaders to initialize feature, UI, and task modules."
   }
 ]

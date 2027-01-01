@@ -15,6 +15,15 @@ local function getMonsterPosition(monster)
 	return if primary then primary.Position else nil
 end
 
+local function resolveMonsterInstance(entry)
+	if typeof(entry) == "Instance" then
+		return entry
+	elseif type(entry) == "table" and typeof(entry.Instance) == "Instance" then
+		return entry.Instance
+	end
+	return nil
+end
+
 local function isMobAlive(monster)
 	if not monster or not monster.Parent then
 		return false
@@ -35,7 +44,7 @@ local function engageFieldBoss(bossKey, fieldName, statusLabel, maxWaitSec)
 	local deadline = os.clock() + (maxWaitSec or 180)
 	local root = sessionState.Root
 	while sessionState.Active and os.clock() < deadline do
-		local boss = items[bossKey]
+		local boss = resolveMonsterInstance(items[bossKey])
 		if not isMobAlive(boss) then
 			return true
 		end
@@ -158,14 +167,17 @@ tasks.Add("vicious", function()
 		return true
 	end
 	local vicious = items.Vicious
-	if type(vicious) == "Instance" and isMobAlive(vicious) then
-		local pos = getMonsterPosition(vicious)
-		if pos then
-			local fieldName = fields.Find(pos)
-			if fieldName then
-				return engageFieldBoss("Vicious", fieldName, "Fighting Vicious Bee", 180)
-			end
-		end
+	local viciousInst = resolveMonsterInstance(vicious)
+	if not viciousInst or not isMobAlive(viciousInst) then
+		return true
+	end
+	local fieldName = if type(vicious) == "table" and type(vicious.Field) == "string" then vicious.Field else nil
+	if not fieldName then
+		local pos = getMonsterPosition(viciousInst)
+		fieldName = if pos then fields.Find(pos) else nil
+	end
+	if fieldName then
+		return engageFieldBoss("Vicious", fieldName, "Fighting Vicious Bee", 180)
 	end
 	return true
 end)

@@ -264,20 +264,40 @@ do
 			return false
 		end
 
-		local function isMobReady(monsterName)
+		local function getAlignedServerTime()
+			local serverTime = workspace:GetServerTimeNow()
+			local netOffset = workspace:GetAttribute("ClockNetOffset")
+			if type(netOffset) == "number" and netOffset == netOffset then
+				return serverTime + netOffset
+			end
+			return serverTime
+		end
+
+		local function getMobCooldownRemaining(monsterName)
 			local cooldown = secureCall(
 				clientMonsterTools.GetSpawnerCooldown,
 				replicatedStorage.ClientScripts.Listeners.MonsterListener,
 				monsterName
 			)
 
-			if not cooldown then
-				return false
+			if type(cooldown) ~= "number" then
+				return nil, nil
 			end
 
-			local lastTime = getStatCache().MonsterTimes[monsterName]
-			local serverTime = workspace:GetServerTimeNow()
-			return type(lastTime) ~= "number" or serverTime - lastTime > cooldown
+			local cache = getStatCache()
+			local monsterTimes = if type(cache) == "table" then cache.MonsterTimes else nil
+			local lastTime = if type(monsterTimes) == "table" then monsterTimes[monsterName] else nil
+			if type(lastTime) ~= "number" then
+				return 0, cooldown
+			end
+
+			local remaining = math.max(0, cooldown - (getAlignedServerTime() - lastTime))
+			return remaining, cooldown
+		end
+
+		local function isMobReady(monsterName)
+			local remaining = getMobCooldownRemaining(monsterName)
+			return remaining ~= nil and remaining <= 0
 		end
 
 		local function getQuestProgress(arg1, arg2, arg3, arg4)
@@ -323,6 +343,7 @@ do
 
 			IsPlayerFrozen = isPlayerFrozen,
 			IsGateOpen = isGateOpen,
+			GetMobCooldownRemaining = getMobCooldownRemaining,
 			IsMobReady = isMobReady,
 
 			LocalAnimation = localAnimation,
@@ -11059,11 +11080,11 @@ do
 			}, { Enabled = true }),
 
 			ui.Folder("Boss Timers", {
-				ui.Label"Commando Chick: 0?",
-				ui.Label"Coconut Crab: 0?",
-				ui.Label"Tunnel Bear: 0?",
-				ui.Label"King Beetle: 0?",
-				ui.Label"Stump Snail: 0?",
+				ui.Label("Commando Chick: 0?", "boss_timer_commando"),
+				ui.Label("Coconut Crab: 0?", "boss_timer_crab"),
+				ui.Label("Tunnel Bear: 0?", "boss_timer_tunnel"),
+				ui.Label("King Beetle: 0?", "boss_timer_kb"),
+				ui.Label("Stump Snail: 0?", "boss_timer_snail"),
 			}, { Right = true, Enabled_D = true }),
 
 			ui.Folder("Bosses", {
@@ -60646,6 +60667,15 @@ do
 			return if primary then primary.Position else nil
 		end
 
+		local function resolveMonsterInstance(entry)
+			if typeof(entry) == "Instance" then
+				return entry
+			elseif type(entry) == "table" and typeof(entry.Instance) == "Instance" then
+				return entry.Instance
+			end
+			return nil
+		end
+
 		local function isMobAlive(monster)
 			if not monster or not monster.Parent then
 				return false
@@ -60666,7 +60696,7 @@ do
 			local deadline = os.clock() + (maxWaitSec or 180)
 			local root = sessionState.Root
 			while sessionState.Active and os.clock() < deadline do
-				local boss = items[bossKey]
+				local boss = resolveMonsterInstance(items[bossKey])
 				if not isMobAlive(boss) then
 					return true
 				end
@@ -60789,14 +60819,17 @@ do
 				return true
 			end
 			local vicious = items.Vicious
-			if type(vicious) == "Instance" and isMobAlive(vicious) then
-				local pos = getMonsterPosition(vicious)
-				if pos then
-					local fieldName = fields.Find(pos)
-					if fieldName then
-						return engageFieldBoss("Vicious", fieldName, "Fighting Vicious Bee", 180)
-					end
-				end
+			local viciousInst = resolveMonsterInstance(vicious)
+			if not viciousInst or not isMobAlive(viciousInst) then
+				return true
+			end
+			local fieldName = if type(vicious) == "table" and type(vicious.Field) == "string" then vicious.Field else nil
+			if not fieldName then
+				local pos = getMonsterPosition(viciousInst)
+				fieldName = if pos then fields.Find(pos) else nil
+			end
+			if fieldName then
+				return engageFieldBoss("Vicious", fieldName, "Fighting Vicious Bee", 180)
 			end
 			return true
 		end)
@@ -61367,6 +61400,52 @@ do
 	end
 end
 
+-- [BossTimerLoop] src/ui/BossTimerLoop.luau
+do
+	local function __mod()
+		-- @module BossTimerLoop: Periodically updates the five UI boss respawn timer labels
+		local threadManager = Modules.ThreadManager()
+		local getUpdateEvent = Modules.ConfigManager().GetUpdateEvent
+		local getMobCooldownRemaining = Modules.GameBridge().GetMobCooldownRemaining
+		local formatTime = Modules.FormatUtils().FormatTime
+
+		local bossEntries = {
+			{ Label = "Commando Chick", Spawner = "Commando Chick", Update = getUpdateEvent("boss_timer_commando") },
+			{ Label = "Coconut Crab", Spawner = "CoconutCrab", Update = getUpdateEvent("boss_timer_crab") },
+			{ Label = "Tunnel Bear", Spawner = "TunnelBear", Update = getUpdateEvent("boss_timer_tunnel") },
+			{ Label = "King Beetle", Spawner = "King Beetle Cave", Update = getUpdateEvent("boss_timer_kb") },
+			{ Label = "Stump Snail", Spawner = "StumpSnail", Update = getUpdateEvent("boss_timer_snail") },
+		}
+
+		threadManager.Add("boss_timers", function()
+			while true do
+				for _, entry in bossEntries do
+					local ok, remaining = pcall(getMobCooldownRemaining, entry.Spawner)
+					if not ok or type(remaining) ~= "number" then
+						entry.Update(`{entry.Label}: ?`)
+					elseif remaining <= 0 then
+						entry.Update(`{entry.Label}: Ready`)
+					else
+						entry.Update(`{entry.Label}: {formatTime(math.ceil(remaining))}`)
+					end
+				end
+
+				task.wait(1)
+			end
+		end)
+
+		return nil
+	end
+	Modules.BossTimerLoop = function()
+		local cached = Modules.cache.BossTimerLoop
+		if not cached then
+			cached = { value = __mod() }
+			Modules.cache.BossTimerLoop = cached
+		end
+		return cached.value
+	end
+end
+
 -- [ModuleBootstrap] src/misc/ModuleBootstrap.luau
 do
 	local function __mod()
@@ -61374,6 +61453,7 @@ do
 		Modules.SessionStatsTracker()
 		Modules.AutoDigController()
 		Modules.PlanterTimerLoop()
+		Modules.BossTimerLoop()
 		Modules.VisualOptimizer()
 		Modules.InitRunner()
 		Modules.MenuTaskHandler()
