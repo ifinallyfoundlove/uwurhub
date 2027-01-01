@@ -42,6 +42,8 @@ return ui.Tab("Webhook", "rbxassetid://10723426722", {
 		ui.TextBox("Sticker Alert Ping ID", "webhook_sticker_ping_id", "", { Indent = true }),
 		ui.Switch("Send Beequips", "webhook_beequips", false),
 		ui.Switch("Send Digital Bee Drives", "webhook_drives", true),
+		ui.Switch("Send Stump Snail", "webhook_snail", true),
+		ui.Switch("Send Commando Chick", "webhook_commando", true),
 		ui.Switch("Send Dapper Bear Shop", "webhook_dappershop", true),
 		ui.Switch("Send Disconnect", "webhook_disconnect", false),
 		ui.TextBox("Disconnect Ping ID", "webhook_disconnect_id", "", {

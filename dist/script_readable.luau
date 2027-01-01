@@ -184,6 +184,13 @@ do
 
 		local questsModule = require(replicatedStorage.Quests)
 		local npcsModule = require(replicatedStorage.NPCs)
+		local cyclingShopCache = {}
+		local okCycling, cyclingShopModule = pcall(function()
+			return require(replicatedStorage.ShopTools.CyclingShopTools)
+		end)
+		if okCycling and type(cyclingShopModule) == "table" and type(cyclingShopModule.Cache) == "table" then
+			cyclingShopCache = cyclingShopModule.Cache
+		end
 		local gateRequirementsCache = {}
 
 		local activatableModules = {
@@ -372,6 +379,7 @@ do
 			NPCData = debug.getupvalue(npcsModule.Get, 1),
 			QuestData = debug.getupvalue(questsModule.Get, 1),
 			StickersTaken = require(replicatedStorage.Gui.StickerGiveWarning).StickersTaken,
+			CyclingShop = cyclingShopCache,
 
 			GetNextEventPhase = getNextEventPhase,
 			ResolveOverrideEvent = resolveOverrideEvent,
@@ -4274,10 +4282,109 @@ do
 	end
 end
 
+-- [WebhookEmojis] src/data/WebhookEmojis.luau
+do
+	local function __mod()
+		-- @module WebhookEmojis: Custom Discord emoji IDs for nectars, planters, fields, drives, and beequips in webhook embeds
+		local Nectars = {
+			Comforting = "<:Comforting:1281650571295719465>",
+			Motivating = "<:Motivating:1281650572386107473>",
+			Satisfying = "<:Satisfying:1281650573606781039>",
+			Refreshing = "<:Refreshing:1281650568460242985>",
+			Invigorating = "<:Invigorating:1281650569735442462>",
+		}
+
+		local Planters = {
+			["Paper Planter"] = "<:Paper:1304867679072555012>",
+			["Ticket Planter"] = "<:Ticket:1277726200524963996>",
+			["Sticker Planter"] = "<:Sticker:1277726199069540353>",
+			["Festive Planter"] = "<:Festive:1301689282469171272>",
+			["Plastic Planter"] = "<:Plastic:1276233244626522176>",
+			["Candy Planter"] = "<:Candy:1276233242848133203>",
+			["Red Clay Planter"] = "<:RedClay:1276233241229131927>",
+			["Blue Clay Planter"] = "<:BlueClay:1276233239769387090>",
+			["Tacky Planter"] = "<:Tacky:1276233237815103518>",
+			["Pesticide Planter"] = "<:Pesticide:1276233235676008500>",
+			["Petal Planter"] = "<:Petal:1276233230927794216>",
+			["Heat-Treated Planter"] = "<:HeatTreated:1276233234224517282>",
+			["Hydroponic Planter"] = "<:Hydroponic:1276233232794255463>",
+			["The Planter Of Plenty"] = "<:ThePlanterOfPlenty:1276233229178896386>",
+		}
+
+		local Fields = {
+			["Bamboo Field"] = "<:Bamboo:1291117918691528704>",
+			["Blue Flower Field"] = "<:BlueFlower:1291117953722486835>",
+			["Cactus Field"] = "<:Cactus:1291117876631175221>",
+			["Clover Field"] = "<:Clover:1291117828887285902>",
+			["Coconut Field"] = "<:Coconut:1291117831596806296>",
+			["Dandelion Field"] = "<:Dandelion:1291117956574478336>",
+			["Mountain Top Field"] = "<:MountainTop:1291117830389108768>",
+			["Mushroom Field"] = "<:Mushroom:1291117955387494400>",
+			["Pepper Patch"] = "<:PepperPatch:1291117871178715318>",
+			["Pine Tree Forest"] = "<:PineTreeForest:1291117872419962981>",
+			["Pineapple Patch"] = "<:Pineapple:1291117915721957437>",
+			["Pumpkin Patch"] = "<:PumpkinPatch:1291117875117031467>",
+			["Rose Field"] = "<:Rose:1291117873724522546>",
+			["Spider Field"] = "<:Spider:1291117919920722083>",
+			["Strawberry Field"] = "<:Strawberry:1291117952434966580>",
+			["Stump Field"] = "<:Stump:1291117917261266985>",
+			["Sunflower Field"] = "<:Sunflower:1291117957660807300>",
+		}
+
+		-- Matches MiscInfo.DBDrives.Counts order: Red, White, Blue, Glitched
+		local Drives = {
+			"<:RedDrive:1324186975573508126>",
+			"<:WhiteDrive:1324187006598905876>",
+			"<:BlueDrive:1324186900382351421>",
+			"<:GlitchedDrive:1324186946313912381>",
+		}
+
+		local Beequips = {
+			["Autumn Sunhat"] = "<:AutumnSunhat:1348657007359561768>",
+			Bandage = "<:Bandage:1348657008995471523>",
+			["Bang Snap"] = "<:BangSnap:1348657010756816966>",
+			["Bead Lizard"] = "<:BeadLizard:1348657012212502528>",
+			Beret = "<:Beret:1348657013613396048>",
+			["Bottle Cap"] = "<:BottleCap:1348657048434249818>",
+			["Camo Bandana"] = "<:CamoBandana:1348657049910906920>",
+			["Camphor Lip Balm"] = "<:CamphorLipBalm:1348657051542224916>",
+			["Candy Ring"] = "<:CandyRing:1348657052917960756>",
+			["Charm Bracelet"] = "<:CharmBracelet:1348657054402875523>",
+			["Demon Talisman"] = "<:DemonTalisman:1348657121482248282>",
+			Kazoo = "<:Kazoo:1348657122895859734>",
+			Paperclip = "<:Paperclip:1348657124795875388>",
+			["Pink Eraser"] = "<:PinkEraser:1348657127152943195>",
+			["Rose Headband"] = "<:RoseHeadband:1348657128839188511>",
+			["Smiley Sticker"] = "<:SmileySticker:1348657156324593728>",
+			Sweatband = "<:Sweatband:1349055477534691420>",
+			Thimble = "<:Thimble:1348657158639583352>",
+			Thumbtack = "<:Thumbtack:1348657159835222037>",
+			Whistle = "<:Whistle:1348657161697497200>",
+		}
+
+		return {
+			Nectars = Nectars,
+			Planters = Planters,
+			Fields = Fields,
+			Drives = Drives,
+			Beequips = Beequips,
+			PolarPower = "<:PolarPower:1290695100439072798>",
+		}
+	end
+	Modules.WebhookEmojis = function()
+		local cached = Modules.cache.WebhookEmojis
+		if not cached then
+			cached = { value = __mod() }
+			Modules.cache.WebhookEmojis = cached
+		end
+		return cached.value
+	end
+end
+
 -- [WebhookSender] src/core/WebhookSender.luau
 do
 	local function __mod()
-		-- @module WebhookSender: Sends Discord webhook notifications, test embeds, tracked sticker counts, and instant sticker alerts
+		-- @module WebhookSender: Sends Discord webhook notifications, emoji status embeds, categorized items, tracked sticker counts, and instant alerts
 		local services = Modules.Services()
 		local httpService = services.HttpService
 		local localPlayer = services.LocalPlayer
@@ -4293,11 +4400,66 @@ do
 		local gameBridge = Modules.GameBridge()
 		local fields = Modules.Fields()
 		local planterManager = Modules.PlanterManager()
+		local planterHarvester = Modules.PlanterHarvester()
+		local planterTimerFormatter = Modules.PlanterTimerFormatter()
 		local nectarTypes = Modules.NectarTypes()
 		local formatUtils = Modules.FormatUtils()
+		local emojis = Modules.WebhookEmojis()
 
 		local formatNum = formatUtils.FormatNum
 		local formatTime = formatUtils.FormatTime
+
+		local MAX_ITEMS_FIELD = 1000
+		local MAX_ITEMS_EMBED = 3800
+
+		local ITEM_CATEGORIES = {
+			["Treat"] = "Treats",
+			["Sunflower Seed"] = "Treats",
+			["Strawberry"] = "Treats",
+			["Pineapple"] = "Treats",
+			["Blueberry"] = "Treats",
+			["Bitterberry"] = "Treats",
+			["Neonberry"] = "Treats",
+			["Moon Charm"] = "Treats",
+
+			["Gingerbread Bear"] = "Rares",
+			["Tropical Drink"] = "Rares",
+			["Marshmallow Bee"] = "Rares",
+			["Super Smoothie"] = "Rares",
+			["Purple Potion"] = "Rares",
+			["Loaded Dice"] = "Rares",
+			["Blue Extract"] = "Rares",
+			["Red Extract"] = "Rares",
+			["Atomic Treat"] = "Rares",
+			["Star Treat"] = "Rares",
+			["Magic Bean"] = "Rares",
+			["Enzymes"] = "Rares",
+			["Glitter"] = "Rares",
+			["Glue"] = "Rares",
+			["Oil"] = "Rares",
+
+			["Soft Wax"] = "Waxes",
+			["Hard Wax"] = "Waxes",
+			["Caustic Wax"] = "Waxes",
+			["Debug Wax"] = "Waxes",
+			["Swirled Wax"] = "Waxes",
+			["Turpentine"] = "Waxes",
+		}
+
+		local ITEM_CATEGORY_ORDER = {
+			"Eggs",
+			"Treats",
+			"Waxes",
+			"Rares",
+			"Others",
+		}
+
+		local DRIVE_FALLBACK_NAMES = {
+			"Red Drive",
+			"White Drive",
+			"Blue Drive",
+			"Glitched Drive",
+		}
 
 		local stickerFileOk, stickerFileModule = pcall(function()
 			return require(replicatedStorage.Stickers.StickerFile)
@@ -4391,6 +4553,74 @@ do
 			end
 		end
 
+		local function getItemCategory(name)
+			local cat = ITEM_CATEGORIES[name]
+			if cat then
+				return cat
+			end
+			if string.find(name, "Egg", 1, true) or (string.find(name, "Jelly", 1, true) and not string.find(name, "Bean", 1, true)) then
+				return "Eggs"
+			end
+			return "Others"
+		end
+
+		local function buildItemsText()
+			local currentItems = snapshotItems()
+			if not initialItemsSnapshot then
+				initialItemsSnapshot = currentItems
+			end
+
+			local grouped = {}
+			local function addDelta(itemName, diff)
+				if diff == 0 then
+					return
+				end
+				local category = getItemCategory(itemName)
+				local list = grouped[category] or {}
+				grouped[category] = list
+				table.insert(list, `{itemName}: {if diff > 0 then `+{diff}` else tostring(diff)}`)
+			end
+
+			for itemName, count in currentItems do
+				addDelta(itemName, count - (initialItemsSnapshot[itemName] or 0))
+			end
+			for itemName, count in initialItemsSnapshot do
+				if currentItems[itemName] == nil then
+					addDelta(itemName, -count)
+				end
+			end
+
+			local sections = {}
+			for _, category in ITEM_CATEGORY_ORDER do
+				local list = grouped[category]
+				if list then
+					table.sort(list)
+					table.insert(sections, `{category}:\n{table.concat(list, "\n")}`)
+				end
+			end
+
+			return if #sections > 0 then table.concat(sections, "\n\n") else nil
+		end
+
+		local function splitText(text, limit)
+			local chunks = {}
+			local current
+			for _, line in string.split(text, "\n") do
+				if not current then
+					current = line
+				elseif #current + #line + 1 > limit then
+					table.insert(chunks, current)
+					current = line
+				else
+					current = `{current}\n{line}`
+				end
+			end
+			if current then
+				table.insert(chunks, current)
+			end
+			return chunks
+		end
+
 		local function decodeStickerTypeName(entry)
 			if type(entry) ~= "table" or not stickerFileOk or type(stickerFileModule) ~= "table" then
 				return nil
@@ -4447,81 +4677,232 @@ do
 			return counts, bookTotal, inboxTotal, bookSize
 		end
 
+		local function getNectarsText()
+			local lines = {}
+			for _, nectarName in nectarTypes do
+				local ok, hours = pcall(planterManager.GetNectarHours, nectarName)
+				if ok and type(hours) == "number" and hours > 0 then
+					local emoji = emojis.Nectars[nectarName] or nectarName
+					table.insert(lines, `{emoji} {formatTime(hours * 3600)}`)
+				end
+			end
+			return if #lines > 0 then table.concat(lines, "\n") else nil
+		end
+
+		local function getPlantersText()
+			local lines = {}
+			local ok, planters = pcall(gameBridge.GetPlanters)
+			if not ok or type(planters) ~= "table" then
+				return nil
+			end
+
+			for _, planter in planters do
+				local fieldName = if planter.Pos then fields.Find(planter.Pos) else nil
+				if not fieldName then
+					continue
+				end
+
+				local nectarName = if state.planters_method == "Nectar" then planterManager.GetNectar(fieldName) else nil
+				local nectarText = if nectarName then (emojis.Nectars[nectarName] or "") else ""
+
+				local okName, pName = pcall(planterHarvester.GetName, planter)
+				local displayName = if okName and type(pName) == "string" then pName else tostring(planter.Type)
+				local planterText = emojis.Planters[displayName] or ` {displayName}`
+				local fieldText = emojis.Fields[fieldName] or `{fieldName} `
+
+				local okFmt, formatted = pcall(planterTimerFormatter, planter)
+				local timerText = if okFmt and type(formatted) == "string" then formatted:match(": (.+) %(") else nil
+				if not timerText then
+					local pct = math.floor((planter.GrowthPercent or 0) * 1000) / 10
+					timerText = `{string.format("%.1f", pct)}%`
+				end
+
+				table.insert(lines, `{fieldText}{nectarText}{planterText} {timerText}`)
+			end
+
+			return if #lines > 0 then table.concat(lines, "\n") else nil
+		end
+
+		local function getBalloonBarLabel(body, name)
+			local bar = body:FindFirstChild(name, true)
+			local label = if bar then bar:FindFirstChild("TextLabel") else nil
+			return if label and label:IsA("TextLabel") then label.Text else nil
+		end
+
+		local function getHiveBalloonStats()
+			local balloonsFolder = workspace:FindFirstChild("Balloons")
+			local hiveBalloons = balloonsFolder and balloonsFolder:FindFirstChild("HiveBalloons")
+			local spawnPosVal = localPlayer:FindFirstChild("SpawnPos")
+			if not hiveBalloons or not spawnPosVal then
+				return 0, nil
+			end
+
+			local spawnX = spawnPosVal.Value.Position.X
+			for _, instance in hiveBalloons:GetChildren() do
+				local root = instance:FindFirstChild("BalloonRoot")
+				local body = instance:FindFirstChild("BalloonBody")
+				if root and body and root:IsA("BasePart") and math.abs(root.Position.X - spawnX) < 1 then
+					local pollenText = string.gsub(getBalloonBarLabel(body, "Bar") or "", ",", "")
+					local blessingText = string.match(getBalloonBarLabel(body, "BlessingBar") or "", "%d+")
+					return tonumber(pollenText) or 0, if blessingText then tonumber(blessingText) else nil
+				end
+			end
+			return 0, nil
+		end
+
+		local function getBalloonText()
+			local lines = {}
+			local pollen, hiveBlessing = getHiveBalloonStats()
+			if pollen > 0 then
+				local suffix = if hiveBlessing then ` (x{hiveBlessing})` else ""
+				table.insert(lines, `Balloon Pollen: {formatNum(pollen)}{suffix}`)
+			end
+
+			local startTick, blessing = gameBridge.GetBuffInfo("Balloon Blessing")
+			if blessing then
+				local timeLeft = if startTick then math.max(3600 - (workspace:GetServerTimeNow() - startTick), 0) else nil
+				local suffix = if timeLeft then ` ({formatTime(timeLeft)})` else ""
+				table.insert(lines, `Balloon Blessing: x{blessing + 1}{suffix}`)
+			end
+
+			return if #lines > 0 then table.concat(lines, "\n") else nil
+		end
+
+		local function getDrivesText()
+			local ok, cache = pcall(gameBridge.Cache)
+			if not ok or type(cache) ~= "table" then
+				return nil
+			end
+
+			local misc = cache.MiscInfo
+			local drives = if type(misc) == "table" then misc.DBDrives else nil
+			local counts = if type(drives) == "table" and type(drives.Counts) == "table" then drives.Counts else nil
+			local lines = {}
+
+			if counts then
+				for index, emoji in emojis.Drives do
+					table.insert(lines, `{emoji} x{math.min(tonumber(counts[index]) or 0, 500)}`)
+				end
+				return table.concat(lines, "\n")
+			end
+
+			if type(cache.Eggs) == "table" then
+				for index, driveName in DRIVE_FALLBACK_NAMES do
+					local emoji = emojis.Drives[index] or driveName
+					table.insert(lines, `{emoji} x{tonumber(cache.Eggs[driveName]) or 0}`)
+				end
+				return table.concat(lines, "\n")
+			end
+
+			return nil
+		end
+
+		local function getStumpSnailText()
+			local ok, cache = pcall(gameBridge.Cache)
+			if not ok or type(cache) ~= "table" or type(cache.MonsterHPs) ~= "table" then
+				return nil
+			end
+			local hp = cache.MonsterHPs["Stump Snail"]
+			return if type(hp) == "number" then formatNum(hp) else nil
+		end
+
+		local function getCommandoLevel(cache)
+			local totals = cache.Totals
+			local killsTable = if type(totals) == "table" then totals.Kills else nil
+			local kills = if type(killsTable) == "table" then (tonumber(killsTable["Commando Chick"]) or 0) else 0
+			if kills < 2 then
+				return 3
+			end
+			local level = 3
+			local needed = 1
+			while kills >= needed do
+				kills -= needed
+				level += 1
+				needed += 0.75
+			end
+			return math.min(level, 25)
+		end
+
+		local function getCommandoText()
+			local ok, cache = pcall(gameBridge.Cache)
+			if not ok or type(cache) ~= "table" then
+				return nil
+			end
+			local hpTable = if type(cache.MonsterHPs) == "table" then cache.MonsterHPs else nil
+			local hp = if hpTable then hpTable["Commando Chick"] else nil
+			local healthLine = if type(hp) == "number" then `\nHealth: {formatNum(hp)}` else ""
+			return `Level: {getCommandoLevel(cache)}{healthLine}`
+		end
+
+		local function getDapperShopText()
+			local shop = gameBridge.CyclingShop
+			if type(shop) ~= "table" then
+				return nil
+			end
+			local lines = {}
+			for i = 1, 6 do
+				local offer = shop[`Dapper Bundle {i}`]
+				if type(offer) ~= "table" then
+					continue
+				end
+				if i == 1 and type(offer.NextUpdate) == "number" then
+					table.insert(lines, `Resets <t:{math.floor(offer.NextUpdate)}:R>`)
+				end
+				local displayName = tostring(offer.DisplayName or `Bundle {i}`)
+				local emoji = emojis.Beequips[displayName]
+				local quality = if type(offer.Packs) == "table" and type(offer.Packs[1]) == "table" then (tonumber(offer.Packs[1].Quality) or 0) else 0
+				local potential = math.round(quality * 50) / 10
+				table.insert(lines, `{if emoji then `{emoji} ` else ""}{displayName} - {potential} potential`)
+			end
+			return if #lines > 0 then table.concat(lines, "\n") else nil
+		end
+
 		local function buildStatsFields()
 			local coreStats = localPlayer:FindFirstChild("CoreStats")
 			local honey = if coreStats and coreStats:FindFirstChild("Honey") then coreStats.Honey.Value else 0
-			local pollen = if coreStats and coreStats:FindFirstChild("Pollen") then coreStats.Pollen.Value else 0
-			local capacity = if coreStats and coreStats:FindFirstChild("Capacity") then coreStats.Capacity.Value else 0
-
 			local elapsed = math.max(os.clock() - sessionStart, 1)
 			local gainedHoney = math.max(0, honey - startHoney)
 			local honeyPerHour = gainedHoney / elapsed * 3600
 
-			local embedFields = {
-				{
-					name = "Stats",
-					value = table.concat({
-						`**Total Honey:** {formatNum(honey)}`,
-						`**Session Honey:** {formatNum(gainedHoney)} ({formatNum(honeyPerHour)}/hr)`,
-						`**Pollen:** {formatNum(pollen)} / {formatNum(capacity)}`,
-						`**Field:** {sessionState.FieldName or "None"}`,
-						`**Uptime:** {formatTime(elapsed)}`,
-					}, "\n"),
-					inline = false,
-				},
-			}
-
-			if state.webhook_balloon then
-				local ok, cache = pcall(gameBridge.Cache)
-				local balloon = if ok and type(cache) == "table" then cache.HiveBalloon else nil
-				local balloonText = "None"
-				if type(balloon) == "table" and type(balloon.Pollen) == "number" then
-					balloonText = formatNum(balloon.Pollen)
-				elseif type(balloon) == "number" then
-					balloonText = formatNum(balloon)
-				elseif balloon then
-					balloonText = "Active"
+			local embedFields = {}
+			local function addField(name, value, inline)
+				if value and value ~= "" then
+					table.insert(embedFields, {
+						name = name,
+						value = value,
+						inline = if inline == nil then true else inline,
+					})
 				end
-
-				table.insert(embedFields, {
-					name = "Hive Balloon",
-					value = balloonText,
-					inline = true,
-				})
 			end
+
+			addField("Honey Per Hour:", formatNum(honeyPerHour), true)
+			addField("Session Honey:", formatNum(gainedHoney), true)
+			addField("Uptime:", formatTime(elapsed), true)
 
 			if state.webhook_nectars then
-				local nectarLines = {}
-				for _, nectarName in nectarTypes do
-					local ok, hours = pcall(planterManager.GetNectarHours, nectarName)
-					if ok and type(hours) == "number" and hours > 0 then
-						table.insert(nectarLines, `{nectarName}: {string.format("%.1fh", hours)}`)
-					end
-				end
-				table.insert(embedFields, {
-					name = "Nectars",
-					value = if #nectarLines > 0 then table.concat(nectarLines, "\n") else "None",
-					inline = true,
-				})
+				addField("Nectars:", getNectarsText(), true)
+			end
+			if state.webhook_planters then
+				addField("Planters:", getPlantersText(), true)
+			end
+			if state.webhook_balloon then
+				addField("Balloon:", getBalloonText(), true)
+			end
+			if state.webhook_drives then
+				addField("Drives:", getDrivesText(), true)
+			end
+			if state.webhook_snail then
+				addField("Stump Snail:", getStumpSnailText(), true)
+			end
+			if state.webhook_commando then
+				addField("Commando Chick:", getCommandoText(), true)
+			end
+			if state.webhook_dappershop then
+				addField("Dapper Shop:", getDapperShopText(), true)
 			end
 
-			if state.webhook_planters then
-				local planterLines = {}
-				local ok, planters = pcall(gameBridge.GetPlanters)
-				if ok and type(planters) == "table" then
-					for _, planter in planters do
-						local pInfo = gameBridge.PlanterTypes[planter.Type]
-						local pName = if pInfo then pInfo.DisplayName else tostring(planter.Type)
-						local pField = if planter.Pos then (fields.Find(planter.Pos) or "Unknown") else "Unknown"
-						local pct = math.floor((planter.GrowthPercent or 0) * 100)
-						table.insert(planterLines, `{pName} ({pField}) — {pct}%`)
-					end
-				end
-				table.insert(embedFields, {
-					name = "Planters",
-					value = if #planterLines > 0 then table.concat(planterLines, "\n") else "None",
-					inline = false,
-				})
+			if #embedFields == 5 or #embedFields == 8 then
+				addField(utf8.char(8203), utf8.char(8203), true)
 			end
 
 			if state.webhook_stickers then
@@ -4547,36 +4928,27 @@ do
 					table.insert(stickerLines, `Book: {bookTotal}/{bookSize} | Inbox: {inboxTotal}`)
 				end
 
-				table.insert(embedFields, {
-					name = "Stickers",
-					value = table.concat(stickerLines, "\n"),
-					inline = false,
-				})
+				addField("Stickers:", table.concat(stickerLines, "\n"), false)
 			end
 
+			if state.webhook_beequips then
+				local ok, cache = pcall(gameBridge.Cache)
+				if ok and type(cache) == "table" and type(cache.Beequips) == "table" then
+					local eqCount = if type(cache.Beequips.Equipped) == "table" then #cache.Beequips.Equipped else 0
+					local caseCount = if type(cache.Beequips.Case) == "table" then #cache.Beequips.Case else 0
+					addField("Beequips:", `Equipped: {eqCount} | Case: {caseCount}`, true)
+				end
+			end
+
+			local overflowItems
 			if state.webhook_items then
-				local currentItems = snapshotItems()
-				if not initialItemsSnapshot then
-					initialItemsSnapshot = currentItems
-				end
-				local gainedLines = {}
-				for itemName, count in currentItems do
-					local delta = count - (initialItemsSnapshot[itemName] or 0)
-					if delta > 0 then
-						table.insert(gainedLines, `• {itemName}: +{formatNum(delta)} ({formatNum(count)})`)
+				local itemsText = buildItemsText()
+				if itemsText then
+					if #itemsText <= MAX_ITEMS_FIELD then
+						addField("Items:", `\`\`\`{itemsText}\`\`\``, false)
+					else
+						overflowItems = itemsText
 					end
-				end
-				table.sort(gainedLines)
-				if #gainedLines > 0 then
-					local display = {}
-					for idx = 1, math.min(#gainedLines, 15) do
-						table.insert(display, gainedLines[idx])
-					end
-					table.insert(embedFields, {
-						name = "Items Gained",
-						value = table.concat(display, "\n"),
-						inline = false,
-					})
 				end
 			end
 
@@ -4585,53 +4957,10 @@ do
 				if #text > 950 then
 					text = text:sub(#text - 949)
 				end
-				table.insert(embedFields, {
-					name = "Console",
-					value = "```\n" .. text .. "\n```",
-					inline = false,
-				})
+				addField("Console:", "```\n" .. text .. "\n```", false)
 			end
 
-			if state.webhook_drives then
-				local ok, cache = pcall(gameBridge.Cache)
-				if ok and type(cache) == "table" and type(cache.Eggs) == "table" then
-					local driveNames = { "Red Drive", "Blue Drive", "White Drive", "Glitched Drive" }
-					local lines = {}
-					for _, dName in driveNames do
-						table.insert(lines, `{dName}: {tonumber(cache.Eggs[dName]) or 0}`)
-					end
-					table.insert(embedFields, {
-						name = "Digital Bee Drives",
-						value = table.concat(lines, "\n"),
-						inline = true,
-					})
-				end
-			end
-
-			if state.webhook_beequips then
-				local ok, cache = pcall(gameBridge.Cache)
-				if ok and type(cache) == "table" and type(cache.Beequips) == "table" then
-					local eqCount = if type(cache.Beequips.Equipped) == "table" then #cache.Beequips.Equipped else 0
-					local caseCount = if type(cache.Beequips.Case) == "table" then #cache.Beequips.Case else 0
-					table.insert(embedFields, {
-						name = "Beequips",
-						value = `Equipped: {eqCount} | Case: {caseCount}`,
-						inline = true,
-					})
-				end
-			end
-
-			if state.webhook_dappershop then
-				local ok, cache = pcall(gameBridge.Cache)
-				local lastRefresh = if ok and type(cache) == "table" and type(cache.MiscInfo) == "table" then cache.MiscInfo.LastDapperShopRefresh else nil
-				table.insert(embedFields, {
-					name = "Dapper Bear Shop",
-					value = if lastRefresh then `Last Refresh: {tostring(lastRefresh)}` else "Active",
-					inline = true,
-				})
-			end
-
-			return embedFields
+			return embedFields, overflowItems
 		end
 
 		local function sendWebhook(targetUrl, title, description, embedFields, contentText, embedColor)
@@ -4672,9 +5001,14 @@ do
 		end
 
 		local function sendStatusReport(isTest)
-			local title = if isTest then "uwurhub — Webhook Test" else "uwurhub — Status Update"
-			local desc = if isTest then "Webhook connection verified." else nil
-			local ok, err = sendWebhook(state.webhook_url, title, desc, buildStatsFields())
+			local title = if isTest then "Webhook Test" else "Honey Update"
+			local embedFields, overflowItems = buildStatsFields()
+			local ok, err = sendWebhook(state.webhook_url, title, nil, embedFields)
+			if ok and overflowItems then
+				for _, chunk in splitText(overflowItems, MAX_ITEMS_EMBED) do
+					sendWebhook(state.webhook_url, "Items", `\`\`\`{chunk}\`\`\``, nil)
+				end
+			end
 			return ok, err
 		end
 
@@ -4720,11 +5054,12 @@ do
 
 		onChange("webhook_graph_test", function()
 			task.spawn(function()
+				local embedFields = buildStatsFields()
 				local ok, err = sendWebhook(
 					state.webhook_graph_url,
 					"uwurhub — Graph Webhook Test",
 					"External graph renderer is disabled in isolated mode; summary metrics are working.",
-					buildStatsFields()
+					embedFields
 				)
 				if ok then
 					notifyUser("Webhook", "Graph test webhook sent successfully!")
@@ -4822,11 +5157,12 @@ do
 								if pingId == "" then
 									pingId = trim(state.webhook_disconnect_id)
 								end
+								local embedFields = buildStatsFields()
 								sendWebhook(
 									state.webhook_url,
 									"Session Honey Target Reached",
 									`**{formatNum(gained)}** bal hedefine ulaşıldı! (Hedef: {formatNum(targetHoney)})`,
-									buildStatsFields(),
+									embedFields,
 									if pingId ~= "" then `<@{pingId}>` else nil,
 									0xF1C40F
 								)
@@ -4839,11 +5175,12 @@ do
 							local currentHoney = if coreStats and coreStats:FindFirstChild("Honey") then coreStats.Honey.Value else 0
 							local hourlyGain = math.max(0, currentHoney - hourlyStartHoney)
 							hourlyStartHoney = currentHoney
+							local embedFields = buildStatsFields()
 							sendWebhook(
 								state.webhook_url,
 								"uwurhub — Hourly Summary",
 								`Son 1 saatte kazanılan bal: **{formatNum(hourlyGain)}**`,
-								buildStatsFields(),
+								embedFields,
 								nil,
 								0x3498DB
 							)
@@ -12070,6 +12407,8 @@ do
 				ui.TextBox("Sticker Alert Ping ID", "webhook_sticker_ping_id", "", { Indent = true }),
 				ui.Switch("Send Beequips", "webhook_beequips", false),
 				ui.Switch("Send Digital Bee Drives", "webhook_drives", true),
+				ui.Switch("Send Stump Snail", "webhook_snail", true),
+				ui.Switch("Send Commando Chick", "webhook_commando", true),
 				ui.Switch("Send Dapper Bear Shop", "webhook_dappershop", true),
 				ui.Switch("Send Disconnect", "webhook_disconnect", false),
 				ui.TextBox("Disconnect Ping ID", "webhook_disconnect_id", "", {

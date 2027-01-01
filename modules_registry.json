@@ -384,6 +384,14 @@
     "summary": "Registers OnChange listeners on configuration state keys to synchronize EnabledTasks flags, task cancellations, and farm tracker hooks."
   },
   {
+    "id": "whEmojis",
+    "name": "WebhookEmojis",
+    "path": "src/data/WebhookEmojis.luau",
+    "category": "data",
+    "lines": 84,
+    "summary": "Custom Discord emoji IDs for nectars, planters, fields, drives, and beequips in webhook embeds."
+  },
+  {
     "id": "X",
     "name": "WebhookSender",
     "path": "src/core/WebhookSender.luau",

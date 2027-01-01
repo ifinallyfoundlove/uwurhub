@@ -24,6 +24,13 @@ local localBees = require(localAnimation.LocalBees)
 
 local questsModule = require(replicatedStorage.Quests)
 local npcsModule = require(replicatedStorage.NPCs)
+local cyclingShopCache = {}
+local okCycling, cyclingShopModule = pcall(function()
+	return require(replicatedStorage.ShopTools.CyclingShopTools)
+end)
+if okCycling and type(cyclingShopModule) == "table" and type(cyclingShopModule.Cache) == "table" then
+	cyclingShopCache = cyclingShopModule.Cache
+end
 local gateRequirementsCache = {}
 
 local activatableModules = {
@@ -212,6 +219,7 @@ return {
 	NPCData = debug.getupvalue(npcsModule.Get, 1),
 	QuestData = debug.getupvalue(questsModule.Get, 1),
 	StickersTaken = require(replicatedStorage.Gui.StickerGiveWarning).StickersTaken,
+	CyclingShop = cyclingShopCache,
 
 	GetNextEventPhase = getNextEventPhase,
 	ResolveOverrideEvent = resolveOverrideEvent,
