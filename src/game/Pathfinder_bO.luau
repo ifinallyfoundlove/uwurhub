@@ -11,6 +11,7 @@ local getGliderRoute = Modules.GliderNavigation().GetRoute
 local nodeLookup = Modules.PathNodeFinder()
 local findNearestNodes = nodeLookup.Find
 local hasObstacle = nodeLookup.HasObstacle
+local canWalkDirect = nodeLookup.CanWalkDirect
 
 local movement = Modules.Movement()
 local horizontalDistSq = movement.HorizontalDistanceSquared
@@ -84,6 +85,56 @@ local function getPath(
 	return solveAStarPath(nodes, edges, startNode, goalNode, startPos, goalPos, activeCannonEdges, restrictions, obstacleCheck)
 end
 
+local function smoothRoute(startPos, route)
+	local total = #route
+	if total <= 1 then
+		return route
+	end
+
+	local smoothed = {}
+	local anchorPos = startPos
+	local i = 1
+
+	while i <= total do
+		local current = route[i]
+		local nextNode = route[i + 1]
+		if current.Label ~= "" or (nextNode and nextNode.Label == "Night") then
+			table.insert(smoothed, current)
+			anchorPos = current.Position
+			i += 1
+			continue
+		end
+
+		local runEnd = i
+		local maxLookahead = math.min(total, i + 12)
+		while runEnd < maxLookahead do
+			local candidate = route[runEnd + 1]
+			local afterCandidate = route[runEnd + 2]
+			if candidate.Label ~= "" or (afterCandidate and afterCandidate.Label == "Night") then
+				break
+			end
+			if math.abs(candidate.Position.Y - anchorPos.Y) > 3 then
+				break
+			end
+			runEnd += 1
+		end
+
+		local picked = i
+		for j = runEnd, i + 1, -1 do
+			if canWalkDirect(anchorPos, route[j].Position) then
+				picked = j
+				break
+			end
+		end
+
+		table.insert(smoothed, route[picked])
+		anchorPos = route[picked].Position
+		i = picked + 1
+	end
+
+	return smoothed
+end
+
 local function pathfind(targetPos, targetName, precomputedPath)
 	local character = playerState.Character
 	local humanoid = playerState.Humanoid
@@ -119,6 +170,9 @@ local function pathfind(targetPos, targetName, precomputedPath)
 		end
 
 		local route = if configState.glider then getGliderRoute(rootPart.Position, path) else path
+		if configState.pathfind_mode == "Direct Shortcut (Experimental)" then
+			route = smoothRoute(rootPart.Position, route)
+		end
 		local debugHandle = if debugDrawer then debugDrawer.Draw(rootPart.Position, route) else nil
 		local succeeded = true
 

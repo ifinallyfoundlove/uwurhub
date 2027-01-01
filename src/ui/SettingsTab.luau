@@ -7,6 +7,13 @@ return ui.Tab("Settings", theme.SettingsIcon, {
 		ui.Switch("Use Red Cannon", "cannon", false),
 		ui.Switch("Use Jump Shortcuts", "jump_shortcuts", false),
 		ui.Switch("Use Glider", "glider", false),
+		ui.Dropdown("Pathfinding Mode", "pathfind_mode", {
+			"Default (Node-by-Node)",
+			"Direct Shortcut (Experimental)",
+		}, "Default (Node-by-Node)", {
+			Width = 250,
+			Tooltip = "Direct Shortcut skips intermediate flat waypoints when there is a clear, obstacle-free, grounded line of sight.",
+		}),
 	}, { Enabled = true }),
 
 	ui.Folder("Settings", {

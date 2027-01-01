@@ -70,7 +70,50 @@ local function hasObstacle(fromPos, toPos)
 	return workspace:Raycast(fromPos, toPos - fromPos, obstacleRaycastParams) ~= nil
 end
 
+local BODY_CLEARANCE = Vector3.new(3.2, 3.6, 2.0)
+local TORSO_OFFSET = Vector3.new(0, 2.6, 0)
+local GROUND_PROBE_UP = Vector3.new(0, 2.5, 0)
+local GROUND_PROBE_DOWN = Vector3.new(0, -6.5, 0)
+
+local function canWalkDirect(fromPos, toPos)
+	if math.abs(toPos.Y - fromPos.Y) > 2.5 then
+		return false
+	end
+
+	local flat = Vector3.new(toPos.X - fromPos.X, 0, toPos.Z - fromPos.Z)
+	local dist = flat.Magnitude
+	if dist < 2 then
+		return true
+	end
+	if dist > 110 then
+		return false
+	end
+
+	local origin = fromPos + TORSO_OFFSET
+	local segment = toPos - fromPos
+	if workspace:Raycast(origin, segment, obstacleRaycastParams) then
+		return false
+	end
+
+	local boxStart = CFrame.lookAlong(origin, flat.Unit)
+	if workspace:Blockcast(boxStart, BODY_CLEARANCE, segment, obstacleRaycastParams) then
+		return false
+	end
+
+	local steps = math.max(1, math.ceil(dist / 6))
+	for step = 1, steps - 1 do
+		local sample = fromPos:Lerp(toPos, step / steps)
+		local hit = workspace:Raycast(sample + GROUND_PROBE_UP, GROUND_PROBE_DOWN, obstacleRaycastParams)
+		if not hit or math.abs(hit.Position.Y - sample.Y) > 3.2 then
+			return false
+		end
+	end
+
+	return true
+end
+
 return {
 	Find = findClosestNodes,
 	HasObstacle = hasObstacle,
+	CanWalkDirect = canWalkDirect,
 }

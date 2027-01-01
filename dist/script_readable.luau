@@ -12668,6 +12668,13 @@ do
 				ui.Switch("Use Red Cannon", "cannon", false),
 				ui.Switch("Use Jump Shortcuts", "jump_shortcuts", false),
 				ui.Switch("Use Glider", "glider", false),
+				ui.Dropdown("Pathfinding Mode", "pathfind_mode", {
+					"Default (Node-by-Node)",
+					"Direct Shortcut (Experimental)",
+				}, "Default (Node-by-Node)", {
+					Width = 250,
+					Tooltip = "Direct Shortcut skips intermediate flat waypoints when there is a clear, obstacle-free, grounded line of sight.",
+				}),
 			}, { Enabled = true }),
 
 			ui.Folder("Settings", {
@@ -20763,9 +20770,52 @@ do
 			return workspace:Raycast(fromPos, toPos - fromPos, obstacleRaycastParams) ~= nil
 		end
 
+		local BODY_CLEARANCE = Vector3.new(3.2, 3.6, 2.0)
+		local TORSO_OFFSET = Vector3.new(0, 2.6, 0)
+		local GROUND_PROBE_UP = Vector3.new(0, 2.5, 0)
+		local GROUND_PROBE_DOWN = Vector3.new(0, -6.5, 0)
+
+		local function canWalkDirect(fromPos, toPos)
+			if math.abs(toPos.Y - fromPos.Y) > 2.5 then
+				return false
+			end
+
+			local flat = Vector3.new(toPos.X - fromPos.X, 0, toPos.Z - fromPos.Z)
+			local dist = flat.Magnitude
+			if dist < 2 then
+				return true
+			end
+			if dist > 110 then
+				return false
+			end
+
+			local origin = fromPos + TORSO_OFFSET
+			local segment = toPos - fromPos
+			if workspace:Raycast(origin, segment, obstacleRaycastParams) then
+				return false
+			end
+
+			local boxStart = CFrame.lookAlong(origin, flat.Unit)
+			if workspace:Blockcast(boxStart, BODY_CLEARANCE, segment, obstacleRaycastParams) then
+				return false
+			end
+
+			local steps = math.max(1, math.ceil(dist / 6))
+			for step = 1, steps - 1 do
+				local sample = fromPos:Lerp(toPos, step / steps)
+				local hit = workspace:Raycast(sample + GROUND_PROBE_UP, GROUND_PROBE_DOWN, obstacleRaycastParams)
+				if not hit or math.abs(hit.Position.Y - sample.Y) > 3.2 then
+					return false
+				end
+			end
+
+			return true
+		end
+
 		return {
 			Find = findClosestNodes,
 			HasObstacle = hasObstacle,
+			CanWalkDirect = canWalkDirect,
 		}
 	end
 	Modules.PathNodeFinder = function()
@@ -50185,6 +50235,7 @@ do
 		local nodeLookup = Modules.PathNodeFinder()
 		local findNearestNodes = nodeLookup.Find
 		local hasObstacle = nodeLookup.HasObstacle
+		local canWalkDirect = nodeLookup.CanWalkDirect
 
 		local movement = Modules.Movement()
 		local horizontalDistSq = movement.HorizontalDistanceSquared
@@ -50258,6 +50309,56 @@ do
 			return solveAStarPath(nodes, edges, startNode, goalNode, startPos, goalPos, activeCannonEdges, restrictions, obstacleCheck)
 		end
 
+		local function smoothRoute(startPos, route)
+			local total = #route
+			if total <= 1 then
+				return route
+			end
+
+			local smoothed = {}
+			local anchorPos = startPos
+			local i = 1
+
+			while i <= total do
+				local current = route[i]
+				local nextNode = route[i + 1]
+				if current.Label ~= "" or (nextNode and nextNode.Label == "Night") then
+					table.insert(smoothed, current)
+					anchorPos = current.Position
+					i += 1
+					continue
+				end
+
+				local runEnd = i
+				local maxLookahead = math.min(total, i + 12)
+				while runEnd < maxLookahead do
+					local candidate = route[runEnd + 1]
+					local afterCandidate = route[runEnd + 2]
+					if candidate.Label ~= "" or (afterCandidate and afterCandidate.Label == "Night") then
+						break
+					end
+					if math.abs(candidate.Position.Y - anchorPos.Y) > 3 then
+						break
+					end
+					runEnd += 1
+				end
+
+				local picked = i
+				for j = runEnd, i + 1, -1 do
+					if canWalkDirect(anchorPos, route[j].Position) then
+						picked = j
+						break
+					end
+				end
+
+				table.insert(smoothed, route[picked])
+				anchorPos = route[picked].Position
+				i = picked + 1
+			end
+
+			return smoothed
+		end
+
 		local function pathfind(targetPos, targetName, precomputedPath)
 			local character = playerState.Character
 			local humanoid = playerState.Humanoid
@@ -50293,6 +50394,9 @@ do
 				end
 
 				local route = if configState.glider then getGliderRoute(rootPart.Position, path) else path
+				if configState.pathfind_mode == "Direct Shortcut (Experimental)" then
+					route = smoothRoute(rootPart.Position, route)
+				end
 				local debugHandle = if debugDrawer then debugDrawer.Draw(rootPart.Position, route) else nil
 				local succeeded = true
 
