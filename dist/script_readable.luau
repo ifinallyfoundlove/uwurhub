@@ -61359,10 +61359,72 @@ do
 		local items = Modules.TrackedItemsStore().Items
 
 		local retryAt = {}
-		local KING_BEETLE_ORBIT_RADIUS = 16
-		local KING_BEETLE_ORBIT_SPEED = 2.2
-		local KING_BEETLE_DODGE_DIST_SQ = 18 * 18
-		local JUMP_COOLDOWN = 1.2
+		-- Exact walkable center computed from 49 NavNodes inside King Beetle Cave (X: 160..238, Z: 149..214, Y: 2)
+		local KB_CAVE_CENTER = Vector3.new(199, 2, 181)
+		local KB_MIN_X, KB_MAX_X = 166, 232
+		local KB_MIN_Z, KB_MAX_Z = 155, 208
+		local KB_ORBIT_RADIUS = 22
+		local KB_DODGE_DIST = 28
+		local KB_JUMP_DIST = 20
+		local KB_BEE_WAIT_SEC = 15
+		local JUMP_COOLDOWN = 1.1
+
+		local kingBeetleWaitBeesUntil = 0
+
+		local function isInKingBeetleCave(pos)
+			return pos.X >= 155 and pos.X <= 245 and pos.Z >= 135 and pos.Z <= 225 and pos.Y < 16
+		end
+
+		local function findActiveKingBeetle()
+			local tracked = items.KingBeetle
+			if isMobAlive(tracked) then
+				return tracked
+			end
+			local monsters = workspace:FindFirstChild("Monsters")
+			if not monsters then
+				return nil
+			end
+			local localPlayer = Modules.Services().LocalPlayer
+			for _, child in monsters:GetChildren() do
+				if child:IsA("Model") and string.find(child.Name, "King Beetle", 1, true) and isMobAlive(child) then
+					local targetVal = child:FindFirstChild("Target")
+					if not targetVal or not targetVal:IsA("ObjectValue") or targetVal.Value == nil or targetVal.Value == localPlayer then
+						return child
+					end
+				end
+			end
+			return nil
+		end
+
+		local function waitForBeesAfterDeath(label)
+			local console = sessionState.Console
+			while sessionState.Active and configState.king_beetle and isPlayerDead() do
+				task.wait(0.25)
+			end
+			if not sessionState.Active or not configState.king_beetle then
+				return false
+			end
+
+			kingBeetleWaitBeesUntil = os.clock() + KB_BEE_WAIT_SEC
+			local lastShown = -1
+			while sessionState.Active and configState.king_beetle and os.clock() < kingBeetleWaitBeesUntil do
+				if isPlayerDead() then
+					return false
+				end
+				local remaining = math.ceil(kingBeetleWaitBeesUntil - os.clock())
+				if console and remaining ~= lastShown then
+					lastShown = remaining
+					console.Status(true, `Waiting for bees ({remaining}s) before {label}`)
+				end
+				task.wait(0.25)
+			end
+
+			kingBeetleWaitBeesUntil = 0
+			if context.Cancelled and not isPlayerDead() and configState.king_beetle then
+				context.Cancelled = nil
+			end
+			return sessionState.Active and configState.king_beetle and not isPlayerDead()
+		end
 
 		local function isPlayerDead()
 			local hum = sessionState.Humanoid
@@ -61481,11 +61543,13 @@ do
 			return nil, nil
 		end
 
-		local function fightKingBeetleInCircle(spawnerName, centerPos, maxWaitSec)
-			local deadline = os.clock() + (maxWaitSec or 60)
+		local function fightKingBeetleInCircle(spawnerName, maxWaitSec)
+			local deadline = os.clock() + (maxWaitSec or 180)
 			local lastJumpAt = 0
 			local lastReadyCheck = 0
-			local angle = 0
+			local lastStatusAt = 0
+			local orbitDir = 1
+			local console = sessionState.Console
 
 			while sessionState.Active and not context.Cancelled and not isPlayerDead() and os.clock() < deadline do
 				local now = os.clock()
@@ -61494,7 +61558,7 @@ do
 					local okStill, stillReady = pcall(gameBridge.IsMobReady, spawnerName)
 					if okStill and not stillReady then
 						stopMoving()
-						return true
+						return "killed"
 					end
 				end
 
@@ -61505,49 +61569,98 @@ do
 					break
 				end
 
-				-- Smooth circular walking inside cave (zero glider/Tween/WalkSpeed)
-				angle += KING_BEETLE_ORBIT_SPEED * (1 / 60)
-				local targetPos = Vector3.new(
-					centerPos.X + math.cos(angle) * KING_BEETLE_ORBIT_RADIUS,
-					root.Position.Y,
-					centerPos.Z + math.sin(angle) * KING_BEETLE_ORBIT_RADIUS
-				)
+				local rootPos = root.Position
+				-- Vector from cave center to player (XZ)
+				local cx = rootPos.X - KB_CAVE_CENTER.X
+				local cz = rootPos.Z - KB_CAVE_CENTER.Z
+				local cDist = math.sqrt(cx * cx + cz * cz)
+				local baseAngle = if cDist > 0.5 then math.atan2(cz, cx) else 0
 
-				local dx = targetPos.X - root.Position.X
-				local dz = targetPos.Z - root.Position.Z
-				local dist = math.sqrt(dx * dx + dz * dz)
-				if dist > 0.25 then
-					hum:Move(Vector3.new(dx / dist, 0, dz / dist), false)
-				end
+				-- Smooth circular tangent direction around the open cave floor
+				local tangent = Vector3.new(-math.sin(baseAngle) * orbitDir, 0, math.cos(baseAngle) * orbitDir)
+				local desiredDir = tangent
 
-				-- Single grounded jump dodge only (never double-jump so glider never opens)
-				local kbPos = getMonsterPosition(items.KingBeetle)
-				if kbPos and now - lastJumpAt >= JUMP_COOLDOWN then
-					local kdx = kbPos.X - root.Position.X
-					local kdz = kbPos.Z - root.Position.Z
-					if (kdx * kdx + kdz * kdz) < KING_BEETLE_DODGE_DIST_SQ
-						and hum.FloorMaterial ~= Enum.Material.Air
-						and not walk.InAir(char, hum)
-					then
-						walk.Jump()
-						lastJumpAt = now
+				local kb = findActiveKingBeetle()
+				local kbPos = getMonsterPosition(kb)
+				local kbDist = math.huge
+
+				if kbPos then
+					local ax = rootPos.X - kbPos.X
+					local az = rootPos.Z - kbPos.Z
+					kbDist = math.sqrt(ax * ax + az * az)
+
+					if kbDist < KB_DODGE_DIST and kbDist > 0.1 then
+						local away = Vector3.new(ax / kbDist, 0, az / kbDist)
+						-- Flip orbit direction if the opposite tangent moves farther away from King Beetle
+						if tangent:Dot(away) < -0.25 then
+							orbitDir = -orbitDir
+							tangent = -tangent
+						end
+
+						-- Blend flee vector with circle tangent when close
+						local fleeWeight = if kbDist < 18 then 0.65 else 0.35
+						desiredDir = away * fleeWeight + tangent * (1 - fleeWeight)
 					end
 				end
 
-				local dt = heartbeat:Wait()
-				if dt and dt > 0 and dt < 0.2 then
-					angle += KING_BEETLE_ORBIT_SPEED * (dt - 1 / 60)
+				-- Pull gently toward the safe orbit ring so player stays clear of cave walls
+				local targetX = math.clamp(KB_CAVE_CENTER.X + math.cos(baseAngle + 0.55 * orbitDir) * KB_ORBIT_RADIUS, KB_MIN_X, KB_MAX_X)
+				local targetZ = math.clamp(KB_CAVE_CENTER.Z + math.sin(baseAngle + 0.55 * orbitDir) * KB_ORBIT_RADIUS, KB_MIN_Z, KB_MAX_Z)
+				local ringVec = Vector3.new(targetX - rootPos.X, 0, targetZ - rootPos.Z)
+				if ringVec.Magnitude > 0.5 then
+					local ringWeight = if cDist > KB_ORBIT_RADIUS + 4 then 0.7 else 0.35
+					desiredDir = desiredDir * (1 - ringWeight) + ringVec.Unit * ringWeight
 				end
+
+				-- Clamp steering away from outer walls
+				if rootPos.X < KB_MIN_X then
+					desiredDir = Vector3.new(math.max(desiredDir.X, 0.8), 0, desiredDir.Z)
+				elseif rootPos.X > KB_MAX_X then
+					desiredDir = Vector3.new(math.min(desiredDir.X, -0.8), 0, desiredDir.Z)
+				end
+				if rootPos.Z < KB_MIN_Z then
+					desiredDir = Vector3.new(desiredDir.X, 0, math.max(desiredDir.Z, 0.8))
+				elseif rootPos.Z > KB_MAX_Z then
+					desiredDir = Vector3.new(desiredDir.X, 0, math.min(desiredDir.Z, -0.8))
+				end
+
+				if desiredDir.Magnitude > 0.05 then
+					hum:Move(desiredDir.Unit, false)
+				end
+
+				-- Single grounded jump dodge only (never double-jump so glider never opens)
+				if kbPos and kbDist < KB_JUMP_DIST and now - lastJumpAt >= JUMP_COOLDOWN
+					and hum.FloorMaterial ~= Enum.Material.Air
+					and not walk.InAir(char, hum)
+				then
+					walk.Jump()
+					lastJumpAt = now
+				end
+
+				if console and now - lastStatusAt >= 1 then
+					lastStatusAt = now
+					local kbHum = if kb then kb:FindFirstChildOfClass("Humanoid") else nil
+					if kbHum and kbHum.MaxHealth > 0 then
+						console.Status(true, `Fighting King Beetle (HP: {math.floor(kbHum.Health)})`)
+					else
+						console.Status(true, "Fighting King Beetle")
+					end
+				end
+
+				heartbeat:Wait()
 			end
 
 			stopMoving()
-			if isPlayerDead() or context.Cancelled then
-				return false
+			if isPlayerDead() then
+				return "died"
 			end
-			return true
+			if context.Cancelled then
+				return "cancelled"
+			end
+			return "timeout"
 		end
 
-		local function runSpawnerByType(monsterTypeName, statusLabel, maxWaitSec, circleDodge)
+		local function runSpawnerByType(monsterTypeName, statusLabel, maxWaitSec)
 			local spawnerName, spawner = findSpawnerByMonsterType(monsterTypeName)
 			if not spawnerName or not spawner then
 				return true
@@ -61568,10 +61681,6 @@ do
 			if isPlayerDead() or context.Cancelled then
 				stopMoving()
 				return false
-			end
-
-			if circleDodge then
-				return fightKingBeetleInCircle(spawnerName, part.Position, maxWaitSec)
 			end
 
 			local deadline = os.clock() + (maxWaitSec or 25)
@@ -61615,14 +61724,54 @@ do
 			if not configState.king_beetle or os.clock() < (retryAt.king_beetle or 0) then
 				return true
 			end
+			local spawnerName = findSpawnerByMonsterType("King Beetle")
+			if not spawnerName then
+				return true
+			end
 			if not checkBabyLoveReady("King Beetle") then
 				return true
 			end
-			local ok = runSpawnerByType("King Beetle", "Fighting King Beetle", 60, true)
-			if not ok then
-				retryAt.king_beetle = os.clock() + (if isPlayerDead() then 180 else 30)
+
+			if os.clock() < kingBeetleWaitBeesUntil then
+				waitForBeesAfterDeath("King Beetle")
+				return false
 			end
-			return ok
+
+			local console = sessionState.Console
+			if console then
+				console.Status(true, "Going to King Beetle Cave")
+			end
+
+			local root = sessionState.Root
+			if not root or not isInKingBeetleCave(root.Position) then
+				movement.Move(KB_CAVE_CENTER, "King Beetle Cave", nil, true)
+			end
+
+			if isPlayerDead() then
+				waitForBeesAfterDeath("King Beetle")
+				return false
+			end
+			if context.Cancelled then
+				return false
+			end
+
+			root = sessionState.Root
+			if not root or not isInKingBeetleCave(root.Position) then
+				retryAt.king_beetle = os.clock() + 10
+				return false
+			end
+
+			local outcome = fightKingBeetleInCircle(spawnerName, 180)
+			if outcome == "died" then
+				waitForBeesAfterDeath("King Beetle")
+				return false
+			elseif outcome == "killed" then
+				return true
+			elseif outcome == "cancelled" then
+				return false
+			end
+			retryAt.king_beetle = os.clock() + 10
+			return false
 		end)
 
 		tasks.Add("tunnel_bear", function()
@@ -61632,7 +61781,7 @@ do
 			if not checkBabyLoveReady("Tunnel Bear") then
 				return true
 			end
-			local ok = runSpawnerByType("Tunnel Bear", "Fighting Tunnel Bear", 60, false)
+			local ok = runSpawnerByType("Tunnel Bear", "Fighting Tunnel Bear", 60)
 			if not ok then
 				retryAt.tunnel_bear = os.clock() + (if isPlayerDead() then 180 else 30)
 			end
@@ -61701,6 +61850,9 @@ do
 		for _, entry in BOSS_TOGGLES do
 			local function syncBoss()
 				retryAt[entry.Task] = nil
+				if entry.Task == "king_beetle" then
+					kingBeetleWaitBeesUntil = 0
+				end
 				tasks.Cancel(entry.Task, configState[entry.Config] == true, sessionState.Task1, "Cancelled", true)
 			end
 			syncBoss()
