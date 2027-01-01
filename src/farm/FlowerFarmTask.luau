@@ -90,7 +90,6 @@ taskQueue.Add("flower", function(taskContext)
 		end
 	end
 
-	taskContext.Priority = taskQueue.Priorities.precise_avoid
 	waitWhile(function()
 		return not taskContext.Cancelled and not taskContext.Cancelled2
 	end, 0.25)

@@ -147,7 +147,7 @@ local function cancelTask2(name)
 	local task2 = State.Task2
 	local taskPriority = priorities[name]
 
-	if task2 and taskPriority and not context.Avoid and taskPriority < (context.Priority or task2.Priority) then
+	if task2 and taskPriority and taskPriority < (context.Priority or task2.Priority) then
 		context.Cancelled2 = true
 	end
 end

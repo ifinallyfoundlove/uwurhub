@@ -143,7 +143,12 @@ tasks.Add("prio_token", function(task)
 		end
 	end
 
-	return if bestPos and bestId then farmParticle(bestPos, 4, bestTable, bestId, true) else true
+	if bestPos and bestId then
+		farmParticle(bestPos, 4, bestTable, bestId, true)
+		return false
+	end
+
+	return true
 end, { "IgnorePrio" })
 
 tasks.EnabledTasks.prio_token = true

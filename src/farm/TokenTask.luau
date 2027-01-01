@@ -163,9 +163,12 @@ taskManager.Add("token", function(taskArgs)
 		bestGroup, bestTokenId, bestTokenPos, bestDistSq = findBestToken(taskArgs, fieldData, bestDistSq, rootPos, walkSpeed, now)
 	end
 
-	return if bestTokenPos and bestTokenId
-		then farmParticle(bestTokenPos, 4, bestGroup, bestTokenId, true)
-		else true
+	if bestTokenPos and bestTokenId then
+		farmParticle(bestTokenPos, 4, bestGroup, bestTokenId, true)
+		return false
+	end
+
+	return true
 end)
 
 taskManager.EnabledTasks.token = true

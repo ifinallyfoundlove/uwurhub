@@ -1236,7 +1236,7 @@ do
 			local task2 = State.Task2
 			local taskPriority = priorities[name]
 
-			if task2 and taskPriority and not context.Avoid and taskPriority < (context.Priority or task2.Priority) then
+			if task2 and taskPriority and taskPriority < (context.Priority or task2.Priority) then
 				context.Cancelled2 = true
 			end
 		end
@@ -52699,16 +52699,17 @@ do
 
 		local function runFallbackTasks()
 			for _, taskObj in fallbackTasks do
-				if not canRunFarm() or context.Cancelled then
+				if not canRunFarm() or context.Cancelled or context.Cancelled2 then
 					return false
 				end
 
 				if
 					enabledTasks[taskObj.Name]
 					and not (taskObj.SkipConditions and hasSkipCondition(taskObj.SkipConditions))
-					and not runTask(taskObj, true)
 				then
-					return false
+					if not runTask(taskObj, true) or context.Cancelled or context.Cancelled2 then
+						return false
+					end
 				end
 			end
 
@@ -59984,7 +59985,12 @@ do
 				bestDistSq = distSq
 			end
 
-			return if bestPos and bestId then farmParticle(bestPos, 4, tokenLinks, bestId, true) else true
+			if bestPos and bestId then
+				farmParticle(bestPos, 4, tokenLinks, bestId, true)
+				return false
+			end
+
+			return true
 		end, { "IgnoreTokenLink" })
 
 		tasks.EnabledTasks.token_link = true
@@ -60148,7 +60154,12 @@ do
 				end
 			end
 
-			return if bestPos and bestId then farmParticle(bestPos, 4, bestTable, bestId, true) else true
+			if bestPos and bestId then
+				farmParticle(bestPos, 4, bestTable, bestId, true)
+				return false
+			end
+
+			return true
 		end, { "IgnorePrio" })
 
 		tasks.EnabledTasks.prio_token = true
@@ -61035,9 +61046,12 @@ do
 				bestGroup, bestTokenId, bestTokenPos, bestDistSq = findBestToken(taskArgs, fieldData, bestDistSq, rootPos, walkSpeed, now)
 			end
 
-			return if bestTokenPos and bestTokenId
-				then farmParticle(bestTokenPos, 4, bestGroup, bestTokenId, true)
-				else true
+			if bestTokenPos and bestTokenId then
+				farmParticle(bestTokenPos, 4, bestGroup, bestTokenId, true)
+				return false
+			end
+
+			return true
 		end)
 
 		taskManager.EnabledTasks.token = true
@@ -61241,7 +61255,6 @@ do
 				end
 			end
 
-			taskContext.Priority = taskQueue.Priorities.precise_avoid
 			waitWhile(function()
 				return not taskContext.Cancelled and not taskContext.Cancelled2
 			end, 0.25)

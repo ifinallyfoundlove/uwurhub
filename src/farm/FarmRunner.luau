@@ -90,16 +90,17 @@ end
 
 local function runFallbackTasks()
 	for _, taskObj in fallbackTasks do
-		if not canRunFarm() or context.Cancelled then
+		if not canRunFarm() or context.Cancelled or context.Cancelled2 then
 			return false
 		end
 
 		if
 			enabledTasks[taskObj.Name]
 			and not (taskObj.SkipConditions and hasSkipCondition(taskObj.SkipConditions))
-			and not runTask(taskObj, true)
 		then
-			return false
+			if not runTask(taskObj, true) or context.Cancelled or context.Cancelled2 then
+				return false
+			end
 		end
 	end
 

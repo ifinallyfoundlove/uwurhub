@@ -55,7 +55,12 @@ tasks.Add("token_link", function(task)
 		bestDistSq = distSq
 	end
 
-	return if bestPos and bestId then farmParticle(bestPos, 4, tokenLinks, bestId, true) else true
+	if bestPos and bestId then
+		farmParticle(bestPos, 4, tokenLinks, bestId, true)
+		return false
+	end
+
+	return true
 end, { "IgnoreTokenLink" })
 
 tasks.EnabledTasks.token_link = true
