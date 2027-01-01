@@ -1,6 +1,8 @@
--- @module RedCannonTravel: Launches from the Red Cannon and steers/glides to a target position.
+-- @module RedCannonTravel: Launches from the Red Cannon and reliably opens/closes glider to steer to target
 local playerState = Modules.SessionState()
-local waitWhile = Modules.Services().WaitWhile
+local services = Modules.Services()
+local waitWhile = services.WaitWhile
+local preRender = services.RunService.PreRender
 local useToy = Modules.ToyActivator()
 
 local movement = Modules.Movement()
@@ -8,6 +10,26 @@ local horizontalDistanceSquared = movement.HorizontalDistanceSquared
 local isStopped = movement.Stopped
 local moveTowardFor = movement.MoveTowardFor
 local waitUntilLanded = movement.WaitUntilLanded
+
+local function setGliderState(humanoid, root, wantOpen, timeoutSec)
+	local deadline = os.clock() + (timeoutSec or 0.5)
+	while not isStopped(humanoid) and os.clock() < deadline do
+		local isOpen = root:FindFirstChild("SteeringVelocity") ~= nil
+		if isOpen == wantOpen then
+			humanoid.Jump = false
+			return true
+		end
+		humanoid.Jump = false
+		preRender:Wait()
+		if isStopped(humanoid) then
+			return false
+		end
+		humanoid.Jump = true
+		preRender:Wait()
+	end
+	humanoid.Jump = false
+	return (root:FindFirstChild("SteeringVelocity") ~= nil) == wantOpen
+end
 
 return function(targetPos, flightWaitTime, steerDuration)
 	if not useToy("Red Cannon") then
@@ -30,16 +52,14 @@ return function(targetPos, flightWaitTime, steerDuration)
 			return false
 		end
 
-		humanoid.Jump = true
-		humanoid.Jump = false
-		humanoid.Jump = true
-		humanoid.Jump = false
+		setGliderState(humanoid, root, true, 0.6)
 
 		if not moveTowardFor(humanoid, root, targetPos, steerDuration) then
+			setGliderState(humanoid, root, false, 0.3)
 			return false
 		end
 
-		humanoid.Jump = true
+		setGliderState(humanoid, root, false, 0.4)
 	end
 
 	return waitUntilLanded(character, humanoid) and root.Position.Y >= targetPos.Y - 6

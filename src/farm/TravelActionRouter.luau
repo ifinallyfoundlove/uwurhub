@@ -42,7 +42,7 @@ local CANNON_ROUTES = {
 	["Mythic Meteor Shower"] = { Delay = 0.95, Duration = 6 },
 	["Pine Tree Forest"] = { Delay = 0.925, Duration = 5 },
 	["Pineapple Patch"] = { Delay = 1.85, Duration = 3 },
-	["Polar Bear"] = { Delay = 1.2, Duration = 1.4 },
+	["Polar Bear"] = { Delay = 1.35, Duration = 4.0 },
 	["Pumpkin Patch"] = { Delay = 0.95, Duration = 3.5 },
 	["Rose Field"] = { Delay = 0.55, Duration = 3 },
 	["Spider Field"] = { Delay = 0.9, Duration = 0.3 },
