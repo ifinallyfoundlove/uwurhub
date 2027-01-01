@@ -3,10 +3,6 @@
 Modules.DiscordCopyAction()
 Modules.FarmStateBindings()
 Modules.WebhookSender()
-Modules.StubModuleY()
-Modules.StubModuleZ()
-Modules.StubModuleUnderscore()
-Modules.StubModuleAa()
 Modules.VisualSettings()
 Modules.ConfigController()
 

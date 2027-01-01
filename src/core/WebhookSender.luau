@@ -313,6 +313,45 @@ local function buildStatsFields()
 		})
 	end
 
+	if state.webhook_drives then
+		local ok, cache = pcall(gameBridge.Cache)
+		if ok and type(cache) == "table" and type(cache.Eggs) == "table" then
+			local driveNames = { "Red Drive", "Blue Drive", "White Drive", "Glitched Drive" }
+			local lines = {}
+			for _, dName in driveNames do
+				table.insert(lines, `{dName}: {tonumber(cache.Eggs[dName]) or 0}`)
+			end
+			table.insert(embedFields, {
+				name = "Digital Bee Drives",
+				value = table.concat(lines, "\n"),
+				inline = true,
+			})
+		end
+	end
+
+	if state.webhook_beequips then
+		local ok, cache = pcall(gameBridge.Cache)
+		if ok and type(cache) == "table" and type(cache.Beequips) == "table" then
+			local eqCount = if type(cache.Beequips.Equipped) == "table" then #cache.Beequips.Equipped else 0
+			local caseCount = if type(cache.Beequips.Case) == "table" then #cache.Beequips.Case else 0
+			table.insert(embedFields, {
+				name = "Beequips",
+				value = `Equipped: {eqCount} | Case: {caseCount}`,
+				inline = true,
+			})
+		end
+	end
+
+	if state.webhook_dappershop then
+		local ok, cache = pcall(gameBridge.Cache)
+		local lastRefresh = if ok and type(cache) == "table" and type(cache.MiscInfo) == "table" then cache.MiscInfo.LastDapperShopRefresh else nil
+		table.insert(embedFields, {
+			name = "Dapper Bear Shop",
+			value = if lastRefresh then `Last Refresh: {tostring(lastRefresh)}` else "Active",
+			inline = true,
+		})
+	end
+
 	return embedFields
 end
 
@@ -384,6 +423,10 @@ local function sendStickerFoundAlert(stickerName, gainedAmount, totalCount)
 		0x57F287
 	)
 end
+
+onChange("dashboard_copy", function()
+	notifyUser("Dashboard", "External dashboard is disabled in isolated uwurhub mode.")
+end)
 
 onChange("webhook_test", function()
 	task.spawn(function()

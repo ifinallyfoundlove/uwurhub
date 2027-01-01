@@ -392,38 +392,6 @@
     "summary": "Sends Discord webhook notifications, test embeds, and periodic status reports."
   },
   {
-    "id": "Y",
-    "name": "StubModuleY",
-    "path": "src/misc/StubModuleY.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Empty placeholder module returning nil."
-  },
-  {
-    "id": "Z",
-    "name": "StubModuleZ",
-    "path": "src/misc/StubModuleZ.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Empty placeholder module returning nil."
-  },
-  {
-    "id": "_",
-    "name": "StubModuleUnderscore",
-    "path": "src/misc/StubModuleUnderscore.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Empty placeholder module returning nil."
-  },
-  {
-    "id": "aa",
-    "name": "StubModuleAa",
-    "path": "src/misc/StubModuleAa.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Empty placeholder module returning nil."
-  },
-  {
     "id": "ab",
     "name": "UiTheme",
     "path": "src/ui/UiTheme.luau",
@@ -1488,14 +1456,6 @@
     "summary": "Retrieves and invokes the function returned by module a.ai() and returns nil."
   },
   {
-    "id": "ce",
-    "name": "PlaceholderCe",
-    "path": "src/misc/PlaceholderCe.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Empty placeholder module returning nil."
-  },
-  {
     "id": "cf",
     "name": "MemoryMatchSolver",
     "path": "src/game/MemoryMatchSolver.luau",
@@ -1510,86 +1470,6 @@
     "category": "ui",
     "lines": 90,
     "summary": "Registers and enables the \"menus\" background task to trigger NPC dialog handling and Memory Match solving when their respective GUIs are visible."
-  },
-  {
-    "id": "ch",
-    "name": "PlaceholderCh",
-    "path": "src/misc/PlaceholderCh.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Empty placeholder module returning nil."
-  },
-  {
-    "id": "ci",
-    "name": "PlaceholderCi",
-    "path": "src/misc/PlaceholderCi.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Empty placeholder module returning nil."
-  },
-  {
-    "id": "cj",
-    "name": "PlaceholderCj",
-    "path": "src/misc/PlaceholderCj.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Empty placeholder module returning nil."
-  },
-  {
-    "id": "ck",
-    "name": "PlaceholderCk",
-    "path": "src/misc/PlaceholderCk.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Empty placeholder module returning nil."
-  },
-  {
-    "id": "cl",
-    "name": "PlaceholderCl",
-    "path": "src/misc/PlaceholderCl.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Empty placeholder module returning nil."
-  },
-  {
-    "id": "cm",
-    "name": "PlaceholderCm",
-    "path": "src/misc/PlaceholderCm.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Empty placeholder module returning nil."
-  },
-  {
-    "id": "cn",
-    "name": "PlaceholderCn",
-    "path": "src/misc/PlaceholderCn.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Empty placeholder module returning nil."
-  },
-  {
-    "id": "co",
-    "name": "PlaceholderCo",
-    "path": "src/misc/PlaceholderCo.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Unused stub module returning nil."
-  },
-  {
-    "id": "cp",
-    "name": "PlaceholderCp",
-    "path": "src/misc/PlaceholderCp.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Unused stub module returning nil."
-  },
-  {
-    "id": "cq",
-    "name": "PlaceholderCq",
-    "path": "src/misc/PlaceholderCq.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Unused stub module returning nil."
   },
   {
     "id": "cr",
@@ -1614,14 +1494,6 @@
     "category": "farm",
     "lines": 30,
     "summary": "Interrupt task that flags passive aura usage when Scorching Star, Pop Star, or Gummy Star auras are active in the farming field."
-  },
-  {
-    "id": "cu",
-    "name": "PlaceholderCu",
-    "path": "src/misc/PlaceholderCu.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Unused stub module returning nil."
   },
   {
     "id": "cv",
@@ -1672,38 +1544,6 @@
     "summary": "Schedules and executes passive NPC quest starting and claiming when bee count, gate, and event phase requirements are met."
   },
   {
-    "id": "cB",
-    "name": "PlaceholderCB",
-    "path": "src/misc/PlaceholderCB.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Empty placeholder module returning nil."
-  },
-  {
-    "id": "cC",
-    "name": "PlaceholderCC",
-    "path": "src/misc/PlaceholderCC.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Empty placeholder module returning nil."
-  },
-  {
-    "id": "cD",
-    "name": "PlaceholderCD",
-    "path": "src/misc/PlaceholderCD.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Empty placeholder module returning nil."
-  },
-  {
-    "id": "cE",
-    "name": "PlaceholderCE",
-    "path": "src/misc/PlaceholderCE.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Empty placeholder module returning nil."
-  },
-  {
     "id": "cF",
     "name": "WindShrine",
     "path": "src/game/WindShrine.luau",
@@ -1736,46 +1576,6 @@
     "summary": "Schedules and executes passive toy, dispenser, memory match, sticker printer, and wind shrine tasks with failure backoff and config change listeners."
   },
   {
-    "id": "cJ",
-    "name": "EmptyModuleCJ",
-    "path": "src/misc/EmptyModuleCJ.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Empty placeholder module returning nil."
-  },
-  {
-    "id": "cK",
-    "name": "EmptyModuleCK",
-    "path": "src/misc/EmptyModuleCK.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Empty placeholder module returning nil."
-  },
-  {
-    "id": "cL",
-    "name": "EmptyModuleCL",
-    "path": "src/misc/EmptyModuleCL.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Empty placeholder module returning nil."
-  },
-  {
-    "id": "cM",
-    "name": "EmptyModuleCM",
-    "path": "src/misc/EmptyModuleCM.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Empty placeholder module returning nil."
-  },
-  {
-    "id": "cN",
-    "name": "EmptyModuleCN",
-    "path": "src/misc/EmptyModuleCN.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Empty placeholder module returning nil."
-  },
-  {
     "id": "cO",
     "name": "FollowPlayerTask",
     "path": "src/farm/FollowPlayerTask.luau",
@@ -1784,44 +1584,12 @@
     "summary": "Tracks a configured target player's field position and triggers farming in that field while respecting field blacklists and sprinkler-only options."
   },
   {
-    "id": "cP",
-    "name": "EmptyModuleCP",
-    "path": "src/misc/EmptyModuleCP.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Empty placeholder module returning nil."
-  },
-  {
     "id": "cQ",
     "name": "FieldWindsTask",
     "path": "src/game/FieldWindsTask.luau",
     "category": "game",
     "lines": 66,
     "summary": "Evaluates active field wind buffs across allowed fields and switches farming to the field with the highest wind combo and remaining duration."
-  },
-  {
-    "id": "cR",
-    "name": "EmptyModuleCR",
-    "path": "src/misc/EmptyModuleCR.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Empty placeholder module returning nil."
-  },
-  {
-    "id": "cS",
-    "name": "EmptyModuleCS",
-    "path": "src/misc/EmptyModuleCS.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Empty placeholder module returning nil."
-  },
-  {
-    "id": "cT",
-    "name": "EmptyModuleCT",
-    "path": "src/misc/EmptyModuleCT.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Empty placeholder module returning nil."
   },
   {
     "id": "cU",
@@ -1846,14 +1614,6 @@
     "category": "farm",
     "lines": 160,
     "summary": "Registers the quests task to resolve target fields and task flags for active quests and react to quest config changes."
-  },
-  {
-    "id": "cX",
-    "name": "EmptyModule",
-    "path": "src/misc/EmptyModule.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Placeholder no-op module returning nil."
   },
   {
     "id": "cY",
@@ -1944,14 +1704,6 @@
     "summary": "Registers the avoid_aphid farm task that tracks an Aphid in the current field and sets avoidance radius and farming origin around it."
   },
   {
-    "id": "c8",
-    "name": "PlaceholderC8",
-    "path": "src/misc/PlaceholderC8.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Empty placeholder module returning nil."
-  },
-  {
     "id": "c9",
     "name": "PathAvoidanceCheck",
     "path": "src/misc/PathAvoidanceCheck.luau",
@@ -1974,14 +1726,6 @@
     "category": "farm",
     "lines": 70,
     "summary": "Registers the combo farm task that catches Combo Coconuts in the current field while respecting avoidance zones and Coconut Combo stack limits."
-  },
-  {
-    "id": "dc",
-    "name": "PlaceholderDc",
-    "path": "src/misc/PlaceholderDc.luau",
-    "category": "misc",
-    "lines": 2,
-    "summary": "Empty placeholder module returning nil."
   },
   {
     "id": "dd",
@@ -2278,6 +2022,14 @@
     "category": "game",
     "summary": "RBC event listener, bee/upgrade/quest selection, Drive Use, and RBC materials.",
     "lines": 247
+  },
+  {
+    "id": "tRem",
+    "name": "RemainingTasks",
+    "path": "src/game/RemainingTasks.luau",
+    "category": "game",
+    "lines": 279,
+    "summary": "Registers remaining 15 TaskPriorities tasks."
   },
   {
     "id": "dJ",

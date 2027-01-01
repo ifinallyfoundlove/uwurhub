@@ -122,6 +122,28 @@ do
 		localPlayer.PlayerGui.ScreenGui.Enabled = not enabled
 	end)
 
+	local savedAnonTexts = {}
+	onConfigChange("anonymous", function(enabled)
+		if enabled then
+			local hivePlatforms = workspace:FindFirstChild("HivePlatforms")
+			if hivePlatforms then
+				for _, desc in hivePlatforms:GetDescendants() do
+					if desc:IsA("TextLabel") and string.find(desc.Text, localPlayer.Name, 1, true) then
+						savedAnonTexts[desc] = desc.Text
+						desc.Text = desc.Text:gsub(localPlayer.Name, "uwurhub")
+					end
+				end
+			end
+		else
+			for label, original in savedAnonTexts do
+				if label and label.Parent then
+					label.Text = original
+				end
+			end
+			table.clear(savedAnonTexts)
+		end
+	end)
+
 	local afkOverlayGui
 	local afkOverlayThread
 	local overlayStartTime = os.clock()

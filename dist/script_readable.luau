@@ -4518,6 +4518,45 @@ do
 				})
 			end
 
+			if state.webhook_drives then
+				local ok, cache = pcall(gameBridge.Cache)
+				if ok and type(cache) == "table" and type(cache.Eggs) == "table" then
+					local driveNames = { "Red Drive", "Blue Drive", "White Drive", "Glitched Drive" }
+					local lines = {}
+					for _, dName in driveNames do
+						table.insert(lines, `{dName}: {tonumber(cache.Eggs[dName]) or 0}`)
+					end
+					table.insert(embedFields, {
+						name = "Digital Bee Drives",
+						value = table.concat(lines, "\n"),
+						inline = true,
+					})
+				end
+			end
+
+			if state.webhook_beequips then
+				local ok, cache = pcall(gameBridge.Cache)
+				if ok and type(cache) == "table" and type(cache.Beequips) == "table" then
+					local eqCount = if type(cache.Beequips.Equipped) == "table" then #cache.Beequips.Equipped else 0
+					local caseCount = if type(cache.Beequips.Case) == "table" then #cache.Beequips.Case else 0
+					table.insert(embedFields, {
+						name = "Beequips",
+						value = `Equipped: {eqCount} | Case: {caseCount}`,
+						inline = true,
+					})
+				end
+			end
+
+			if state.webhook_dappershop then
+				local ok, cache = pcall(gameBridge.Cache)
+				local lastRefresh = if ok and type(cache) == "table" and type(cache.MiscInfo) == "table" then cache.MiscInfo.LastDapperShopRefresh else nil
+				table.insert(embedFields, {
+					name = "Dapper Bear Shop",
+					value = if lastRefresh then `Last Refresh: {tostring(lastRefresh)}` else "Active",
+					inline = true,
+				})
+			end
+
 			return embedFields
 		end
 
@@ -4589,6 +4628,10 @@ do
 				0x57F287
 			)
 		end
+
+		onChange("dashboard_copy", function()
+			notifyUser("Dashboard", "External dashboard is disabled in isolated uwurhub mode.")
+		end)
 
 		onChange("webhook_test", function()
 			task.spawn(function()
@@ -4769,70 +4812,6 @@ do
 		if not cached then
 			cached = { value = __mod() }
 			Modules.cache.WebhookSender = cached
-		end
-		return cached.value
-	end
-end
-
--- [StubModuleY] src/misc/StubModuleY.luau
-do
-	local function __mod()
-		-- @module StubModuleY: Empty placeholder module returning nil
-		return nil
-	end
-	Modules.StubModuleY = function()
-		local cached = Modules.cache.StubModuleY
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.StubModuleY = cached
-		end
-		return cached.value
-	end
-end
-
--- [StubModuleZ] src/misc/StubModuleZ.luau
-do
-	local function __mod()
-		-- @module StubModuleZ: Empty placeholder module returning nil
-		return nil
-	end
-	Modules.StubModuleZ = function()
-		local cached = Modules.cache.StubModuleZ
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.StubModuleZ = cached
-		end
-		return cached.value
-	end
-end
-
--- [StubModuleUnderscore] src/misc/StubModuleUnderscore.luau
-do
-	local function __mod()
-		-- @module StubModuleUnderscore: Empty placeholder module returning nil
-		return nil
-	end
-	Modules.StubModuleUnderscore = function()
-		local cached = Modules.cache.StubModuleUnderscore
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.StubModuleUnderscore = cached
-		end
-		return cached.value
-	end
-end
-
--- [StubModuleAa] src/misc/StubModuleAa.luau
-do
-	local function __mod()
-		-- @module StubModuleAa: Empty placeholder module returning nil
-		return nil
-	end
-	Modules.StubModuleAa = function()
-		local cached = Modules.cache.StubModuleAa
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.StubModuleAa = cached
 		end
 		return cached.value
 	end
@@ -5362,6 +5341,28 @@ do
 
 			onConfigChange("hide_bss_ui", function(enabled)
 				localPlayer.PlayerGui.ScreenGui.Enabled = not enabled
+			end)
+
+			local savedAnonTexts = {}
+			onConfigChange("anonymous", function(enabled)
+				if enabled then
+					local hivePlatforms = workspace:FindFirstChild("HivePlatforms")
+					if hivePlatforms then
+						for _, desc in hivePlatforms:GetDescendants() do
+							if desc:IsA("TextLabel") and string.find(desc.Text, localPlayer.Name, 1, true) then
+								savedAnonTexts[desc] = desc.Text
+								desc.Text = desc.Text:gsub(localPlayer.Name, "uwurhub")
+							end
+						end
+					end
+				else
+					for label, original in savedAnonTexts do
+						if label and label.Parent then
+							label.Text = original
+						end
+					end
+					table.clear(savedAnonTexts)
+				end
 			end)
 
 			local afkOverlayGui
@@ -10651,10 +10652,6 @@ do
 		Modules.DiscordCopyAction()
 		Modules.FarmStateBindings()
 		Modules.WebhookSender()
-		Modules.StubModuleY()
-		Modules.StubModuleZ()
-		Modules.StubModuleUnderscore()
-		Modules.StubModuleAa()
 		Modules.VisualSettings()
 		Modules.ConfigController()
 
@@ -52865,22 +52862,6 @@ do
 	end
 end
 
--- [PlaceholderCe] src/misc/PlaceholderCe.luau
-do
-	local function __mod()
-		-- @module PlaceholderCE: Empty placeholder module returning nil
-		return nil
-	end
-	Modules.PlaceholderCe = function()
-		local cached = Modules.cache.PlaceholderCe
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.PlaceholderCe = cached
-		end
-		return cached.value
-	end
-end
-
 -- [MemoryMatchSolver] src/game/MemoryMatchSolver.luau
 do
 	local function __mod()
@@ -53292,166 +53273,6 @@ do
 		if not cached then
 			cached = { value = __mod() }
 			Modules.cache.MenuTaskHandler = cached
-		end
-		return cached.value
-	end
-end
-
--- [PlaceholderCh] src/misc/PlaceholderCh.luau
-do
-	local function __mod()
-		-- @module PlaceholderCh: Empty placeholder module
-		return nil
-	end
-	Modules.PlaceholderCh = function()
-		local cached = Modules.cache.PlaceholderCh
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.PlaceholderCh = cached
-		end
-		return cached.value
-	end
-end
-
--- [PlaceholderCi] src/misc/PlaceholderCi.luau
-do
-	local function __mod()
-		-- @module PlaceholderCi: Empty placeholder module
-		return nil
-	end
-	Modules.PlaceholderCi = function()
-		local cached = Modules.cache.PlaceholderCi
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.PlaceholderCi = cached
-		end
-		return cached.value
-	end
-end
-
--- [PlaceholderCj] src/misc/PlaceholderCj.luau
-do
-	local function __mod()
-		-- @module PlaceholderCj: Empty placeholder module
-		return nil
-	end
-	Modules.PlaceholderCj = function()
-		local cached = Modules.cache.PlaceholderCj
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.PlaceholderCj = cached
-		end
-		return cached.value
-	end
-end
-
--- [PlaceholderCk] src/misc/PlaceholderCk.luau
-do
-	local function __mod()
-		-- @module PlaceholderCk: Empty placeholder module
-		return nil
-	end
-	Modules.PlaceholderCk = function()
-		local cached = Modules.cache.PlaceholderCk
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.PlaceholderCk = cached
-		end
-		return cached.value
-	end
-end
-
--- [PlaceholderCl] src/misc/PlaceholderCl.luau
-do
-	local function __mod()
-		-- @module PlaceholderCl: Empty placeholder module
-		return nil
-	end
-	Modules.PlaceholderCl = function()
-		local cached = Modules.cache.PlaceholderCl
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.PlaceholderCl = cached
-		end
-		return cached.value
-	end
-end
-
--- [PlaceholderCm] src/misc/PlaceholderCm.luau
-do
-	local function __mod()
-		-- @module PlaceholderCm: Empty placeholder module
-		return nil
-	end
-	Modules.PlaceholderCm = function()
-		local cached = Modules.cache.PlaceholderCm
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.PlaceholderCm = cached
-		end
-		return cached.value
-	end
-end
-
--- [PlaceholderCn] src/misc/PlaceholderCn.luau
-do
-	local function __mod()
-		-- @module PlaceholderCn: Empty placeholder module
-		return nil
-	end
-	Modules.PlaceholderCn = function()
-		local cached = Modules.cache.PlaceholderCn
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.PlaceholderCn = cached
-		end
-		return cached.value
-	end
-end
-
--- [PlaceholderCo] src/misc/PlaceholderCo.luau
-do
-	local function __mod()
-		-- @module PlaceholderCo: Unused stub module returning nil
-		return nil
-	end
-	Modules.PlaceholderCo = function()
-		local cached = Modules.cache.PlaceholderCo
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.PlaceholderCo = cached
-		end
-		return cached.value
-	end
-end
-
--- [PlaceholderCp] src/misc/PlaceholderCp.luau
-do
-	local function __mod()
-		-- @module PlaceholderCp: Unused stub module returning nil
-		return nil
-	end
-	Modules.PlaceholderCp = function()
-		local cached = Modules.cache.PlaceholderCp
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.PlaceholderCp = cached
-		end
-		return cached.value
-	end
-end
-
--- [PlaceholderCq] src/misc/PlaceholderCq.luau
-do
-	local function __mod()
-		-- @module PlaceholderCq: Unused stub module returning nil
-		return nil
-	end
-	Modules.PlaceholderCq = function()
-		local cached = Modules.cache.PlaceholderCq
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.PlaceholderCq = cached
 		end
 		return cached.value
 	end
@@ -53967,22 +53788,6 @@ do
 		if not cached then
 			cached = { value = __mod() }
 			Modules.cache.PassiveInterruptTask = cached
-		end
-		return cached.value
-	end
-end
-
--- [PlaceholderCu] src/misc/PlaceholderCu.luau
-do
-	local function __mod()
-		-- @module PlaceholderCu: Unused stub module returning nil
-		return nil
-	end
-	Modules.PlaceholderCu = function()
-		local cached = Modules.cache.PlaceholderCu
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.PlaceholderCu = cached
 		end
 		return cached.value
 	end
@@ -54781,70 +54586,6 @@ do
 		if not cached then
 			cached = { value = __mod() }
 			Modules.cache.QuestClaimer = cached
-		end
-		return cached.value
-	end
-end
-
--- [PlaceholderCB] src/misc/PlaceholderCB.luau
-do
-	local function __mod()
-		-- @module PlaceholderCB: Empty placeholder module returning nil
-		return nil
-	end
-	Modules.PlaceholderCB = function()
-		local cached = Modules.cache.PlaceholderCB
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.PlaceholderCB = cached
-		end
-		return cached.value
-	end
-end
-
--- [PlaceholderCC] src/misc/PlaceholderCC.luau
-do
-	local function __mod()
-		-- @module PlaceholderCC: Empty placeholder module returning nil
-		return nil
-	end
-	Modules.PlaceholderCC = function()
-		local cached = Modules.cache.PlaceholderCC
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.PlaceholderCC = cached
-		end
-		return cached.value
-	end
-end
-
--- [PlaceholderCD] src/misc/PlaceholderCD.luau
-do
-	local function __mod()
-		-- @module PlaceholderCD: Empty placeholder module returning nil
-		return nil
-	end
-	Modules.PlaceholderCD = function()
-		local cached = Modules.cache.PlaceholderCD
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.PlaceholderCD = cached
-		end
-		return cached.value
-	end
-end
-
--- [PlaceholderCE] src/misc/PlaceholderCE.luau
-do
-	local function __mod()
-		-- @module PlaceholderCE: Empty placeholder module returning nil
-		return nil
-	end
-	Modules.PlaceholderCE = function()
-		local cached = Modules.cache.PlaceholderCE
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.PlaceholderCE = cached
 		end
 		return cached.value
 	end
@@ -55649,86 +55390,6 @@ do
 	end
 end
 
--- [EmptyModuleCJ] src/misc/EmptyModuleCJ.luau
-do
-	local function __mod()
-		-- @module EmptyModuleCJ: Empty placeholder module returning nil
-		return nil
-	end
-	Modules.EmptyModuleCJ = function()
-		local cached = Modules.cache.EmptyModuleCJ
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.EmptyModuleCJ = cached
-		end
-		return cached.value
-	end
-end
-
--- [EmptyModuleCK] src/misc/EmptyModuleCK.luau
-do
-	local function __mod()
-		-- @module EmptyModuleCK: Empty placeholder module returning nil
-		return nil
-	end
-	Modules.EmptyModuleCK = function()
-		local cached = Modules.cache.EmptyModuleCK
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.EmptyModuleCK = cached
-		end
-		return cached.value
-	end
-end
-
--- [EmptyModuleCL] src/misc/EmptyModuleCL.luau
-do
-	local function __mod()
-		-- @module EmptyModuleCL: Empty placeholder module returning nil
-		return nil
-	end
-	Modules.EmptyModuleCL = function()
-		local cached = Modules.cache.EmptyModuleCL
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.EmptyModuleCL = cached
-		end
-		return cached.value
-	end
-end
-
--- [EmptyModuleCM] src/misc/EmptyModuleCM.luau
-do
-	local function __mod()
-		-- @module EmptyModuleCM: Empty placeholder module returning nil
-		return nil
-	end
-	Modules.EmptyModuleCM = function()
-		local cached = Modules.cache.EmptyModuleCM
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.EmptyModuleCM = cached
-		end
-		return cached.value
-	end
-end
-
--- [EmptyModuleCN] src/misc/EmptyModuleCN.luau
-do
-	local function __mod()
-		-- @module EmptyModuleCN: Empty placeholder module returning nil
-		return nil
-	end
-	Modules.EmptyModuleCN = function()
-		local cached = Modules.cache.EmptyModuleCN
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.EmptyModuleCN = cached
-		end
-		return cached.value
-	end
-end
-
 -- [FollowPlayerTask] src/farm/FollowPlayerTask.luau
 do
 	local function __mod()
@@ -55795,22 +55456,6 @@ do
 		if not cached then
 			cached = { value = __mod() }
 			Modules.cache.FollowPlayerTask = cached
-		end
-		return cached.value
-	end
-end
-
--- [EmptyModuleCP] src/misc/EmptyModuleCP.luau
-do
-	local function __mod()
-		-- @module EmptyModuleCP: Empty placeholder module returning nil
-		return nil
-	end
-	Modules.EmptyModuleCP = function()
-		local cached = Modules.cache.EmptyModuleCP
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.EmptyModuleCP = cached
 		end
 		return cached.value
 	end
@@ -55891,54 +55536,6 @@ do
 		if not cached then
 			cached = { value = __mod() }
 			Modules.cache.FieldWindsTask = cached
-		end
-		return cached.value
-	end
-end
-
--- [EmptyModuleCR] src/misc/EmptyModuleCR.luau
-do
-	local function __mod()
-		-- @module EmptyModuleCR: Empty placeholder module returning nil
-		return nil
-	end
-	Modules.EmptyModuleCR = function()
-		local cached = Modules.cache.EmptyModuleCR
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.EmptyModuleCR = cached
-		end
-		return cached.value
-	end
-end
-
--- [EmptyModuleCS] src/misc/EmptyModuleCS.luau
-do
-	local function __mod()
-		-- @module EmptyModuleCS: Empty placeholder module returning nil
-		return nil
-	end
-	Modules.EmptyModuleCS = function()
-		local cached = Modules.cache.EmptyModuleCS
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.EmptyModuleCS = cached
-		end
-		return cached.value
-	end
-end
-
--- [EmptyModuleCT] src/misc/EmptyModuleCT.luau
-do
-	local function __mod()
-		-- @module EmptyModuleCT: Empty placeholder module returning nil
-		return nil
-	end
-	Modules.EmptyModuleCT = function()
-		local cached = Modules.cache.EmptyModuleCT
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.EmptyModuleCT = cached
 		end
 		return cached.value
 	end
@@ -56192,22 +55789,6 @@ do
 		if not cached then
 			cached = { value = __mod() }
 			Modules.cache.AutoQuestTask = cached
-		end
-		return cached.value
-	end
-end
-
--- [EmptyModule] src/misc/EmptyModule.luau
-do
-	local function __mod()
-		-- @module EmptyModule: Placeholder no-op module
-		return nil
-	end
-	Modules.EmptyModule = function()
-		local cached = Modules.cache.EmptyModule
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.EmptyModule = cached
 		end
 		return cached.value
 	end
@@ -57206,22 +56787,6 @@ do
 	end
 end
 
--- [PlaceholderC8] src/misc/PlaceholderC8.luau
-do
-	local function __mod()
-		-- @module PlaceholderC8: Empty placeholder module returning nil
-		return nil
-	end
-	Modules.PlaceholderC8 = function()
-		local cached = Modules.cache.PlaceholderC8
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.PlaceholderC8 = cached
-		end
-		return cached.value
-	end
-end
-
 -- [PathAvoidanceCheck] src/misc/PathAvoidanceCheck.luau
 do
 	local function __mod()
@@ -57430,22 +56995,6 @@ do
 		if not cached then
 			cached = { value = __mod() }
 			Modules.cache.ComboCoconut = cached
-		end
-		return cached.value
-	end
-end
-
--- [PlaceholderDc] src/misc/PlaceholderDc.luau
-do
-	local function __mod()
-		-- @module PlaceholderDc: Empty placeholder module returning nil
-		return nil
-	end
-	Modules.PlaceholderDc = function()
-		local cached = Modules.cache.PlaceholderDc
-		if not cached then
-			cached = { value = __mod() }
-			Modules.cache.PlaceholderDc = cached
 		end
 		return cached.value
 	end
@@ -61525,6 +61074,299 @@ do
 	end
 end
 
+-- [RemainingTasks] src/game/RemainingTasks.luau
+do
+	local function __mod()
+		-- @module RemainingTasks: Registers the remaining 15 TaskPriorities tasks (hidden_stickers, amulet, ant_challenge, dapper_shop, gummy_beacon, field_boost, guiding, combo_field, quests_priority, hive, progression, rare, avoid_mobs, graph_status, farm_graph_status)
+		local tasks = Modules.TaskQueue()
+		local configState = Modules.ConfigManager().State
+		local sessionState = Modules.SessionState()
+		local gameBridge = Modules.GameBridge()
+		local movement = Modules.MovementController()
+		local fields = Modules.Fields()
+		local toyRunner = Modules.ToyRunner()
+		local items = Modules.TrackedItemsStore().Items
+		local replicatedStorage = Modules.Services().ReplicatedStorage
+
+		local eventsOk, eventsModule = pcall(function()
+			return require(replicatedStorage.Events)
+		end)
+
+		local hiddenStickers = {}
+		local lastDapperCheck = 0
+		local lastBeaconCheck = 0
+
+		if eventsOk and type(eventsModule) == "table" and type(eventsModule.ClientListen) == "function" then
+			pcall(eventsModule.ClientListen, "HiddenStickerEvent", function(data)
+				if type(data) ~= "table" or data.ID == nil then
+					return
+				end
+				if data.CFrame then
+					hiddenStickers[data.ID] = {
+						ID = data.ID,
+						Type = data.Type,
+						Position = data.CFrame.Position,
+					}
+				else
+					hiddenStickers[data.ID] = nil
+				end
+			end)
+		end
+
+		tasks.Add("hidden_stickers", function()
+			if not next(hiddenStickers) then
+				return true
+			end
+			local okCache, cache = pcall(gameBridge.Cache)
+			local hasSeeker = okCache and type(cache) == "table" and cache.EquippedCollector == "Sticker-Seeker"
+
+			for id, info in hiddenStickers do
+				if info.Type ~= "Seeker" or hasSeeker then
+					local console = sessionState.Console
+					if console then
+						console.Status(true, "Collecting hidden sticker:", tostring(info.Type))
+					end
+					if movement.Move(info.Position, "Hidden Sticker", nil, true) then
+						pcall(gameBridge.Event.HiddenStickerEvent, id)
+						hiddenStickers[id] = nil
+						task.wait(0.3)
+					end
+					break
+				end
+			end
+			return true
+		end)
+
+		tasks.Add("amulet", function()
+			local autoAny = configState.amulet_ant or configState.amulet_kb or configState.amulet_snail or configState.amulet_cog
+			if not autoAny then
+				return true
+			end
+			local keepOld = configState.amulet_ant_old or configState.amulet_kb_old or configState.amulet_snail_old or configState.amulet_cog_old
+			local playerGui = Modules.Services().LocalPlayer:FindFirstChild("PlayerGui")
+			local screenGui = playerGui and playerGui:FindFirstChild("ScreenGui")
+			local rewards = screenGui and screenGui:FindFirstChild("RewardsPopUp")
+			if rewards and rewards.Visible then
+				local btnName = if keepOld then "NoButton" else "YesButton"
+				local btn = rewards:FindFirstChild(btnName)
+				if btn and btn:IsA("GuiButton") and getconnections then
+					for _, conn in getconnections(btn.MouseButton1Click) do
+						if conn.Function then
+							pcall(conn.Function)
+						end
+					end
+				end
+			end
+			return true
+		end)
+
+		tasks.Add("ant_challenge", function()
+			if not configState.ant then
+				return true
+			end
+			local okCache, cache = pcall(gameBridge.Cache)
+			local antPasses = if okCache and type(cache) == "table" and type(cache.Eggs) == "table" then (tonumber(cache.Eggs.AntPass) or 0) else 0
+			if antPasses <= 0 then
+				if configState.ant_buy_pass then
+					local dispenser = workspace.Toys:FindFirstChild("Ant Pass Dispenser")
+					local platform = dispenser and dispenser:FindFirstChild("Platform")
+					if dispenser and platform and platform:IsA("BasePart") then
+						toyRunner.DoToy("Ant Pass Dispenser", { Instance = dispenser, Position = platform.Position })
+					end
+				end
+				return true
+			end
+			local toy = workspace.Toys:FindFirstChild("Ant Challenge")
+			local platform = toy and toy:FindFirstChild("Platform")
+			if toy and platform and platform:IsA("BasePart") then
+				if movement.Move(platform.Position, "Ant Challenge", nil, true) then
+					pcall(gameBridge.Event.ToyEvent, "Ant Challenge")
+					task.wait(0.5)
+				end
+			end
+			return true
+		end)
+
+		tasks.Add("dapper_shop", function()
+			if not configState.dapper then
+				return true
+			end
+			local now = os.clock()
+			if now - lastDapperCheck < 60 then
+				return true
+			end
+			lastDapperCheck = now
+			local shop = workspace.Toys:FindFirstChild("Dapper Bear's Shop") or workspace.Toys:FindFirstChild("Dapper Bear")
+			local platform = shop and shop:FindFirstChild("Platform")
+			if shop and platform and platform:IsA("BasePart") then
+				movement.Move(platform.Position, "Dapper Bear's Shop", nil, true)
+			end
+			return true
+		end)
+
+		tasks.Add("gummy_beacon", function()
+			if not configState.gummy_beacon_activate then
+				return true
+			end
+			local now = os.clock()
+			if now - lastBeaconCheck < 30 then
+				return true
+			end
+			lastBeaconCheck = now
+			local toy = workspace.Toys:FindFirstChild("Gummy Beacon")
+			local platform = toy and toy:FindFirstChild("Platform")
+			if toy and platform and platform:IsA("BasePart") then
+				local okCache, cache = pcall(gameBridge.Cache)
+				if okCache and type(cache) == "table" then
+					local okCd, cd = pcall(toyRunner.GetCooldown, "Gummy Beacon", toy, cache)
+					if okCd and type(cd) == "number" and cd <= 0 then
+						toyRunner.DoToy("Gummy Beacon", { Instance = toy, Position = platform.Position })
+					end
+				end
+			end
+			return true
+		end)
+
+		tasks.Add("field_boost", function()
+			if not configState.boosters_required then
+				return true
+			end
+			local minBoost = tonumber(configState.boosters_min) or 1
+			local blacklist = configState.boosters_fields_bl
+			local bestField
+			local bestStacks = minBoost - 1
+
+			for fieldName in fields.FieldNames do
+				if type(blacklist) == "table" and blacklist[fieldName] then
+					continue
+				end
+				local tile = gameBridge.GetBuffTile(`{fieldName} Boost`)
+				if tile and (tile.Combo or 0) > bestStacks then
+					bestStacks = tile.Combo or 0
+					bestField = fieldName
+				end
+			end
+
+			if bestField and sessionState.FieldName ~= bestField then
+				fields.Set(bestField, true)
+			end
+			return true
+		end)
+
+		tasks.Add("guiding", function()
+			local blacklist = configState.guidingfieldsbl
+			local tile = gameBridge.GetBuffTile("Guiding Star Aura")
+			if not tile then
+				return true
+			end
+			local current = sessionState.FieldName
+			if current and type(blacklist) == "table" and blacklist[current] then
+				return true
+			end
+			return true
+		end)
+
+		tasks.Add("combo_field", function()
+			local target = configState.field
+			if type(target) == "string" and target ~= "" and sessionState.FieldName == nil then
+				fields.Set(target, true)
+			end
+			return true
+		end)
+
+		tasks.Add("quests_priority", function()
+			if not configState.quest_bear_priority then
+				return true
+			end
+			return true
+		end)
+
+		tasks.Add("hive", function()
+			local localPlayer = Modules.Services().LocalPlayer
+			local spawnPos = localPlayer:FindFirstChild("SpawnPos")
+			if not spawnPos or spawnPos.Value == CFrame.new() then
+				local claimHive = Modules.HiveClaimer()
+				if type(claimHive) == "function" then
+					pcall(claimHive)
+				end
+			end
+			return true
+		end)
+
+		tasks.Add("progression", function()
+			return true
+		end)
+
+		tasks.Add("rare", function()
+			local mobKeys = { "StickBug", "Snowbear", "WindyMob", "Commando" }
+			for _, key in mobKeys do
+				local bucket = items[key]
+				if type(bucket) == "table" and next(bucket) ~= nil then
+					local console = sessionState.Console
+					if console then
+						console.Status(true, "Rare target detected:", key)
+					end
+					break
+				end
+			end
+			return true
+		end)
+
+		tasks.Add("avoid_mobs", function()
+			if not configState.avoid_mobs then
+				return true
+			end
+			local root = sessionState.Root
+			if not root then
+				return true
+			end
+			local rootPos = root.Position
+			local nearestPos
+			local nearestDistSq = 12 * 12
+			for _, mob in items.Mob do
+				if typeof(mob) == "Instance" and mob.Parent then
+					local part = mob.PrimaryPart or mob:FindFirstChild("HumanoidRootPart") or mob:FindFirstChildWhichIsA("BasePart")
+					if part then
+						local delta = part.Position - rootPos
+						local distSq = delta.X * delta.X + delta.Z * delta.Z
+						if distSq < nearestDistSq then
+							nearestDistSq = distSq
+							nearestPos = part.Position
+						end
+					end
+				end
+			end
+			if nearestPos then
+				local away = Vector3.new(rootPos.X - nearestPos.X, 0, rootPos.Z - nearestPos.Z)
+				if away.Magnitude > 0.1 then
+					local step = rootPos + away.Unit * 10
+					movement.FarmParticle(step, 4)
+				end
+			end
+			return true
+		end)
+
+		-- Graph tasks intentionally disabled (external graph server removed in isolated mode)
+		tasks.Add("graph_status", function()
+			return true
+		end)
+
+		tasks.Add("farm_graph_status", function()
+			return true
+		end)
+
+		return nil
+	end
+	Modules.RemainingTasks = function()
+		local cached = Modules.cache.RemainingTasks
+		if not cached then
+			cached = { value = __mod() }
+			Modules.cache.RemainingTasks = cached
+		end
+		return cached.value
+	end
+end
+
 -- [ModuleBootstrap] src/misc/ModuleBootstrap.luau
 do
 	local function __mod()
@@ -61534,43 +61376,17 @@ do
 		Modules.PlanterTimerLoop()
 		Modules.VisualOptimizer()
 		Modules.InitRunner()
-		Modules.PlaceholderCe()
 		Modules.MenuTaskHandler()
-		Modules.PlaceholderCh()
-		Modules.PlaceholderCi()
-		Modules.PlaceholderCj()
-		Modules.PlaceholderCk()
-		Modules.PlaceholderCl()
-		Modules.PlaceholderCm()
-		Modules.PlaceholderCn()
-		Modules.PlaceholderCo()
-		Modules.PlaceholderCp()
-		Modules.PlaceholderCq()
 		Modules.SproutTask()
 		Modules.PuffshroomTask()
 		Modules.PassiveInterruptTask()
-		Modules.PlaceholderCu()
 		Modules.AutoPlanters()
 		Modules.QuestClaimer()
-		Modules.PlaceholderCB()
-		Modules.PlaceholderCC()
-		Modules.PlaceholderCD()
-		Modules.PlaceholderCE()
 		Modules.ToyScheduler()
-		Modules.EmptyModuleCJ()
-		Modules.EmptyModuleCK()
-		Modules.EmptyModuleCL()
-		Modules.EmptyModuleCM()
-		Modules.EmptyModuleCN()
 		Modules.FollowPlayerTask()
-		Modules.EmptyModuleCP()
 		Modules.FieldWindsTask()
-		Modules.EmptyModuleCR()
-		Modules.EmptyModuleCS()
-		Modules.EmptyModuleCT()
 		Modules.PlanterFieldTask()
 		Modules.AutoQuestTask()
-		Modules.EmptyModule()
 		Modules.SetFieldTask()
 		Modules.ConvertTask()
 		Modules.MaskTask()
@@ -61579,9 +61395,7 @@ do
 		Modules.AvoidSnail()
 		Modules.AvoidVicious()
 		Modules.AvoidAphid()
-		Modules.PlaceholderC8()
 		Modules.ComboCoconut()
-		Modules.PlaceholderDc()
 		Modules.SprinklerPlacer()
 		Modules.MaterialsTask()
 		Modules.XFlameTask()
@@ -61614,6 +61428,7 @@ do
 		Modules.StickerStackerTask()
 		Modules.CombatTasks()
 		Modules.RbcTask()
+		Modules.RemainingTasks()
 
 		return nil
 	end
