@@ -141,27 +141,6 @@ tasks.Add("stump_snail", function()
 	return engageFieldBoss("StumpSnail", "Stump Field", "Training Stump Snail", 180)
 end)
 
-local MOB_TYPES = {
-	{ Config = "ladybug", MonsterType = "Ladybug" },
-	{ Config = "beetle", MonsterType = "Rhino Beetle" },
-	{ Config = "spider", MonsterType = "Spider" },
-	{ Config = "mantis", MonsterType = "Mantis" },
-	{ Config = "scorpion", MonsterType = "Scorpion" },
-	{ Config = "werewolf", MonsterType = "Werewolf" },
-}
-
-tasks.Add("mobs", function()
-	for _, entry in MOB_TYPES do
-		if configState[entry.Config] then
-			local spawnerName = findSpawnerByMonsterType(entry.MonsterType)
-			if spawnerName then
-				return runSpawnerByType(entry.MonsterType, `Hunting {entry.MonsterType}`, 25)
-			end
-		end
-	end
-	return true
-end)
-
 tasks.Add("vicious", function()
 	if not configState.vicious then
 		return true

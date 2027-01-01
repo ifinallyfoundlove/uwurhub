@@ -56,6 +56,8 @@ Modules.NectarCondenserTask()
 Modules.BoostersTask()
 Modules.StickerStackerTask()
 Modules.CombatTasks()
+Modules.AvoidMobsTask()
+Modules.MobsTask()
 Modules.RbcTask()
 Modules.RemainingTasks()
 

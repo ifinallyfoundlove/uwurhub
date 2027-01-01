@@ -10,7 +10,8 @@ local function setHideTextures(enabled)
 		return
 	end
 
-	local honeycomb = localPlayer.Honeycomb.Value
+	local honeycombObj = localPlayer:FindFirstChild("Honeycomb")
+	local honeycomb = if honeycombObj and honeycombObj:IsA("ObjectValue") then honeycombObj.Value else nil
 	local collectibles = workspace:FindFirstChild("Collectibles")
 	local particles = workspace.Particles
 	local planters = workspace.Planters

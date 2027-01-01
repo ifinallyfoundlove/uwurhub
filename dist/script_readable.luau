@@ -5896,38 +5896,42 @@ do
 				end
 			end)
 
-			local savedProperties
-			local savedQualityLevel
-			local savedPollenPopUps
-
 			onConfigChange("hide_main", function(enabled)
+				local saved = _G.uwurhub_snapshot
+
 				if enabled and not connections.Get("hide_main") then
 					local clientCache = gameClient.Cache()
 					local terrain = workspace.Terrain
 
-					savedQualityLevel = settings().Rendering.QualityLevel
+					local popups = clientCache.Settings.PollenPopUps ~= false
+
+					if not saved then
+						_G.uwurhub_snapshot = {
+							Graphics = {
+								[terrain] = {
+									WaterWaveSize = terrain.WaterWaveSize,
+									WaterWaveSpeed = terrain.WaterWaveSpeed,
+									WaterReflectance = terrain.WaterReflectance,
+									WaterTransparency = terrain.WaterTransparency,
+								},
+								[lightingService] = {
+									GlobalShadows = lightingService.GlobalShadows,
+									FogEnd = lightingService.FogEnd,
+									FogStart = lightingService.FogStart,
+									Brightness = lightingService.Brightness,
+								},
+							},
+							Quality = settings().Rendering.QualityLevel,
+							Popups = popups,
+						}
+					end
+
 					settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
 
-					savedPollenPopUps = clientCache.Settings.PollenPopUps ~= false
-					if savedPollenPopUps then
+					if popups then
 						clientCache.Settings.PollenPopUps = false
 						gameClient.Event.PlayerSettingsEvent("PollenPopUps", false)
 					end
-
-					savedProperties = {
-						[terrain] = {
-							WaterWaveSize = terrain.WaterWaveSize,
-							WaterWaveSpeed = terrain.WaterWaveSpeed,
-							WaterReflectance = terrain.WaterReflectance,
-							WaterTransparency = terrain.WaterTransparency,
-						},
-						[lightingService] = {
-							GlobalShadows = lightingService.GlobalShadows,
-							FogEnd = lightingService.FogEnd,
-							FogStart = lightingService.FogStart,
-							Brightness = lightingService.Brightness,
-						},
-					}
 
 					terrain.WaterWaveSize = 0
 					terrain.WaterWaveSpeed = 0
@@ -5945,22 +5949,22 @@ do
 						lightingService.FogStart = math.huge
 						lightingService.Brightness = 0
 					end))
-				elseif not enabled and savedProperties and savedQualityLevel and savedPollenPopUps ~= nil then
+				elseif not enabled and saved then
 					connections.Disconnect("hide_main")
 
-					for targetInstance, props in savedProperties do
+					for targetInstance, props in saved.Graphics do
 						for propName, propValue in props do
 							targetInstance[propName] = propValue
 						end
 					end
 
-					savedProperties = nil
-					settings().Rendering.QualityLevel = savedQualityLevel
+					_G.uwurhub_snapshot = nil
+					settings().Rendering.QualityLevel = saved.Quality
 
 					local clientCache = gameClient.Cache()
-					if clientCache.Settings.PollenPopUps ~= savedPollenPopUps then
-						clientCache.Settings.PollenPopUps = savedPollenPopUps
-						gameClient.Event.PlayerSettingsEvent("PollenPopUps", savedPollenPopUps)
+					if clientCache.Settings.PollenPopUps ~= saved.Popups then
+						clientCache.Settings.PollenPopUps = saved.Popups
+						gameClient.Event.PlayerSettingsEvent("PollenPopUps", saved.Popups)
 					end
 				end
 			end)
@@ -50067,6 +50071,7 @@ do
 		local locations = Modules.ShopLocations()
 
 		local pathfind = Modules.Pathfinder_bO().Pathfind
+		local pathIntersectsAvoid = Modules.PathAvoidanceCheck()
 		local movement = Modules.Movement()
 		local isStopped = movement.Stopped
 
@@ -50270,6 +50275,11 @@ do
 
 						return true
 					end
+				end
+
+				local avoid = if context.AvoidMobs then context.Avoid else nil
+				if avoid and pathIntersectsAvoid(avoid, currentPos, targetPos) then
+					return false
 				end
 
 				wasMoving = true
@@ -52582,32 +52592,7 @@ do
 			end
 
 			planterState.SaveState()
-			fieldUtils.Set(fieldName)
-
-			local lootOptions = {
-				NoFarm = true,
-				LootOnly = true,
-				LootTreats = true,
-				IgnorePrioBuff = true,
-
-				SkipFlower = true,
-				SkipMask = true,
-				SkipMats = true,
-				SkipConvert = true,
-				SkipStatus = true,
-			}
-
-			local itemsInField = fieldItems.Field[fieldName]
-			local lootDeadline = os.clock() + 8
-
-			while not context.Cancelled and os.clock() < lootDeadline do
-				if next(itemsInField.Sticker) or next(itemsInField.ItemToken) then
-					lootDeadline = os.clock() + 2
-				end
-
-				runFarm(lootOptions)
-				heartbeat:Wait()
-			end
+			Modules.LootHelper()(fieldName, 8)
 
 			return true
 		end
@@ -53168,7 +53153,8 @@ do
 				return
 			end
 
-			local honeycomb = localPlayer.Honeycomb.Value
+			local honeycombObj = localPlayer:FindFirstChild("Honeycomb")
+			local honeycomb = if honeycombObj and honeycombObj:IsA("ObjectValue") then honeycombObj.Value else nil
 			local collectibles = workspace:FindFirstChild("Collectibles")
 			local particles = workspace.Particles
 			local planters = workspace.Planters
@@ -55999,7 +55985,9 @@ do
 				local rootPart = if character then character:FindFirstChild("HumanoidRootPart") else nil
 				local detectedField = if rootPart and rootPart:IsA("BasePart") then fieldManager.Find(rootPart.Position) else nil
 
-				if detectedField and detectedField ~= followState.Field and not configState.follow_fields_bl[detectedField] then
+				if not targetPlayer then
+					followState.Field = nil
+				elseif detectedField and detectedField ~= followState.Field and not configState.follow_fields_bl[detectedField] then
 					followState.Field = detectedField
 				end
 			end
@@ -56936,7 +56924,7 @@ do
 		local playerHive
 
 		tasks.Add("convert", function(taskContext, isRbc)
-			if not playerHive then
+			if not playerHive and localPlayer:FindFirstChild("Honeycomb") then
 				playerHive = localPlayer.Honeycomb.Value
 			end
 
@@ -57396,6 +57384,8 @@ end
 do
 	local function __mod()
 		-- @module PathAvoidanceCheck: Checks if a 3D line segment intersects any spherical avoidance zone
+		local context = Modules.SessionState().Context
+
 		return function(avoidMap, startPos, endPos)
 			local startX, startY, startZ = startPos.X, startPos.Y, startPos.Z
 			local segX = endPos.X - startX
@@ -57415,9 +57405,14 @@ do
 					return true
 				end
 
+				local pathRadiusSq = radiusSq
 				local startDistSq = relX * relX + relY * relY + relZ * relZ
 				if startDistSq <= radiusSq then
-					continue
+					local reach = if context.AvoidMobs and typeof(target) ~= "Vector3" then radius - 5 else 0
+					pathRadiusSq = reach * reach
+					if startDistSq <= pathRadiusSq then
+						continue
+					end
 				end
 
 				local dot = relX * segX + relY * segY + relZ * segZ
@@ -57429,7 +57424,7 @@ do
 					local closestY = relY - segY * proj
 					local closestZ = relZ - segZ * proj
 
-					if closestX * closestX + closestY * closestY + closestZ * closestZ < radiusSq then
+					if closestX * closestX + closestY * closestY + closestZ * closestZ < pathRadiusSq then
 						return true
 					end
 				end
@@ -60681,6 +60676,7 @@ do
 
 		local isValidTarget = Modules.OverlapChecker()
 		local isInRange = Modules.WithinRangeXZ()
+		local pathIntersectsAvoid = Modules.PathAvoidanceCheck()
 		local waitWhile = Modules.Services().WaitWhile
 
 		local getAvoidGraph = Modules.FieldNavCache()
@@ -60702,8 +60698,9 @@ do
 			local rootPosition = gameState.Root.Position
 			local sizeX, sizeZ = fieldSize.X, fieldSize.Z
 
-			if taskContext.Avoid then
-				local avoidGraph = getAvoidGraph(fieldPosition, fieldSize, taskContext.Avoid)
+			local avoid = taskContext.Avoid
+			if avoid and not taskContext.AvoidMobs then
+				local avoidGraph = getAvoidGraph(fieldPosition, fieldSize, avoid)
 				local pointIds = avoidGraph.PointIds
 				local pointCount = #pointIds
 
@@ -60742,7 +60739,7 @@ do
 				local maxRangeSq = if maxRange then maxRange * maxRange else math.huge
 
 				local originPos = if maxRange then taskContext.Origin or rootPosition else rootPosition
-				local skipTargetCheck = taskContext.NoFarm or not configState.balloons and not configState.marks
+				local skipTargetCheck = taskContext.NoFarm or avoid or not configState.balloons and not configState.marks
 				local halfSizeX, halfSizeZ = sizeX / 2, sizeZ / 2
 
 				for _ = 1, MAX_ATTEMPTS do
@@ -60754,7 +60751,10 @@ do
 					local distSq = dx * dx + dz * dz
 
 					if distSq > 36 and distSq < maxRangeSq then
-						local targetPos = Vector3.new(targetX, 0, targetZ)
+						local targetPos = Vector3.new(targetX, fieldPosition.Y, targetZ)
+						if avoid and pathIntersectsAvoid(avoid, rootPosition, targetPos) then
+							continue
+						end
 						if skipTargetCheck or isValidTarget(targetPos) then
 							return farmParticle(targetPos, 4)
 						end
@@ -61360,27 +61360,6 @@ do
 			return engageFieldBoss("StumpSnail", "Stump Field", "Training Stump Snail", 180)
 		end)
 
-		local MOB_TYPES = {
-			{ Config = "ladybug", MonsterType = "Ladybug" },
-			{ Config = "beetle", MonsterType = "Rhino Beetle" },
-			{ Config = "spider", MonsterType = "Spider" },
-			{ Config = "mantis", MonsterType = "Mantis" },
-			{ Config = "scorpion", MonsterType = "Scorpion" },
-			{ Config = "werewolf", MonsterType = "Werewolf" },
-		}
-
-		tasks.Add("mobs", function()
-			for _, entry in MOB_TYPES do
-				if configState[entry.Config] then
-					local spawnerName = findSpawnerByMonsterType(entry.MonsterType)
-					if spawnerName then
-						return runSpawnerByType(entry.MonsterType, `Hunting {entry.MonsterType}`, 25)
-					end
-				end
-			end
-			return true
-		end)
-
 		tasks.Add("vicious", function()
 			if not configState.vicious then
 				return true
@@ -61912,40 +61891,6 @@ do
 			return true
 		end)
 
-		tasks.Add("avoid_mobs", function()
-			if not configState.avoid_mobs then
-				return true
-			end
-			local root = sessionState.Root
-			if not root then
-				return true
-			end
-			local rootPos = root.Position
-			local nearestPos
-			local nearestDistSq = 12 * 12
-			for _, mob in items.Mob do
-				if typeof(mob) == "Instance" and mob.Parent then
-					local part = mob.PrimaryPart or mob:FindFirstChild("HumanoidRootPart") or mob:FindFirstChildWhichIsA("BasePart")
-					if part then
-						local delta = part.Position - rootPos
-						local distSq = delta.X * delta.X + delta.Z * delta.Z
-						if distSq < nearestDistSq then
-							nearestDistSq = distSq
-							nearestPos = part.Position
-						end
-					end
-				end
-			end
-			if nearestPos then
-				local away = Vector3.new(rootPos.X - nearestPos.X, 0, rootPos.Z - nearestPos.Z)
-				if away.Magnitude > 0.1 then
-					local step = rootPos + away.Unit * 10
-					movement.FarmParticle(step, 4)
-				end
-			end
-			return true
-		end)
-
 		-- Graph tasks intentionally disabled (external graph server removed in isolated mode)
 		tasks.Add("graph_status", function()
 			return true
@@ -62013,6 +61958,530 @@ do
 	end
 end
 
+-- [MobConstants] src/data/MobConstants.luau
+do
+	local function __mod()
+		-- @module MobConstants: Maps quest monster types to config keys and fields to MonsterSpawners
+		local Settings = {
+			Ladybug = "ladybug",
+			["Rhino Beetle"] = "beetle",
+			Spider = "spider",
+			Mantis = "mantis",
+			Scorpion = "scorpion",
+			Werewolf = "werewolf",
+		}
+
+		local Spawners = {
+			["Mushroom Field"] = { MushroomBush = "ladybug" },
+			["Clover Field"] = { ["Ladybug Bush"] = "ladybug", ["Rhino Bush"] = "beetle" },
+			["Strawberry Field"] = { ["Ladybug Bush 2"] = "ladybug", ["Ladybug Bush 3"] = "ladybug" },
+			["Blue Flower Field"] = { ["Rhino Cave 1"] = "beetle" },
+			["Bamboo Field"] = { ["Rhino Cave 2"] = "beetle", ["Rhino Cave 3"] = "beetle" },
+			["Pineapple Patch"] = { PineappleBeetle = "beetle", PineappleMantis1 = "mantis" },
+			["Pine Tree Forest"] = { ForestMantis1 = "mantis", ForestMantis2 = "mantis" },
+			["Spider Field"] = { ["Spider Cave"] = "spider" },
+			["Rose Field"] = { RoseBush = "scorpion", RoseBush2 = "scorpion" },
+			["Cactus Field"] = { WerewolfCave = "werewolf" },
+		}
+
+		return {
+			Settings = Settings,
+			Spawners = Spawners,
+		}
+	end
+	Modules.MobConstants = function()
+		local cached = Modules.cache.MobConstants
+		if not cached then
+			cached = { value = __mod() }
+			Modules.cache.MobConstants = cached
+		end
+		return cached.value
+	end
+end
+
+-- [LootHelper] src/farm/LootHelper.luau
+do
+	local function __mod()
+		-- @module LootHelper: Reusable field and origin-based loot token collector
+		local context = Modules.SessionState().Context
+		local items = Modules.TrackedItemsStore().Items
+		local heartbeat = Modules.Services().RunService.Heartbeat
+		local fields = Modules.Fields()
+		local isWithinRange = Modules.WithinRangeXZ()
+		local farm = Modules.FarmRunner().Farm
+
+		local baseOptions = {
+			NoFarm = true,
+			LootOnly = true,
+			LootTreats = true,
+			IgnorePrioBuff = true,
+
+			SkipFlower = true,
+			SkipMask = true,
+			SkipMats = true,
+			SkipConvert = true,
+			SkipStatus = true,
+			SkipAvoidMobs = true,
+		}
+
+		local rangeOptions = table.clone(baseOptions)
+		rangeOptions.NoField = true
+		rangeOptions.IgnorePrio = true
+		rangeOptions.IgnoreTokenLink = true
+		rangeOptions.IgnoreHeight = true
+
+		local LOOT_RANGE = 60
+		rangeOptions.Range = LOOT_RANGE
+
+		local function hasNearbyLoot(origin)
+			for _, fieldBucket in items.Field do
+				for _, bucket in { fieldBucket.Sticker, fieldBucket.ItemToken } do
+					for _, pos in bucket do
+						if isWithinRange(pos, origin, LOOT_RANGE) then
+							return true
+						end
+					end
+				end
+			end
+			return false
+		end
+
+		return function(fieldName, waitTime, timeLimit, origins)
+			fields.Set(fieldName)
+			local bucket = items.Field[fieldName]
+			if not bucket then
+				return
+			end
+
+			local options = if origins then rangeOptions else baseOptions
+			rangeOptions.Origin = if origins then origins[1] else nil
+
+			local start = os.clock()
+			local maxTime = start + (timeLimit or math.huge)
+			local endTime = start + waitTime
+
+			while not context.Cancelled and os.clock() < maxTime do
+				local found = false
+
+				if origins then
+					for _, origin in origins do
+						if hasNearbyLoot(origin) then
+							rangeOptions.Origin = origin
+							found = true
+							break
+						end
+					end
+				else
+					found = next(bucket.Sticker) ~= nil or next(bucket.ItemToken) ~= nil
+				end
+
+				if found then
+					endTime = os.clock() + 2
+				elseif os.clock() >= endTime then
+					break
+				end
+
+				farm(options)
+				heartbeat:Wait()
+			end
+		end
+	end
+	Modules.LootHelper = function()
+		local cached = Modules.cache.LootHelper
+		if not cached then
+			cached = { value = __mod() }
+			Modules.cache.LootHelper = cached
+		end
+		return cached.value
+	end
+end
+
+-- [AvoidMobsTask] src/farm/AvoidMobsTask.luau
+do
+	local function __mod()
+		-- @module AvoidMobsTask: Smart mob avoidance radius tracking and lunge jump timing
+		local mobs = Modules.TrackedItemsStore().Items.Mob
+		local walk = Modules.Movement()
+
+		local config = Modules.ConfigManager()
+		local configState = config.State
+
+		local taskQueue = Modules.TaskQueue()
+		local threadManager = Modules.ThreadManager()
+
+		local playerState = Modules.SessionState()
+		local context = playerState.Context
+
+		local services = Modules.Services()
+		local heartbeat = services.RunService.Heartbeat
+		local localPlayer = services.LocalPlayer
+
+		local JUMP_EARLY = 0.6
+		local DEFAULT_ATTACK_DELAY = 3
+		local MANTIS_ATTACK_DELAY = 0.8
+		local AVOID_MARGIN = 11
+		local DEFAULT_ATTACK_RADIUS = 14
+		local CHASE_SECONDS = 3
+
+		local chasedAt = {}
+		local lungeAt = {}
+
+		local function isChasing(mob)
+			local target = mob:FindFirstChild("Target")
+			local value = if target and target:IsA("ObjectValue") then target.Value else nil
+			return value ~= nil and value.Name == localPlayer.Name
+		end
+
+		local function isAiming(mob)
+			local lookAt = mob:FindFirstChild("LookAt")
+			return lookAt ~= nil and lookAt:IsA("ObjectValue") and lookAt.Value ~= nil
+		end
+
+		local function getMobStat(mob, statName, defaultValue)
+			local cfg = mob:FindFirstChild("Config")
+			local stat = if cfg then cfg:FindFirstChild(statName) else nil
+			return if stat and stat:IsA("NumberValue") then stat.Value else defaultValue
+		end
+
+		local function getAttackDelay(mob)
+			local monsterType = mob:FindFirstChild("MonsterType")
+			if monsterType and monsterType:IsA("StringValue") and monsterType.Value == "Mantis" then
+				return MANTIS_ATTACK_DELAY
+			end
+			return getMobStat(mob, "AttackDelay", DEFAULT_ATTACK_DELAY)
+		end
+
+		local function getAvoidMap()
+			local now = os.clock()
+			local startPos = playerState.Root.Position
+			local avoid
+
+			for mob, lastChase in chasedAt do
+				local root = mob:FindFirstChild("HumanoidRootPart")
+				local hum = mob:FindFirstChildOfClass("Humanoid")
+
+				if
+					now - lastChase <= CHASE_SECONDS
+					and root
+					and root:IsA("BasePart")
+					and (root.Position - startPos).Magnitude < 90
+					and not (hum and hum.Health <= 0)
+				then
+					local map = avoid or {}
+					map[root] = getMobStat(mob, "AttackRadius", DEFAULT_ATTACK_RADIUS) + AVOID_MARGIN
+					avoid = map
+				end
+			end
+
+			return avoid
+		end
+
+		local function updateAvoidState()
+			for mob in chasedAt do
+				if not mobs[mob] then
+					chasedAt[mob] = nil
+					lungeAt[mob] = nil
+				end
+			end
+
+			local now = os.clock()
+			local early = localPlayer:GetNetworkPing() + JUMP_EARLY
+			local inAir = walk.InAir(playerState.Character, playerState.Humanoid)
+
+			local shouldJump = false
+			local newChase = false
+
+			for mob in mobs do
+				if not isChasing(mob) then
+					lungeAt[mob] = nil
+					continue
+				end
+
+				newChase = newChase or now - (chasedAt[mob] or 0) > CHASE_SECONDS
+				chasedAt[mob] = now
+
+				local at = lungeAt[mob]
+				if not at and isAiming(mob) then
+					at = now + getAttackDelay(mob)
+				end
+
+				if at and not inAir and now >= at - early then
+					shouldJump = true
+					at = nil
+				end
+
+				lungeAt[mob] = at
+			end
+
+			if shouldJump then
+				walk.Jump()
+			end
+
+			local allGone = context.AvoidMobs and not getAvoidMap()
+			if allGone or newChase and not context.SkipAvoidMobs then
+				taskQueue.Cancel("avoid_mobs", true, playerState.Task2, "Cancelled2")
+			end
+		end
+
+		taskQueue.Add("avoid_mobs", function(taskCtx)
+			local avoid = getAvoidMap()
+			taskCtx.Avoid = avoid
+			taskCtx.AvoidMobs = avoid ~= nil
+			return true
+		end, { "NoField", "SkipAvoidMobs", "Avoid", "Origin" })
+
+		local function refresh()
+			if configState.avoid_mobs then
+				taskQueue.EnabledTasks.avoid_mobs = true
+				threadManager.Add("avoid_mobs", function()
+					while heartbeat:Wait() do
+						if playerState.Active and configState.autofarm and playerState.Humanoid.Health > 0 then
+							updateAvoidState()
+						end
+					end
+				end)
+			else
+				taskQueue.EnabledTasks.avoid_mobs = nil
+				threadManager.Cancel("avoid_mobs")
+				table.clear(chasedAt)
+				table.clear(lungeAt)
+			end
+		end
+
+		config.OnChange("avoid_mobs", refresh)
+		refresh()
+
+		return {
+			GetAvoid = getAvoidMap,
+			IsChasing = isChasing,
+		}
+	end
+	Modules.AvoidMobsTask = function()
+		local cached = Modules.cache.AvoidMobsTask
+		if not cached then
+			cached = { value = __mod() }
+			Modules.cache.AvoidMobsTask = cached
+		end
+		return cached.value
+	end
+end
+
+-- [MobsTask] src/farm/MobsTask.luau
+do
+	local function __mod()
+		-- @module MobsTask: Hunts selected Combat-tab and quest mobs by field with smart avoidance and drop looting
+		local taskQueue = Modules.TaskQueue()
+		local items = Modules.TrackedItemsStore().Items
+		local heartbeat = Modules.Services().RunService.Heartbeat
+
+		local config = Modules.ConfigManager()
+		local configState = config.State
+		local configValues = config.Values
+
+		local playerState = Modules.SessionState()
+		local context = playerState.Context
+
+		local gameBridge = Modules.GameBridge()
+		local fields = Modules.Fields()
+		local questTracker = Modules.QuestTracker()
+
+		local farm = Modules.FarmRunner().Farm
+		local loot = Modules.LootHelper()
+		local avoidMobs = Modules.AvoidMobsTask()
+
+		local mobConstants = Modules.MobConstants()
+		local mobSettings = mobConstants.Settings
+		local mobSpawners = mobConstants.Spawners
+
+		local flowerZones = workspace.FlowerZones
+		local skippedUntil = {}
+		local nextCheck = 0
+
+		local function getEnabledMobs()
+			local enabled = {}
+			for _, settingId in mobSettings do
+				enabled[settingId] = configValues[settingId] == true
+			end
+
+			if configState.quest_enabled and configState.quest_mobs then
+				questTracker.Refresh()
+				for _, quest in questTracker.State.Priority do
+					local settingId = if quest.MonsterType then mobSettings[quest.MonsterType] else nil
+					if settingId then
+						enabled[settingId] = true
+					end
+				end
+			end
+
+			return enabled
+		end
+
+		local function findTargetField()
+			local now = os.clock()
+			local startPos = playerState.Root.Position
+			local enabled = getEnabledMobs()
+			local cache = gameBridge.Cache()
+			local killTimes = if type(cache) == "table" and type(cache.MonsterTimes) == "table" then cache.MonsterTimes else {}
+
+			local nearestField
+			local nearestDistSq = math.huge
+			local nearestSpawners = {}
+
+			for fieldName, spawners in mobSpawners do
+				if not fields.FieldNames[fieldName] then
+					continue
+				end
+
+				local ready = {}
+				for spawnerName, settingId in spawners do
+					if enabled[settingId] and now >= (skippedUntil[spawnerName] or 0) and gameBridge.IsMobReady(spawnerName) then
+						ready[spawnerName] = killTimes[spawnerName] or 0
+					end
+				end
+
+				if next(ready) then
+					local zone = flowerZones:FindFirstChild(fieldName)
+					if zone then
+						local pos = zone.Position
+						local dx = pos.X - startPos.X
+						local dz = pos.Z - startPos.Z
+						local distSq = dx * dx + dz * dz
+						if distSq < nearestDistSq then
+							nearestField = fieldName
+							nearestDistSq = distSq
+							nearestSpawners = ready
+						end
+					end
+				end
+			end
+
+			return nearestField, nearestSpawners
+		end
+
+		local function skipSpawnersFor(spawners, seconds)
+			local endTime = os.clock() + seconds
+			for spawnerName in spawners do
+				skippedUntil[spawnerName] = endTime
+			end
+		end
+
+		taskQueue.Add("mobs", function()
+			if os.clock() < nextCheck then
+				return true
+			end
+			nextCheck = os.clock() + 3
+
+			local fieldName, remaining = findTargetField()
+			if not fieldName then
+				return true
+			end
+
+			local console = playerState.Console
+			if console then
+				console.Status(nil, "Killing mobs in", fieldName)
+			end
+			fields.Set(fieldName)
+
+			local start = os.clock()
+			local lastActive = start
+			local mobRoots = {}
+			local killed = 0
+
+			while next(remaining) and os.clock() - start < 90 do
+				for mob in items.Mob do
+					local root = if avoidMobs.IsChasing(mob) then mob:FindFirstChild("HumanoidRootPart") else nil
+					if root and root:IsA("BasePart") and (root.Position - playerState.Root.Position).Magnitude < 90 then
+						mobRoots[root] = true
+						lastActive = os.clock()
+					end
+				end
+
+				local avoid = avoidMobs.GetAvoid()
+				if fields.Find(playerState.Root.Position) ~= fieldName then
+					lastActive = os.clock()
+				elseif os.clock() - lastActive > 10 then
+					break
+				end
+
+				farm({
+					SkipConvert = true,
+					SkipSprinklers = true,
+					SkipMats = true,
+					Avoid = avoid,
+					AvoidMobs = avoid ~= nil,
+				})
+				heartbeat:Wait()
+
+				if playerState.Humanoid.Health <= 0 then
+					if console then
+						console.Warn("Died while killing mobs in", fieldName)
+					end
+					skipSpawnersFor(remaining, 900)
+					return false
+				elseif context.Cancelled then
+					return false
+				end
+
+				local cache = gameBridge.Cache()
+				local killTimes = if type(cache) == "table" and type(cache.MonsterTimes) == "table" then cache.MonsterTimes else {}
+				for spawnerName, lastKill in remaining do
+					if (killTimes[spawnerName] or 0) ~= lastKill then
+						remaining[spawnerName] = nil
+						killed += 1
+					end
+				end
+			end
+
+			skipSpawnersFor(remaining, 180)
+
+			if killed > 0 then
+				if console then
+					console.Log("Killed", killed, "mobs in", fieldName)
+				end
+				local origins = {}
+				for root in mobRoots do
+					table.insert(origins, root.Position)
+				end
+				if #origins == 0 then
+					table.insert(origins, playerState.Root.Position)
+				end
+				loot(fieldName, 2, 12, origins)
+			else
+				nextCheck = os.clock() + 60
+			end
+
+			return false
+		end, { "Passive" })
+
+		local function refresh()
+			table.clear(skippedUntil)
+			local enabled = configState.quest_enabled and configState.quest_mobs
+			for _, settingId in mobSettings do
+				enabled = enabled or configValues[settingId] == true
+			end
+			nextCheck = 0
+			taskQueue.Cancel("mobs", enabled, playerState.Task1, "Cancelled", true)
+		end
+
+		for _, settingId in mobSettings do
+			config.OnChange(settingId, refresh)
+		end
+		config.OnChange("quest_mobs", refresh)
+		config.OnChange("quest_enabled", refresh)
+
+		refresh()
+		return refresh
+	end
+	Modules.MobsTask = function()
+		local cached = Modules.cache.MobsTask
+		if not cached then
+			cached = { value = __mod() }
+			Modules.cache.MobsTask = cached
+		end
+		return cached.value
+	end
+end
+
 -- [ModuleBootstrap] src/misc/ModuleBootstrap.luau
 do
 	local function __mod()
@@ -62074,6 +62543,8 @@ do
 		Modules.BoostersTask()
 		Modules.StickerStackerTask()
 		Modules.CombatTasks()
+		Modules.AvoidMobsTask()
+		Modules.MobsTask()
 		Modules.RbcTask()
 		Modules.RemainingTasks()
 

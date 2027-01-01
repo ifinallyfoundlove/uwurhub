@@ -233,40 +233,6 @@ tasks.Add("rare", function()
 	return true
 end)
 
-tasks.Add("avoid_mobs", function()
-	if not configState.avoid_mobs then
-		return true
-	end
-	local root = sessionState.Root
-	if not root then
-		return true
-	end
-	local rootPos = root.Position
-	local nearestPos
-	local nearestDistSq = 12 * 12
-	for _, mob in items.Mob do
-		if typeof(mob) == "Instance" and mob.Parent then
-			local part = mob.PrimaryPart or mob:FindFirstChild("HumanoidRootPart") or mob:FindFirstChildWhichIsA("BasePart")
-			if part then
-				local delta = part.Position - rootPos
-				local distSq = delta.X * delta.X + delta.Z * delta.Z
-				if distSq < nearestDistSq then
-					nearestDistSq = distSq
-					nearestPos = part.Position
-				end
-			end
-		end
-	end
-	if nearestPos then
-		local away = Vector3.new(rootPos.X - nearestPos.X, 0, rootPos.Z - nearestPos.Z)
-		if away.Magnitude > 0.1 then
-			local step = rootPos + away.Unit * 10
-			movement.FarmParticle(step, 4)
-		end
-	end
-	return true
-end)
-
 -- Graph tasks intentionally disabled (external graph server removed in isolated mode)
 tasks.Add("graph_status", function()
 	return true

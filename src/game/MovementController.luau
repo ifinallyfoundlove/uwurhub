@@ -14,6 +14,7 @@ local gameBridge = Modules.GameBridge()
 local locations = Modules.ShopLocations()
 
 local pathfind = Modules.Pathfinder_bO().Pathfind
+local pathIntersectsAvoid = Modules.PathAvoidanceCheck()
 local movement = Modules.Movement()
 local isStopped = movement.Stopped
 
@@ -217,6 +218,11 @@ local function farmParticle(
 
 				return true
 			end
+		end
+
+		local avoid = if context.AvoidMobs then context.Avoid else nil
+		if avoid and pathIntersectsAvoid(avoid, currentPos, targetPos) then
+			return false
 		end
 
 		wasMoving = true

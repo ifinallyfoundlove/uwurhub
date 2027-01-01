@@ -17,7 +17,9 @@ taskScheduler.Add("follow", function(taskCtx)
 		local rootPart = if character then character:FindFirstChild("HumanoidRootPart") else nil
 		local detectedField = if rootPart and rootPart:IsA("BasePart") then fieldManager.Find(rootPart.Position) else nil
 
-		if detectedField and detectedField ~= followState.Field and not configState.follow_fields_bl[detectedField] then
+		if not targetPlayer then
+			followState.Field = nil
+		elseif detectedField and detectedField ~= followState.Field and not configState.follow_fields_bl[detectedField] then
 			followState.Field = detectedField
 		end
 	end

@@ -264,38 +264,42 @@ do
 		end
 	end)
 
-	local savedProperties
-	local savedQualityLevel
-	local savedPollenPopUps
-
 	onConfigChange("hide_main", function(enabled)
+		local saved = _G.uwurhub_snapshot
+
 		if enabled and not connections.Get("hide_main") then
 			local clientCache = gameClient.Cache()
 			local terrain = workspace.Terrain
 
-			savedQualityLevel = settings().Rendering.QualityLevel
+			local popups = clientCache.Settings.PollenPopUps ~= false
+
+			if not saved then
+				_G.uwurhub_snapshot = {
+					Graphics = {
+						[terrain] = {
+							WaterWaveSize = terrain.WaterWaveSize,
+							WaterWaveSpeed = terrain.WaterWaveSpeed,
+							WaterReflectance = terrain.WaterReflectance,
+							WaterTransparency = terrain.WaterTransparency,
+						},
+						[lightingService] = {
+							GlobalShadows = lightingService.GlobalShadows,
+							FogEnd = lightingService.FogEnd,
+							FogStart = lightingService.FogStart,
+							Brightness = lightingService.Brightness,
+						},
+					},
+					Quality = settings().Rendering.QualityLevel,
+					Popups = popups,
+				}
+			end
+
 			settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
 
-			savedPollenPopUps = clientCache.Settings.PollenPopUps ~= false
-			if savedPollenPopUps then
+			if popups then
 				clientCache.Settings.PollenPopUps = false
 				gameClient.Event.PlayerSettingsEvent("PollenPopUps", false)
 			end
-
-			savedProperties = {
-				[terrain] = {
-					WaterWaveSize = terrain.WaterWaveSize,
-					WaterWaveSpeed = terrain.WaterWaveSpeed,
-					WaterReflectance = terrain.WaterReflectance,
-					WaterTransparency = terrain.WaterTransparency,
-				},
-				[lightingService] = {
-					GlobalShadows = lightingService.GlobalShadows,
-					FogEnd = lightingService.FogEnd,
-					FogStart = lightingService.FogStart,
-					Brightness = lightingService.Brightness,
-				},
-			}
 
 			terrain.WaterWaveSize = 0
 			terrain.WaterWaveSpeed = 0
@@ -313,22 +317,22 @@ do
 				lightingService.FogStart = math.huge
 				lightingService.Brightness = 0
 			end))
-		elseif not enabled and savedProperties and savedQualityLevel and savedPollenPopUps ~= nil then
+		elseif not enabled and saved then
 			connections.Disconnect("hide_main")
 
-			for targetInstance, props in savedProperties do
+			for targetInstance, props in saved.Graphics do
 				for propName, propValue in props do
 					targetInstance[propName] = propValue
 				end
 			end
 
-			savedProperties = nil
-			settings().Rendering.QualityLevel = savedQualityLevel
+			_G.uwurhub_snapshot = nil
+			settings().Rendering.QualityLevel = saved.Quality
 
 			local clientCache = gameClient.Cache()
-			if clientCache.Settings.PollenPopUps ~= savedPollenPopUps then
-				clientCache.Settings.PollenPopUps = savedPollenPopUps
-				gameClient.Event.PlayerSettingsEvent("PollenPopUps", savedPollenPopUps)
+			if clientCache.Settings.PollenPopUps ~= saved.Popups then
+				clientCache.Settings.PollenPopUps = saved.Popups
+				gameClient.Event.PlayerSettingsEvent("PollenPopUps", saved.Popups)
 			end
 		end
 	end)

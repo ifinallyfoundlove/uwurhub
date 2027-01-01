@@ -2048,6 +2048,38 @@
     "summary": "Runs a background loop every second to update the five UI boss respawn timer labels."
   },
   {
+    "id": "mobConsts",
+    "name": "MobConstants",
+    "path": "src/data/MobConstants.luau",
+    "category": "data",
+    "lines": 28,
+    "summary": "Maps quest monster types to config keys and fields to MonsterSpawners."
+  },
+  {
+    "id": "lootHelper",
+    "name": "LootHelper",
+    "path": "src/farm/LootHelper.luau",
+    "category": "farm",
+    "lines": 82,
+    "summary": "Reusable field and origin-based loot token collector."
+  },
+  {
+    "id": "avoidMobs",
+    "name": "AvoidMobsTask",
+    "path": "src/farm/AvoidMobsTask.luau",
+    "category": "farm",
+    "lines": 157,
+    "summary": "Smart mob avoidance radius tracking and lunge jump timing."
+  },
+  {
+    "id": "mobsTask",
+    "name": "MobsTask",
+    "path": "src/farm/MobsTask.luau",
+    "category": "farm",
+    "lines": 200,
+    "summary": "Hunts selected Combat-tab and quest mobs by field with smart avoidance and drop looting."
+  },
+  {
     "id": "dJ",
     "name": "ModuleBootstrap",
     "path": "src/misc/ModuleBootstrap.luau",

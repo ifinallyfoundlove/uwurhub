@@ -4,6 +4,7 @@ local gameState = Modules.SessionState()
 
 local isValidTarget = Modules.OverlapChecker()
 local isInRange = Modules.WithinRangeXZ()
+local pathIntersectsAvoid = Modules.PathAvoidanceCheck()
 local waitWhile = Modules.Services().WaitWhile
 
 local getAvoidGraph = Modules.FieldNavCache()
@@ -25,8 +26,9 @@ taskQueue.Add("flower", function(taskContext)
 	local rootPosition = gameState.Root.Position
 	local sizeX, sizeZ = fieldSize.X, fieldSize.Z
 
-	if taskContext.Avoid then
-		local avoidGraph = getAvoidGraph(fieldPosition, fieldSize, taskContext.Avoid)
+	local avoid = taskContext.Avoid
+	if avoid and not taskContext.AvoidMobs then
+		local avoidGraph = getAvoidGraph(fieldPosition, fieldSize, avoid)
 		local pointIds = avoidGraph.PointIds
 		local pointCount = #pointIds
 
@@ -65,7 +67,7 @@ taskQueue.Add("flower", function(taskContext)
 		local maxRangeSq = if maxRange then maxRange * maxRange else math.huge
 
 		local originPos = if maxRange then taskContext.Origin or rootPosition else rootPosition
-		local skipTargetCheck = taskContext.NoFarm or not configState.balloons and not configState.marks
+		local skipTargetCheck = taskContext.NoFarm or avoid or not configState.balloons and not configState.marks
 		local halfSizeX, halfSizeZ = sizeX / 2, sizeZ / 2
 
 		for _ = 1, MAX_ATTEMPTS do
@@ -77,7 +79,10 @@ taskQueue.Add("flower", function(taskContext)
 			local distSq = dx * dx + dz * dz
 
 			if distSq > 36 and distSq < maxRangeSq then
-				local targetPos = Vector3.new(targetX, 0, targetZ)
+				local targetPos = Vector3.new(targetX, fieldPosition.Y, targetZ)
+				if avoid and pathIntersectsAvoid(avoid, rootPosition, targetPos) then
+					continue
+				end
 				if skipTargetCheck or isValidTarget(targetPos) then
 					return farmParticle(targetPos, 4)
 				end

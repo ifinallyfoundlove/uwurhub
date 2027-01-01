@@ -135,32 +135,7 @@ local function harvest(planter)
 	end
 
 	planterState.SaveState()
-	fieldUtils.Set(fieldName)
-
-	local lootOptions = {
-		NoFarm = true,
-		LootOnly = true,
-		LootTreats = true,
-		IgnorePrioBuff = true,
-
-		SkipFlower = true,
-		SkipMask = true,
-		SkipMats = true,
-		SkipConvert = true,
-		SkipStatus = true,
-	}
-
-	local itemsInField = fieldItems.Field[fieldName]
-	local lootDeadline = os.clock() + 8
-
-	while not context.Cancelled and os.clock() < lootDeadline do
-		if next(itemsInField.Sticker) or next(itemsInField.ItemToken) then
-			lootDeadline = os.clock() + 2
-		end
-
-		runFarm(lootOptions)
-		heartbeat:Wait()
-	end
+	Modules.LootHelper()(fieldName, 8)
 
 	return true
 end

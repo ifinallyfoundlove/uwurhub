@@ -257,7 +257,7 @@ end
 local playerHive
 
 tasks.Add("convert", function(taskContext, isRbc)
-	if not playerHive then
+	if not playerHive and localPlayer:FindFirstChild("Honeycomb") then
 		playerHive = localPlayer.Honeycomb.Value
 	end
 

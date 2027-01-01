@@ -1,4 +1,6 @@
 -- @module PathAvoidanceCheck: Checks if a 3D line segment intersects any spherical avoidance zone
+local context = Modules.SessionState().Context
+
 return function(avoidMap, startPos, endPos)
 	local startX, startY, startZ = startPos.X, startPos.Y, startPos.Z
 	local segX = endPos.X - startX
@@ -18,9 +20,14 @@ return function(avoidMap, startPos, endPos)
 			return true
 		end
 
+		local pathRadiusSq = radiusSq
 		local startDistSq = relX * relX + relY * relY + relZ * relZ
 		if startDistSq <= radiusSq then
-			continue
+			local reach = if context.AvoidMobs and typeof(target) ~= "Vector3" then radius - 5 else 0
+			pathRadiusSq = reach * reach
+			if startDistSq <= pathRadiusSq then
+				continue
+			end
 		end
 
 		local dot = relX * segX + relY * segY + relZ * segZ
@@ -32,7 +39,7 @@ return function(avoidMap, startPos, endPos)
 			local closestY = relY - segY * proj
 			local closestZ = relZ - segZ * proj
 
-			if closestX * closestX + closestY * closestY + closestZ * closestZ < radiusSq then
+			if closestX * closestX + closestY * closestY + closestZ * closestZ < pathRadiusSq then
 				return true
 			end
 		end
