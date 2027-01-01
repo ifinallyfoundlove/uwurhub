@@ -24,6 +24,43 @@ local JUMP_COOLDOWN = 1.1
 
 local kingBeetleWaitBeesUntil = 0
 
+local function isPlayerDead()
+	local hum = sessionState.Humanoid
+	return not hum or hum.Health <= 0
+end
+
+local function stopMoving()
+	local hum = sessionState.Humanoid
+	if hum then
+		hum:Move(Vector3.zero, false)
+	end
+end
+
+local function getMonsterPosition(monster)
+	if not monster or not monster.Parent then
+		return nil
+	end
+	local primary = monster.PrimaryPart or monster:FindFirstChild("HumanoidRootPart") or monster:FindFirstChildWhichIsA("BasePart")
+	return if primary then primary.Position else nil
+end
+
+local function resolveMonsterInstance(entry)
+	if typeof(entry) == "Instance" then
+		return entry
+	elseif type(entry) == "table" and typeof(entry.Instance) == "Instance" then
+		return entry.Instance
+	end
+	return nil
+end
+
+local function isMobAlive(monster)
+	if not monster or not monster.Parent then
+		return false
+	end
+	local hum = monster:FindFirstChildOfClass("Humanoid")
+	return not hum or hum.Health > 0
+end
+
 local function isInKingBeetleCave(pos)
 	return pos.X >= 155 and pos.X <= 245 and pos.Z >= 135 and pos.Z <= 225 and pos.Y < 16
 end
@@ -79,18 +116,6 @@ local function waitForBeesAfterDeath(label)
 	return sessionState.Active and configState.king_beetle and not isPlayerDead()
 end
 
-local function isPlayerDead()
-	local hum = sessionState.Humanoid
-	return not hum or hum.Health <= 0
-end
-
-local function stopMoving()
-	local hum = sessionState.Humanoid
-	if hum then
-		hum:Move(Vector3.zero, false)
-	end
-end
-
 local function clearBabyLovePrio()
 	if items.TaskPrioTokens then
 		items.TaskPrioTokens["Baby Love"] = nil
@@ -119,31 +144,6 @@ local function checkBabyLoveReady(bossLabel)
 		clearBabyLovePrio()
 	end
 	return false
-end
-
-local function getMonsterPosition(monster)
-	if not monster or not monster.Parent then
-		return nil
-	end
-	local primary = monster.PrimaryPart or monster:FindFirstChild("HumanoidRootPart") or monster:FindFirstChildWhichIsA("BasePart")
-	return if primary then primary.Position else nil
-end
-
-local function resolveMonsterInstance(entry)
-	if typeof(entry) == "Instance" then
-		return entry
-	elseif type(entry) == "table" and typeof(entry.Instance) == "Instance" then
-		return entry.Instance
-	end
-	return nil
-end
-
-local function isMobAlive(monster)
-	if not monster or not monster.Parent then
-		return false
-	end
-	local hum = monster:FindFirstChildOfClass("Humanoid")
-	return not hum or hum.Health > 0
 end
 
 local function engageFieldBoss(bossKey, fieldName, statusLabel, maxWaitSec)
