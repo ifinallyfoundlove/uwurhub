@@ -51613,6 +51613,31 @@ do
 		local hookList = hooks.List
 		local trackedItems = hooks.Items
 
+		local lobPathOk, lobPathModule = pcall(function()
+			return require(Modules.Services().ReplicatedStorage.LobPath)
+		end)
+
+		local function predictLobLanding(flight, radius, walls, wallBounces)
+			local current = flight
+			local totalTime = 0
+			local remainingWalls = if type(wallBounces) == "number" and wallBounces >= 1 then math.floor(wallBounces) else 0
+
+			if lobPathOk and type(lobPathModule) == "table" and type(walls) == "table" and remainingWalls > 0 then
+				for _ = 1, math.min(remainingWalls, 4) do
+					local wallAge = lobPathModule.WallAge(current, walls, radius)
+					if not wallAge or wallAge <= 0 or wallAge >= current.TimeFloor then
+						break
+					end
+					local hitPos, hitVel = lobPathModule.Reflect(current, wallAge, walls, radius)
+					totalTime += wallAge
+					current = lobPathModule.MakeFrom(hitPos, hitVel, current.Gravity, current.FloorY, current.TopY)
+				end
+			end
+
+			totalTime += current.TimeFloor
+			return Vector3.new(current.GoalX, current.TopY, current.GoalZ), totalTime
+		end
+
 		local puffshroomFilter = Modules.PuffshroomFilter()
 		local enabledTasks = taskManager.EnabledTasks
 		local cancelTask1 = taskManager.CancelTask1
@@ -51718,21 +51743,72 @@ do
 				if payload.Caught then
 					lobs[payload.Caught] = nil
 				elseif payload.Bounce then
-					if payload.ID ~= nil then
-						lobs[payload.ID] = nil
+					local existing = lobs[payload.Bounce]
+					if
+						state.lobs
+						and existing
+						and lobPathOk
+						and type(lobPathModule) == "table"
+						and typeof(payload.Pos) == "Vector3"
+						and typeof(payload.Velocity) == "Vector3"
+						and type(payload.Gravity) == "number"
+					then
+						local serverNow = workspace:GetServerTimeNow()
+						local startTime = if type(payload.StartTime) == "number" then payload.StartTime else serverNow
+						local floorY = if type(payload.FloorY) == "number" then payload.FloorY else existing.FloorY
+						local topY = if type(payload.TopY) == "number" then payload.TopY else existing.TopY
+						local walls = if type(payload.Walls) == "table" then payload.Walls else existing.Walls
+						local wallBounces = if type(payload.WallBounces) == "number" then payload.WallBounces else existing.WallBounces
+						local flight = lobPathModule.MakeFrom(payload.Pos, payload.Velocity, payload.Gravity, floorY, topY)
+						local landPos, totalFlight = predictLobLanding(flight, existing.Radius, walls, wallBounces)
+						local remaining = startTime + totalFlight - serverNow
+
+						if remaining > 0.05 then
+							existing.Pos = landPos
+							existing.End = clock() + remaining
+							existing.FloorY = floorY
+							existing.TopY = topY
+							existing.Walls = walls
+							existing.WallBounces = wallBounces
+							existing.Field = nil
+							enabledTasks.lobs = true
+							cancelTask2("lobs")
+						else
+							lobs[payload.Bounce] = nil
+						end
+					else
+						lobs[payload.Bounce] = nil
 					end
 				elseif state.lobs and payload.ID ~= nil and typeof(payload.Start) == "Vector3" and typeof(payload.Goal) == "Vector3" then
 					local serverNow = workspace:GetServerTimeNow()
 					local startTime = if type(payload.StartTime) == "number" then payload.StartTime else serverNow
 					local flightTime = if type(payload.FlightTime) == "number" then payload.FlightTime else 2
-					local remaining = startTime + flightTime + 0.15 - serverNow
+					local floorY = if type(payload.FloorY) == "number" then payload.FloorY else (payload.Start.Y - 3)
+					local topY = if type(payload.TopY) == "number" then payload.TopY else floorY
+					local diameter = if type(payload.Size) == "number" and payload.Size > 0 then payload.Size else (if lobPathOk and lobPathModule.BALL_DIAMETER then lobPathModule.BALL_DIAMETER else 3.85)
+					local radius = diameter * 0.5
+					local landPos = payload.Goal
+					local totalFlight = flightTime
 
+					if lobPathOk and type(lobPathModule) == "table" and type(lobPathModule.Make) == "function" then
+						local okFlight, flight = pcall(lobPathModule.Make, payload.Start, payload.Goal, floorY, topY, payload.PeakHeight, flightTime)
+						if okFlight and type(flight) == "table" then
+							landPos, totalFlight = predictLobLanding(flight, radius, payload.Walls, payload.WallBounces)
+						end
+					end
+
+					local remaining = startTime + totalFlight - serverNow
 					if remaining > 0.05 then
 						lobs[payload.ID] = {
 							End = clock() + remaining,
 							Icon = payload.Icon,
 							IconColor = payload.IconColor,
-							Pos = payload.Goal,
+							Pos = landPos,
+							FloorY = floorY,
+							TopY = topY,
+							Radius = radius,
+							Walls = payload.Walls,
+							WallBounces = payload.WallBounces,
 						}
 
 						enabledTasks.lobs = true
