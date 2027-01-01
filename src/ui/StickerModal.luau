@@ -1,6 +1,7 @@
 -- @module StickerModal: Searchable and filterable modal grid for selecting stacker or discard stickers
 local Config = Modules.ConfigManager()
-local StickerTypes = Modules.GameBridge().StickerTypes
+local GameBridge = Modules.GameBridge()
+local StickerTypes = GameBridge.StickerTypes
 
 local Theme = Modules.UiTheme()
 local createModal = Modules.SearchModal()
@@ -118,13 +119,21 @@ return function(uiContext, mode)
 		end
 
 		local query = string.lower(searchBox.Text)
+		local okCache, cache = pcall(GameBridge.Cache)
+		local stack = if okCache and type(cache) == "table" and type(cache.Stickers) == "table" then cache.Stickers.Stack else nil
+		local stacked = if type(stack) == "table" and type(stack.IDs) == "table" then stack.IDs else {}
 
 		for _, entry in stickerEntries do
 			local isEnabled = selectedMap[entry.Name] == true
 			local matchesSearch = string.find(entry.SearchName, query, 1, true) ~= nil
 
 			local isVisible = matchesSearch
-				and (selectedFilter == "All" or selectedFilter == "Enabled" and isEnabled or selectedFilter == "Disabled" and not isEnabled)
+				and (
+					selectedFilter == "All"
+					or selectedFilter == "Enabled" and isEnabled
+					or selectedFilter == "Disabled" and not isEnabled
+					or selectedFilter == "Not Stacked" and entry.Buff ~= nil and not table.find(stacked, entry.ID)
+				)
 
 			entry.Check.Visible = isEnabled
 			entry.Button.Visible = isVisible
@@ -134,7 +143,12 @@ return function(uiContext, mode)
 	modalCounter += 1
 	local filterId = `sticker_modal_filter_{modalCounter}`
 
-	createDropdown(box, "Filter", filterId, { "All", "Enabled", "Disabled" }, selectedFilter, function(_, value)
+	local filters = { "All", "Enabled", "Disabled" }
+	if isStacker then
+		table.insert(filters, "Not Stacked")
+	end
+
+	createDropdown(box, "Filter", filterId, filters, selectedFilter, function(_, value)
 		if type(value) == "string" then
 			selectedFilter = value
 			box.CanvasPosition = Vector2.zero
@@ -184,6 +198,7 @@ return function(uiContext, mode)
 			Name = stickerName,
 			SearchName = string.lower(stickerName),
 			Buff = stickerInfo.StackBuffDesc,
+			ID = stickerInfo.ID,
 		}
 
 		stickerEntries[stickerName] = entry

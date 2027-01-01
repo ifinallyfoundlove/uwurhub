@@ -10,6 +10,7 @@ local clientCall = require(events).ClientCall
 
 local clientStatCache = require(replicatedStorage.ClientStatCache)
 local statToolsModule = require(replicatedStorage.StatTools)
+local statModifiersModule = require(replicatedStorage.StatModifiers)
 
 local buffTileModule = require(replicatedStorage.Gui.TileDisplay.BuffTile)
 local clientMonsterTools = require(replicatedStorage.ClientMonsterTools)
@@ -18,6 +19,10 @@ local isBeesmas = services.ReplicatedFirst.IsBeesmas.Value
 
 local cameraTools = require(replicatedStorage.CameraTools)
 local newLocalFlyingEntity = require(replicatedStorage.LocalFlyingEntity).new
+
+local stickerModule = require(replicatedStorage.Stickers.StickerTypes)
+local stickerStackModule = require(replicatedStorage.StickerStack)
+local stickerStackMachine = require(replicatedStorage.StickerStack.StickerStackMachine)
 
 local localAnimation = replicatedStorage.LocalAnimation
 local localBees = require(localAnimation.LocalBees)
@@ -171,6 +176,24 @@ local function getPlanters()
 	return debug.getupvalue(checkForNearbyHarvestablePlanters, 1)
 end
 
+local function getStackCooldown(data)
+	local mods = secureCall(statModifiersModule.GetModsBySource, replicatedStorage.StatModifiers, data, stickerStackModule.BUFF_NAME)
+	local boost = if type(mods) == "table" then mods[1] else nil
+	return if boost then math.max(0, boost.Dur - (workspace:GetServerTimeNow() - boost.Start)) else 0
+end
+
+local function getStackStickers(data)
+	return secureCall(stickerStackModule.GetDonatableStickerFiles, replicatedStorage.StickerStack, data)
+end
+
+local function getStickerType(file)
+	return secureCall(stickerModule.GetByID, replicatedStorage.Stickers.StickerTypes, file.TypeID)
+end
+
+local function listenToStack()
+	secureCall(stickerStackMachine.InitListeners, replicatedStorage.StickerStack.StickerStackMachine)
+end
+
 local function createLocalFlyingEntity(arg1, arg2, arg3, arg4)
 	return secureCall(newLocalFlyingEntity, replicatedStorage.LocalFlyingEntity, arg1, arg2, arg3, arg4)
 end
@@ -209,7 +232,12 @@ return {
 	MemoryMatchManager = require(replicatedStorage.MemoryMatchManager).SetActiveGame,
 	MemoryMatchGameTypes = require(replicatedStorage.MemoryMatchGameTypes),
 
-	StickerTypes = debug.getupvalue(require(replicatedStorage.Stickers.StickerTypes).GetTypes, 1),
+	StickerTypes = debug.getupvalue(stickerModule.GetTypes, 1),
+	STACK_TICKET_COST = stickerStackModule.BOOST_TICKET_COST,
+	GetStackCooldown = getStackCooldown,
+	GetStackStickers = getStackStickers,
+	GetStickerType = getStickerType,
+	ListenToStack = listenToStack,
 	HiddenStickers = (function()
 		local ok, list = pcall(function()
 			return debug.getupvalue(require(replicatedStorage.Stickers.HiddenStickers).ClientInit, 1)

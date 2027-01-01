@@ -170,6 +170,7 @@ do
 
 		local clientStatCache = require(replicatedStorage.ClientStatCache)
 		local statToolsModule = require(replicatedStorage.StatTools)
+		local statModifiersModule = require(replicatedStorage.StatModifiers)
 
 		local buffTileModule = require(replicatedStorage.Gui.TileDisplay.BuffTile)
 		local clientMonsterTools = require(replicatedStorage.ClientMonsterTools)
@@ -178,6 +179,10 @@ do
 
 		local cameraTools = require(replicatedStorage.CameraTools)
 		local newLocalFlyingEntity = require(replicatedStorage.LocalFlyingEntity).new
+
+		local stickerModule = require(replicatedStorage.Stickers.StickerTypes)
+		local stickerStackModule = require(replicatedStorage.StickerStack)
+		local stickerStackMachine = require(replicatedStorage.StickerStack.StickerStackMachine)
 
 		local localAnimation = replicatedStorage.LocalAnimation
 		local localBees = require(localAnimation.LocalBees)
@@ -331,6 +336,24 @@ do
 			return debug.getupvalue(checkForNearbyHarvestablePlanters, 1)
 		end
 
+		local function getStackCooldown(data)
+			local mods = secureCall(statModifiersModule.GetModsBySource, replicatedStorage.StatModifiers, data, stickerStackModule.BUFF_NAME)
+			local boost = if type(mods) == "table" then mods[1] else nil
+			return if boost then math.max(0, boost.Dur - (workspace:GetServerTimeNow() - boost.Start)) else 0
+		end
+
+		local function getStackStickers(data)
+			return secureCall(stickerStackModule.GetDonatableStickerFiles, replicatedStorage.StickerStack, data)
+		end
+
+		local function getStickerType(file)
+			return secureCall(stickerModule.GetByID, replicatedStorage.Stickers.StickerTypes, file.TypeID)
+		end
+
+		local function listenToStack()
+			secureCall(stickerStackMachine.InitListeners, replicatedStorage.StickerStack.StickerStackMachine)
+		end
+
 		local function createLocalFlyingEntity(arg1, arg2, arg3, arg4)
 			return secureCall(newLocalFlyingEntity, replicatedStorage.LocalFlyingEntity, arg1, arg2, arg3, arg4)
 		end
@@ -369,7 +392,12 @@ do
 			MemoryMatchManager = require(replicatedStorage.MemoryMatchManager).SetActiveGame,
 			MemoryMatchGameTypes = require(replicatedStorage.MemoryMatchGameTypes),
 
-			StickerTypes = debug.getupvalue(require(replicatedStorage.Stickers.StickerTypes).GetTypes, 1),
+			StickerTypes = debug.getupvalue(stickerModule.GetTypes, 1),
+			STACK_TICKET_COST = stickerStackModule.BOOST_TICKET_COST,
+			GetStackCooldown = getStackCooldown,
+			GetStackStickers = getStackStickers,
+			GetStickerType = getStickerType,
+			ListenToStack = listenToStack,
 			HiddenStickers = (function()
 				local ok, list = pcall(function()
 					return debug.getupvalue(require(replicatedStorage.Stickers.HiddenStickers).ClientInit, 1)
@@ -10060,7 +10088,8 @@ do
 	local function __mod()
 		-- @module StickerModal: Searchable and filterable modal grid for selecting stacker or discard stickers
 		local Config = Modules.ConfigManager()
-		local StickerTypes = Modules.GameBridge().StickerTypes
+		local GameBridge = Modules.GameBridge()
+		local StickerTypes = GameBridge.StickerTypes
 
 		local Theme = Modules.UiTheme()
 		local createModal = Modules.SearchModal()
@@ -10178,13 +10207,21 @@ do
 				end
 
 				local query = string.lower(searchBox.Text)
+				local okCache, cache = pcall(GameBridge.Cache)
+				local stack = if okCache and type(cache) == "table" and type(cache.Stickers) == "table" then cache.Stickers.Stack else nil
+				local stacked = if type(stack) == "table" and type(stack.IDs) == "table" then stack.IDs else {}
 
 				for _, entry in stickerEntries do
 					local isEnabled = selectedMap[entry.Name] == true
 					local matchesSearch = string.find(entry.SearchName, query, 1, true) ~= nil
 
 					local isVisible = matchesSearch
-						and (selectedFilter == "All" or selectedFilter == "Enabled" and isEnabled or selectedFilter == "Disabled" and not isEnabled)
+						and (
+							selectedFilter == "All"
+							or selectedFilter == "Enabled" and isEnabled
+							or selectedFilter == "Disabled" and not isEnabled
+							or selectedFilter == "Not Stacked" and entry.Buff ~= nil and not table.find(stacked, entry.ID)
+						)
 
 					entry.Check.Visible = isEnabled
 					entry.Button.Visible = isVisible
@@ -10194,7 +10231,12 @@ do
 			modalCounter += 1
 			local filterId = `sticker_modal_filter_{modalCounter}`
 
-			createDropdown(box, "Filter", filterId, { "All", "Enabled", "Disabled" }, selectedFilter, function(_, value)
+			local filters = { "All", "Enabled", "Disabled" }
+			if isStacker then
+				table.insert(filters, "Not Stacked")
+			end
+
+			createDropdown(box, "Filter", filterId, filters, selectedFilter, function(_, value)
 				if type(value) == "string" then
 					selectedFilter = value
 					box.CanvasPosition = Vector2.zero
@@ -10244,6 +10286,7 @@ do
 					Name = stickerName,
 					SearchName = string.lower(stickerName),
 					Buff = stickerInfo.StackBuffDesc,
+					ID = stickerInfo.ID,
 				}
 
 				stickerEntries[stickerName] = entry
@@ -61668,23 +61711,29 @@ end
 -- [StickerStackerTask] src/game/StickerStackerTask.luau
 do
 	local function __mod()
-		-- @module StickerStackerTask: Automates Sticker Stack activation (sticker or 25 tickets) and optional unplaced sticker discard
+		-- @module StickerStackerTask: Automates Sticker Stack activation (sticker or tickets, RBC-aware) and optional unplaced sticker discard
 		local tasks = Modules.TaskQueue()
 		local config = Modules.ConfigManager()
 		local configState = config.State
 		local sessionState = Modules.SessionState()
+		local context = sessionState.Context
 		local gameBridge = Modules.GameBridge()
 		local movement = Modules.MovementController()
-		local replicatedStorage = Modules.Services().ReplicatedStorage
+		local services = Modules.Services()
+		local localPlayer = services.LocalPlayer
+		local waitWhile = services.WaitWhile
+		local replicatedStorage = services.ReplicatedStorage
 
-		local stackOk, stickerStack = pcall(function()
-			return require(replicatedStorage.StickerStack)
-		end)
 		local fileOk, stickerFile = pcall(function()
 			return require(replicatedStorage.Stickers.StickerFile)
 		end)
 
-		local lastAttempt = 0
+		local CHECK_INTERVAL = 5
+		local RETRY_COOLDOWN = 60
+
+		local nextCheck = 0
+		local nextUse = 0
+		local lastDiscardAt = 0
 
 		local function toStickerFile(entry)
 			if type(entry) ~= "table" then
@@ -61703,9 +61752,10 @@ do
 		end
 
 		local function processAutoDiscard(cache)
-			if not configState.stacker_discard then
+			if not configState.stacker_discard or os.clock() - lastDiscardAt < 20 then
 				return
 			end
+			lastDiscardAt = os.clock()
 			local discardList = configState.discard_stickers
 			if type(discardList) ~= "table" or next(discardList) == nil then
 				return
@@ -61732,7 +61782,39 @@ do
 			end
 		end
 
-		local function runStacker()
+		local function isStickerAllowed(sticker)
+			return sticker.CosmeticType == "Sticker"
+				and not string.find(sticker.Name, "Star Sign", 1, true)
+				and configState.stacker_stickers[sticker.Name] == true
+		end
+
+		local function getOffering(data)
+			if type(configState.stacker_stickers) == "table" and next(configState.stacker_stickers) ~= nil then
+				local okList, files = pcall(gameBridge.GetStackStickers, data)
+				if okList and type(files) == "table" then
+					for _, file in files do
+						local okType, sticker = pcall(gameBridge.GetStickerType, file)
+						if okType and sticker and isStickerAllowed(sticker) and not file:IsPlaced() then
+							return file, sticker.Name
+						end
+					end
+				end
+			end
+
+			local ticketCost = gameBridge.STACK_TICKET_COST or 25
+			if configState.stacker_tickets and type(data.Eggs) == "table" and (tonumber(data.Eggs.Ticket) or 0) >= ticketCost then
+				return "Tickets", `{ticketCost} tickets`
+			end
+
+			return nil, nil
+		end
+
+		local function isUsable(toy)
+			local ok, _text, _color, disabled = pcall(gameBridge.Button, "Toys", true, localPlayer, toy)
+			return ok and not disabled
+		end
+
+		local function runStacker(taskCtx)
 			local inRbc = sessionState.RbcActive == true
 			local rbcRound = tonumber(sessionState.RbcRound) or 0
 			local allowStackNormal = configState.stacker == true and not configState.rbc_stacker_rbc
@@ -61742,86 +61824,90 @@ do
 				return true
 			end
 
+			local okCache, data = pcall(gameBridge.Cache)
+			if not okCache or type(data) ~= "table" then
+				return true
+			end
+
+			processAutoDiscard(data)
+			if not canStack then
+				return true
+			end
+
 			local now = os.clock()
-			if now - lastAttempt < 20 then
+			if now < nextCheck or now < nextUse then
 				return true
 			end
 
-			local okCache, cache = pcall(gameBridge.Cache)
-			if not okCache or type(cache) ~= "table" or type(cache.Stickers) ~= "table" then
-				return true
-			end
-
-			lastAttempt = now
-			processAutoDiscard(cache)
-
-			if not canStack or not stackOk or type(stickerStack) ~= "table" then
-				return true
-			end
-
-			local okCd, offCd = pcall(stickerStack.IsOffCooldown, cache)
-			if not okCd or not offCd then
-				return true
-			end
-
-			local selected = configState.stacker_stickers
-			local targetArg
-
-			if type(selected) == "table" and next(selected) ~= nil then
-				local okList, donatables = pcall(stickerStack.GetDonatableStickerFiles, cache)
-				if okList and type(donatables) == "table" then
-					for _, sf in donatables do
-						local okName, typeName = pcall(sf.GetTypeName, sf)
-						if okName and typeName and selected[typeName] then
-							targetArg = sf
-							break
-						end
-					end
-				end
-			end
-
-			if not targetArg and configState.stacker_tickets then
-				local tickets = cache.Eggs and tonumber(cache.Eggs.Ticket) or 0
-				if tickets >= (stickerStack.BOOST_TICKET_COST or 25) then
-					targetArg = "Tickets"
-				end
-			end
-
-			if not targetArg then
+			local okCd, cooldown = pcall(gameBridge.GetStackCooldown, data)
+			cooldown = if okCd and type(cooldown) == "number" then cooldown else 0
+			nextCheck = now + math.max(cooldown, CHECK_INTERVAL)
+			if cooldown > 0 then
 				return true
 			end
 
 			local toy = workspace.Toys:FindFirstChild("Sticker Stack")
 			local platform = toy and toy:FindFirstChild("Platform")
-			if not (platform and platform:IsA("BasePart")) and toy then
-				local stackModel = toy:FindFirstChild("StackModel")
-				platform = if stackModel then stackModel:FindFirstChildWhichIsA("BasePart") else toy:FindFirstChildWhichIsA("BasePart")
+			if not toy or not platform or not platform:IsA("BasePart") or not isUsable(toy) then
+				return true
 			end
-			if not (platform and platform:IsA("BasePart")) then
+
+			local planned, plannedName = getOffering(data)
+			if not planned then
 				return true
 			end
 
 			local console = sessionState.Console
 			if console then
-				console.Status(true, "Activating Sticker Stack", if type(targetArg) == "string" then "(Tickets)" else "")
+				console.Status(nil, "Doing Sticker Stacker", `({plannedName})`)
 			end
-			if not movement.Move(platform.Position, "Sticker Stack", nil, true) then
+
+			if not movement.Move(platform.Position, "Sticker Stacker") then
+				if not (taskCtx and taskCtx.Cancelled) and not context.Cancelled then
+					nextCheck = os.clock() + RETRY_COOLDOWN
+					if console then
+						console.Warn("Failed to reach the Sticker Stacker")
+					end
+				end
 				return false
 			end
 
-			pcall(gameBridge.Event.StickerStackActivate, targetArg)
-			task.wait(0.5)
-			return true
+			local okFresh, freshData = pcall(gameBridge.Cache)
+			local offering = if okFresh and type(freshData) == "table" then getOffering(freshData) else nil
+			if not offering or not isUsable(toy) then
+				return true
+			end
+
+			nextUse = os.clock() + RETRY_COOLDOWN
+			pcall(gameBridge.ListenToStack)
+			pcall(gameBridge.Event.StickerStackActivate, offering)
+
+			local activated = waitWhile(function()
+				if context.Cancelled then
+					return false
+				end
+				local okC, c = pcall(gameBridge.GetStackCooldown, gameBridge.Cache())
+				return okC and type(c) == "number" and c <= 0
+			end, 10)
+
+			if not activated and console then
+				console.Warn("Sticker Stack boost did not start, retrying in", RETRY_COOLDOWN, "seconds")
+			end
+
+			return not context.Cancelled and not (taskCtx and taskCtx.Cancelled)
 		end
 
-		tasks.Add("stacker", runStacker)
+		tasks.Add("stacker", runStacker, { "Passive" })
 
 		local function syncStacker()
+			nextCheck = 0
 			local enabled = configState.stacker == true or configState.rbc_stacker == true or configState.stacker_discard == true
 			tasks.Cancel("stacker", enabled, sessionState.Task1, "Cancelled", true)
 		end
 		syncStacker()
 		config.OnChange("stacker", syncStacker)
+		config.OnChange("stacker_tickets", syncStacker)
+		config.OnChange("stacker_stickers", syncStacker)
 		config.OnChange("rbc_stacker", syncStacker)
 		config.OnChange("rbc_stacker_rbc", syncStacker)
 		config.OnChange("stacker_discard", syncStacker)
