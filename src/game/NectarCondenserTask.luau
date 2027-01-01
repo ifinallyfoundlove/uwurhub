@@ -1,6 +1,7 @@
 -- @module NectarCondenserTask: Condenses full nectar buffs (>= 12h) into vials via NectarCondenser remote
 local tasks = Modules.TaskQueue()
-local configState = Modules.ConfigManager().State
+local config = Modules.ConfigManager()
+local configState = config.State
 local sessionState = Modules.SessionState()
 local gameBridge = Modules.GameBridge()
 local movement = Modules.MovementController()
@@ -73,5 +74,11 @@ tasks.Add("nectar_condenser", function()
 	task.wait(0.5)
 	return true
 end)
+
+local function syncCondenser()
+	tasks.Cancel("nectar_condenser", configState.condenser == true, sessionState.Task1, "Cancelled", true)
+end
+syncCondenser()
+config.OnChange("condenser", syncCondenser)
 
 return nil

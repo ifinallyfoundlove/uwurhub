@@ -1,6 +1,7 @@
 -- @module BadgesTask: Auto-claims collectible badges via Badges.GetSetData and BadgeEvent
 local tasks = Modules.TaskQueue()
-local configState = Modules.ConfigManager().State
+local config = Modules.ConfigManager()
+local configState = config.State
 local sessionState = Modules.SessionState()
 local gameBridge = Modules.GameBridge()
 local replicatedStorage = Modules.Services().ReplicatedStorage
@@ -46,5 +47,11 @@ tasks.Add("badges", function()
 
 	return true
 end)
+
+local function syncBadges()
+	tasks.Cancel("badges", configState.badges_claim == true, sessionState.Task1, "Cancelled", true)
+end
+syncBadges()
+config.OnChange("badges_claim", syncBadges)
 
 return nil

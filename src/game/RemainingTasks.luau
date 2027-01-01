@@ -1,6 +1,7 @@
 -- @module RemainingTasks: Registers the remaining 15 TaskPriorities tasks (hidden_stickers, amulet, ant_challenge, dapper_shop, gummy_beacon, field_boost, guiding, combo_field, quests_priority, hive, progression, rare, avoid_mobs, graph_status, farm_graph_status)
 local tasks = Modules.TaskQueue()
-local configState = Modules.ConfigManager().State
+local config = Modules.ConfigManager()
+local configState = config.State
 local sessionState = Modules.SessionState()
 local gameBridge = Modules.GameBridge()
 local movement = Modules.MovementController()
@@ -28,8 +29,12 @@ if eventsOk and type(eventsModule) == "table" and type(eventsModule.ClientListen
 				Type = data.Type,
 				Position = data.CFrame.Position,
 			}
+			tasks.EnabledTasks.hidden_stickers = true
 		else
 			hiddenStickers[data.ID] = nil
+			if not next(hiddenStickers) then
+				tasks.EnabledTasks.hidden_stickers = nil
+			end
 		end
 	end)
 end
@@ -241,5 +246,31 @@ end)
 tasks.Add("farm_graph_status", function()
 	return true
 end)
+
+local function syncAmulet()
+	local enabled = configState.amulet_ant == true
+		or configState.amulet_kb == true
+		or configState.amulet_snail == true
+		or configState.amulet_cog == true
+	tasks.Cancel("amulet", enabled, sessionState.Task1, "Cancelled", true)
+end
+syncAmulet()
+for _, key in { "amulet_ant", "amulet_kb", "amulet_snail", "amulet_cog" } do
+	config.OnChange(key, syncAmulet)
+end
+
+local function bindSimpleToggle(taskName, configKey)
+	local function sync()
+		tasks.Cancel(taskName, configState[configKey] == true, sessionState.Task1, "Cancelled", true)
+	end
+	sync()
+	config.OnChange(configKey, sync)
+end
+
+bindSimpleToggle("ant_challenge", "ant")
+bindSimpleToggle("dapper_shop", "dapper")
+bindSimpleToggle("gummy_beacon", "gummy_beacon_activate")
+bindSimpleToggle("field_boost", "boosters_required")
+tasks.EnabledTasks.hive = true
 
 return nil

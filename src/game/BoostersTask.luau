@@ -1,6 +1,8 @@
 -- @module BoostersTask: Activates allowed field boosters using existing ToyRunner movement and cooldown checks
 local tasks = Modules.TaskQueue()
-local configState = Modules.ConfigManager().State
+local config = Modules.ConfigManager()
+local configState = config.State
+local sessionState = Modules.SessionState()
 local gameBridge = Modules.GameBridge()
 local toyRunner = Modules.ToyRunner()
 
@@ -53,5 +55,11 @@ tasks.Add("boosters", function()
 
 	return true
 end)
+
+local function syncBoosters()
+	tasks.Cancel("boosters", configState.boosters_enabled == true, sessionState.Task1, "Cancelled", true)
+end
+syncBoosters()
+config.OnChange("boosters_enabled", syncBoosters)
 
 return nil

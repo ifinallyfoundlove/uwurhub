@@ -244,4 +244,12 @@ tasks.Add("rbc", function()
 	return "farm"
 end)
 
+local function syncRbc()
+	local enabled = configState.rbc_enabled == true
+	tasks.Cancel("rbc_start", enabled, sessionState.Task1, "Cancelled", true)
+	tasks.Cancel("rbc", enabled, sessionState.Task1, "Cancelled", true)
+end
+syncRbc()
+config.OnChange("rbc_enabled", syncRbc)
+
 return nil

@@ -60941,7 +60941,8 @@ do
 	local function __mod()
 		-- @module BadgesTask: Auto-claims collectible badges via Badges.GetSetData and BadgeEvent
 		local tasks = Modules.TaskQueue()
-		local configState = Modules.ConfigManager().State
+		local config = Modules.ConfigManager()
+		local configState = config.State
 		local sessionState = Modules.SessionState()
 		local gameBridge = Modules.GameBridge()
 		local replicatedStorage = Modules.Services().ReplicatedStorage
@@ -60988,6 +60989,12 @@ do
 			return true
 		end)
 
+		local function syncBadges()
+			tasks.Cancel("badges", configState.badges_claim == true, sessionState.Task1, "Cancelled", true)
+		end
+		syncBadges()
+		config.OnChange("badges_claim", syncBadges)
+
 		return nil
 	end
 	Modules.BadgesTask = function()
@@ -61005,7 +61012,8 @@ do
 	local function __mod()
 		-- @module NectarCondenserTask: Condenses full nectar buffs (>= 12h) into vials via NectarCondenser remote
 		local tasks = Modules.TaskQueue()
-		local configState = Modules.ConfigManager().State
+		local config = Modules.ConfigManager()
+		local configState = config.State
 		local sessionState = Modules.SessionState()
 		local gameBridge = Modules.GameBridge()
 		local movement = Modules.MovementController()
@@ -61079,6 +61087,12 @@ do
 			return true
 		end)
 
+		local function syncCondenser()
+			tasks.Cancel("nectar_condenser", configState.condenser == true, sessionState.Task1, "Cancelled", true)
+		end
+		syncCondenser()
+		config.OnChange("condenser", syncCondenser)
+
 		return nil
 	end
 	Modules.NectarCondenserTask = function()
@@ -61096,7 +61110,9 @@ do
 	local function __mod()
 		-- @module BoostersTask: Activates allowed field boosters using existing ToyRunner movement and cooldown checks
 		local tasks = Modules.TaskQueue()
-		local configState = Modules.ConfigManager().State
+		local config = Modules.ConfigManager()
+		local configState = config.State
+		local sessionState = Modules.SessionState()
 		local gameBridge = Modules.GameBridge()
 		local toyRunner = Modules.ToyRunner()
 
@@ -61150,6 +61166,12 @@ do
 			return true
 		end)
 
+		local function syncBoosters()
+			tasks.Cancel("boosters", configState.boosters_enabled == true, sessionState.Task1, "Cancelled", true)
+		end
+		syncBoosters()
+		config.OnChange("boosters_enabled", syncBoosters)
+
 		return nil
 	end
 	Modules.BoostersTask = function()
@@ -61167,7 +61189,8 @@ do
 	local function __mod()
 		-- @module StickerStackerTask: Automates Sticker Stack activation (sticker or 25 tickets) and optional unplaced sticker discard
 		local tasks = Modules.TaskQueue()
-		local configState = Modules.ConfigManager().State
+		local config = Modules.ConfigManager()
+		local configState = config.State
 		local sessionState = Modules.SessionState()
 		local gameBridge = Modules.GameBridge()
 		local movement = Modules.MovementController()
@@ -61299,6 +61322,14 @@ do
 			return true
 		end)
 
+		local function syncStacker()
+			local enabled = configState.stacker == true or configState.stacker_discard == true
+			tasks.Cancel("stacker", enabled, sessionState.Task1, "Cancelled", true)
+		end
+		syncStacker()
+		config.OnChange("stacker", syncStacker)
+		config.OnChange("stacker_discard", syncStacker)
+
 		return nil
 	end
 	Modules.StickerStackerTask = function()
@@ -61316,12 +61347,15 @@ do
 	local function __mod()
 		-- @module CombatTasks: Registers boss and mob combat tasks using walking MovementController (no Tween/WalkSpeed writes)
 		local tasks = Modules.TaskQueue()
-		local configState = Modules.ConfigManager().State
+		local config = Modules.ConfigManager()
+		local configState = config.State
 		local sessionState = Modules.SessionState()
 		local gameBridge = Modules.GameBridge()
 		local movement = Modules.MovementController()
 		local fields = Modules.Fields()
 		local items = Modules.TrackedItemsStore().Items
+
+		local retryAt = {}
 
 		local function getMonsterPosition(monster)
 			if not monster or not monster.Parent then
@@ -61423,38 +61457,70 @@ do
 		end
 
 		tasks.Add("crab", function()
-			if not configState.crab or not isMobAlive(items.CocoCrab) then
+			if not configState.crab or os.clock() < (retryAt.crab or 0) then
 				return true
 			end
-			return engageFieldBoss("CocoCrab", "Coconut Field", "Fighting Coconut Crab", 300)
+			if not isMobAlive(items.CocoCrab) then
+				local okReady, ready = pcall(gameBridge.IsMobReady, "CoconutCrab")
+				if not okReady or not ready then
+					return true
+				end
+			end
+			local ok = engageFieldBoss("CocoCrab", "Coconut Field", "Fighting Coconut Crab", 300)
+			if not ok then
+				retryAt.crab = os.clock() + 30
+			end
+			return ok
 		end)
 
 		tasks.Add("king_beetle", function()
-			if not configState.king_beetle then
+			if not configState.king_beetle or os.clock() < (retryAt.king_beetle or 0) then
 				return true
 			end
-			return runSpawnerByType("King Beetle", "Fighting King Beetle", 45)
+			local ok = runSpawnerByType("King Beetle", "Fighting King Beetle", 45)
+			if not ok then
+				retryAt.king_beetle = os.clock() + 30
+			end
+			return ok
 		end)
 
 		tasks.Add("tunnel_bear", function()
-			if not configState.tunnel_bear then
+			if not configState.tunnel_bear or os.clock() < (retryAt.tunnel_bear or 0) then
 				return true
 			end
-			return runSpawnerByType("Tunnel Bear", "Fighting Tunnel Bear", 60)
+			local ok = runSpawnerByType("Tunnel Bear", "Fighting Tunnel Bear", 60)
+			if not ok then
+				retryAt.tunnel_bear = os.clock() + 30
+			end
+			return ok
 		end)
 
 		tasks.Add("mondo", function()
-			if not configState.mondo or not isMobAlive(items.Mondo) then
+			if not configState.mondo or not isMobAlive(items.Mondo) or os.clock() < (retryAt.mondo or 0) then
 				return true
 			end
-			return engageFieldBoss("Mondo", "Mountain Top Field", "Fighting Mondo Chick", 240)
+			local ok = engageFieldBoss("Mondo", "Mountain Top Field", "Fighting Mondo Chick", 240)
+			if not ok then
+				retryAt.mondo = os.clock() + 30
+			end
+			return ok
 		end)
 
 		tasks.Add("stump_snail", function()
-			if not configState.snail or not isMobAlive(items.StumpSnail) then
+			if not configState.snail or os.clock() < (retryAt.stump_snail or 0) then
 				return true
 			end
-			return engageFieldBoss("StumpSnail", "Stump Field", "Training Stump Snail", 180)
+			if not isMobAlive(items.StumpSnail) then
+				local okReady, ready = pcall(gameBridge.IsMobReady, "StumpSnail")
+				if not okReady or not ready then
+					return true
+				end
+			end
+			local ok = engageFieldBoss("StumpSnail", "Stump Field", "Training Stump Snail", 180)
+			if not ok then
+				retryAt.stump_snail = os.clock() + 30
+			end
+			return ok
 		end)
 
 		tasks.Add("vicious", function()
@@ -61475,6 +61541,28 @@ do
 				return engageFieldBoss("Vicious", fieldName, "Fighting Vicious Bee", 180)
 			end
 			return true
+		end)
+
+		local BOSS_TOGGLES = {
+			{ Config = "crab", Task = "crab" },
+			{ Config = "king_beetle", Task = "king_beetle" },
+			{ Config = "tunnel_bear", Task = "tunnel_bear" },
+			{ Config = "mondo", Task = "mondo" },
+			{ Config = "snail", Task = "stump_snail" },
+		}
+
+		for _, entry in BOSS_TOGGLES do
+			local function syncBoss()
+				retryAt[entry.Task] = nil
+				tasks.Cancel(entry.Task, configState[entry.Config] == true, sessionState.Task1, "Cancelled", true)
+			end
+			syncBoss()
+			config.OnChange(entry.Config, syncBoss)
+		end
+
+		config.OnChange("vicious", function(enabled)
+			local hasVicious = resolveMonsterInstance(items.Vicious) ~= nil
+			tasks.Cancel("vicious", enabled == true and hasVicious, sessionState.Task1, "Cancelled", true)
 		end)
 
 		return nil
@@ -61738,6 +61826,14 @@ do
 			return "farm"
 		end)
 
+		local function syncRbc()
+			local enabled = configState.rbc_enabled == true
+			tasks.Cancel("rbc_start", enabled, sessionState.Task1, "Cancelled", true)
+			tasks.Cancel("rbc", enabled, sessionState.Task1, "Cancelled", true)
+		end
+		syncRbc()
+		config.OnChange("rbc_enabled", syncRbc)
+
 		return nil
 	end
 	Modules.RbcTask = function()
@@ -61755,7 +61851,8 @@ do
 	local function __mod()
 		-- @module RemainingTasks: Registers the remaining 15 TaskPriorities tasks (hidden_stickers, amulet, ant_challenge, dapper_shop, gummy_beacon, field_boost, guiding, combo_field, quests_priority, hive, progression, rare, avoid_mobs, graph_status, farm_graph_status)
 		local tasks = Modules.TaskQueue()
-		local configState = Modules.ConfigManager().State
+		local config = Modules.ConfigManager()
+		local configState = config.State
 		local sessionState = Modules.SessionState()
 		local gameBridge = Modules.GameBridge()
 		local movement = Modules.MovementController()
@@ -61783,8 +61880,12 @@ do
 						Type = data.Type,
 						Position = data.CFrame.Position,
 					}
+					tasks.EnabledTasks.hidden_stickers = true
 				else
 					hiddenStickers[data.ID] = nil
+					if not next(hiddenStickers) then
+						tasks.EnabledTasks.hidden_stickers = nil
+					end
 				end
 			end)
 		end
@@ -61996,6 +62097,32 @@ do
 		tasks.Add("farm_graph_status", function()
 			return true
 		end)
+
+		local function syncAmulet()
+			local enabled = configState.amulet_ant == true
+				or configState.amulet_kb == true
+				or configState.amulet_snail == true
+				or configState.amulet_cog == true
+			tasks.Cancel("amulet", enabled, sessionState.Task1, "Cancelled", true)
+		end
+		syncAmulet()
+		for _, key in { "amulet_ant", "amulet_kb", "amulet_snail", "amulet_cog" } do
+			config.OnChange(key, syncAmulet)
+		end
+
+		local function bindSimpleToggle(taskName, configKey)
+			local function sync()
+				tasks.Cancel(taskName, configState[configKey] == true, sessionState.Task1, "Cancelled", true)
+			end
+			sync()
+			config.OnChange(configKey, sync)
+		end
+
+		bindSimpleToggle("ant_challenge", "ant")
+		bindSimpleToggle("dapper_shop", "dapper")
+		bindSimpleToggle("gummy_beacon", "gummy_beacon_activate")
+		bindSimpleToggle("field_boost", "boosters_required")
+		tasks.EnabledTasks.hive = true
 
 		return nil
 	end

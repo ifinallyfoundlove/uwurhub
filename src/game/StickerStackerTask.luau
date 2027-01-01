@@ -1,6 +1,7 @@
 -- @module StickerStackerTask: Automates Sticker Stack activation (sticker or 25 tickets) and optional unplaced sticker discard
 local tasks = Modules.TaskQueue()
-local configState = Modules.ConfigManager().State
+local config = Modules.ConfigManager()
+local configState = config.State
 local sessionState = Modules.SessionState()
 local gameBridge = Modules.GameBridge()
 local movement = Modules.MovementController()
@@ -131,5 +132,13 @@ tasks.Add("stacker", function()
 	task.wait(0.5)
 	return true
 end)
+
+local function syncStacker()
+	local enabled = configState.stacker == true or configState.stacker_discard == true
+	tasks.Cancel("stacker", enabled, sessionState.Task1, "Cancelled", true)
+end
+syncStacker()
+config.OnChange("stacker", syncStacker)
+config.OnChange("stacker_discard", syncStacker)
 
 return nil

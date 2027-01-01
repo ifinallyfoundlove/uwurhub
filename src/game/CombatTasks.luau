@@ -1,11 +1,14 @@
 -- @module CombatTasks: Registers boss and mob combat tasks using walking MovementController (no Tween/WalkSpeed writes)
 local tasks = Modules.TaskQueue()
-local configState = Modules.ConfigManager().State
+local config = Modules.ConfigManager()
+local configState = config.State
 local sessionState = Modules.SessionState()
 local gameBridge = Modules.GameBridge()
 local movement = Modules.MovementController()
 local fields = Modules.Fields()
 local items = Modules.TrackedItemsStore().Items
+
+local retryAt = {}
 
 local function getMonsterPosition(monster)
 	if not monster or not monster.Parent then
@@ -107,38 +110,70 @@ local function runSpawnerByType(monsterTypeName, statusLabel, maxWaitSec)
 end
 
 tasks.Add("crab", function()
-	if not configState.crab or not isMobAlive(items.CocoCrab) then
+	if not configState.crab or os.clock() < (retryAt.crab or 0) then
 		return true
 	end
-	return engageFieldBoss("CocoCrab", "Coconut Field", "Fighting Coconut Crab", 300)
+	if not isMobAlive(items.CocoCrab) then
+		local okReady, ready = pcall(gameBridge.IsMobReady, "CoconutCrab")
+		if not okReady or not ready then
+			return true
+		end
+	end
+	local ok = engageFieldBoss("CocoCrab", "Coconut Field", "Fighting Coconut Crab", 300)
+	if not ok then
+		retryAt.crab = os.clock() + 30
+	end
+	return ok
 end)
 
 tasks.Add("king_beetle", function()
-	if not configState.king_beetle then
+	if not configState.king_beetle or os.clock() < (retryAt.king_beetle or 0) then
 		return true
 	end
-	return runSpawnerByType("King Beetle", "Fighting King Beetle", 45)
+	local ok = runSpawnerByType("King Beetle", "Fighting King Beetle", 45)
+	if not ok then
+		retryAt.king_beetle = os.clock() + 30
+	end
+	return ok
 end)
 
 tasks.Add("tunnel_bear", function()
-	if not configState.tunnel_bear then
+	if not configState.tunnel_bear or os.clock() < (retryAt.tunnel_bear or 0) then
 		return true
 	end
-	return runSpawnerByType("Tunnel Bear", "Fighting Tunnel Bear", 60)
+	local ok = runSpawnerByType("Tunnel Bear", "Fighting Tunnel Bear", 60)
+	if not ok then
+		retryAt.tunnel_bear = os.clock() + 30
+	end
+	return ok
 end)
 
 tasks.Add("mondo", function()
-	if not configState.mondo or not isMobAlive(items.Mondo) then
+	if not configState.mondo or not isMobAlive(items.Mondo) or os.clock() < (retryAt.mondo or 0) then
 		return true
 	end
-	return engageFieldBoss("Mondo", "Mountain Top Field", "Fighting Mondo Chick", 240)
+	local ok = engageFieldBoss("Mondo", "Mountain Top Field", "Fighting Mondo Chick", 240)
+	if not ok then
+		retryAt.mondo = os.clock() + 30
+	end
+	return ok
 end)
 
 tasks.Add("stump_snail", function()
-	if not configState.snail or not isMobAlive(items.StumpSnail) then
+	if not configState.snail or os.clock() < (retryAt.stump_snail or 0) then
 		return true
 	end
-	return engageFieldBoss("StumpSnail", "Stump Field", "Training Stump Snail", 180)
+	if not isMobAlive(items.StumpSnail) then
+		local okReady, ready = pcall(gameBridge.IsMobReady, "StumpSnail")
+		if not okReady or not ready then
+			return true
+		end
+	end
+	local ok = engageFieldBoss("StumpSnail", "Stump Field", "Training Stump Snail", 180)
+	if not ok then
+		retryAt.stump_snail = os.clock() + 30
+	end
+	return ok
 end)
 
 tasks.Add("vicious", function()
@@ -159,6 +194,28 @@ tasks.Add("vicious", function()
 		return engageFieldBoss("Vicious", fieldName, "Fighting Vicious Bee", 180)
 	end
 	return true
+end)
+
+local BOSS_TOGGLES = {
+	{ Config = "crab", Task = "crab" },
+	{ Config = "king_beetle", Task = "king_beetle" },
+	{ Config = "tunnel_bear", Task = "tunnel_bear" },
+	{ Config = "mondo", Task = "mondo" },
+	{ Config = "snail", Task = "stump_snail" },
+}
+
+for _, entry in BOSS_TOGGLES do
+	local function syncBoss()
+		retryAt[entry.Task] = nil
+		tasks.Cancel(entry.Task, configState[entry.Config] == true, sessionState.Task1, "Cancelled", true)
+	end
+	syncBoss()
+	config.OnChange(entry.Config, syncBoss)
+end
+
+config.OnChange("vicious", function(enabled)
+	local hasVicious = resolveMonsterInstance(items.Vicious) ~= nil
+	tasks.Cancel("vicious", enabled == true and hasVicious, sessionState.Task1, "Cancelled", true)
 end)
 
 return nil
