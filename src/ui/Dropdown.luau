@@ -222,6 +222,7 @@ return function(
 	local isMulti = opts.Multiple == true or opts.Blacklist == true
 	local isBlacklist = opts.Blacklist == true
 	local isClear = opts.Clear == true
+	local hasIcons = opts.Field or opts.Planter or opts.Drives
 
 	local root = cloneDropdownFrame()
 	VisibilityBinder.Bind(root, opts.ShowIf)
@@ -290,7 +291,7 @@ return function(
 		for _, button in optionButtons do
 			local optionName = button.Name
 			local selected = isSelected(optionName)
-			local icon = button:FindFirstChildOfClass("ImageLabel")
+			local icon = if hasIcons then button:FindFirstChildOfClass("ImageLabel") else nil
 
 			local prefix = if selected then CHECKMARK_PREFIX else "      "
 			local iconPad = if icon and selected then "     " else ""
@@ -477,7 +478,7 @@ return function(
 					button.LayoutOrder = index
 					button.Parent = optionsScroll
 
-					if opts.Field or opts.Planter or opts.Drives then
+					if hasIcons then
 						local iconAsset = if opts.Field
 							then FIELD_ICONS[optionName]
 							elseif opts.Planter then PLANTER_ICONS[optionName]
@@ -487,7 +488,6 @@ return function(
 							local iconLabel = Instance.new("ImageLabel")
 							iconLabel.BackgroundTransparency = 1
 							iconLabel.Image = iconAsset
-							iconLabel.Position = UDim2.new(0, if isSelected(optionName) then 20 else 5, 0.5, -7.5)
 							iconLabel.Size = UDim2.fromOffset(15, 15)
 							iconLabel.ZIndex = 2
 							iconLabel.Parent = button

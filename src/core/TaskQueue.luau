@@ -9,6 +9,17 @@ local fallback = {}
 local enabledTasks = {}
 local priorities = {}
 
+local function indexPriorities(names)
+	local indexes = {}
+	for i, name in names do
+		indexes[name] = indexes[name] or i
+	end
+	return indexes
+end
+
+local farmPriorityIndex = indexPriorities(TaskPriorities.farm)
+local mainPriorityIndex = indexPriorities(TaskPriorities.main)
+
 local function binarySearchPriority(list, priority, high, insertAfterEqual)
 	local low = 1
 
@@ -27,8 +38,8 @@ local function binarySearchPriority(list, priority, high, insertAfterEqual)
 end
 
 local function addTask(name, fn, skipConditions)
-	local farmIndex = table.find(TaskPriorities.farm, name)
-	local priority = farmIndex or table.find(TaskPriorities.main, name)
+	local farmIndex = farmPriorityIndex[name]
+	local priority = farmIndex or mainPriorityIndex[name]
 	local targetList = if farmIndex then fallback else queue
 
 	priorities[name] = priority
@@ -57,7 +68,7 @@ local function removeTask(name)
 	end
 
 	priorities[name] = nil
-	local targetList = if table.find(TaskPriorities.farm, name) then fallback else queue
+	local targetList = if farmPriorityIndex[name] then fallback else queue
 	local startIndex = binarySearchPriority(targetList, priority, #targetList, false)
 
 	for index = startIndex, #targetList do
@@ -74,12 +85,13 @@ local function removeTask(name)
 end
 
 local function setOrder(orderedNames)
+	local requested = indexPriorities(orderedNames)
 	local indices = {}
 	local slotPriorities = {}
 	local entriesByName = {}
 
 	for index, entry in fallback do
-		if table.find(orderedNames, entry.Name) then
+		if requested[entry.Name] then
 			table.insert(indices, index)
 			table.insert(slotPriorities, entry.Priority)
 			entriesByName[entry.Name] = entry

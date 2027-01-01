@@ -5,6 +5,7 @@ local RunService = Modules.Services().RunService
 return function(
 	taskCtx,
 	itemMap,
+	itemId,
 	targetPos,
 	stopDistSq,
 	stopAtTarget
@@ -16,7 +17,7 @@ return function(
 	local stuckTime = 0
 
 	while true do
-		if taskCtx.Cancelled or taskCtx.Cancelled2 or not itemMap[targetPos] then
+		if taskCtx.Cancelled or taskCtx.Cancelled2 or not itemMap[itemId] then
 			return false
 		end
 
@@ -46,7 +47,7 @@ return function(
 		end
 	end
 
-	while not taskCtx.Cancelled and not taskCtx.Cancelled2 and itemMap[targetPos] do
+	while not taskCtx.Cancelled and not taskCtx.Cancelled2 and itemMap[itemId] do
 		if stopAtTarget then
 			humanoid:Move(Vector3.zero, false)
 			RunService.PreRender:Wait()

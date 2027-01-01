@@ -65,6 +65,6 @@ Tasks.Add("combo", function(taskCtx, waitForCatch)
 		return true
 	end
 
-	return moveToActiveTarget(taskCtx, comboCoconuts, selectedTarget, 64, waitForCatch)
+	return moveToActiveTarget(taskCtx, comboCoconuts, selectedTarget, selectedTarget, 64, waitForCatch)
 end, { "NoFarm", "NoWait" })
 return nil

@@ -13,9 +13,9 @@ local abilityTokens = Modules.TokenCatalog()
 local priorityTokenLists = Modules.PriorityTokenLists()
 
 local tokenSections = {
-	{ Title = "Ability Tokens", Lists = { abilityTokens, priorityTokenLists.Ability }, Icons = false },
-	{ Title = "Loot", Lists = { priorityTokenLists.Loot }, Icons = true },
-	{ Title = "Treats", Lists = { priorityTokenLists.Treats }, Icons = true },
+	{ Title = "Ability Tokens", Lists = { abilityTokens, priorityTokenLists.Ability } },
+	{ Title = "Loot", Lists = { priorityTokenLists.Loot } },
+	{ Title = "Treats", Lists = { priorityTokenLists.Treats } },
 }
 
 local activeModal
@@ -69,7 +69,7 @@ return function(uiContext)
 	local toggleSearchMap = {}
 	local updateCallbacks = {}
 
-	for _, section in tokenSections do
+	for sectionIndex, section in tokenSections do
 		local folder = createFolder(nil, section.Title, box, nil, { Enabled = true })
 		folder.Instance.BackgroundColor3 = theme.ModalTabsBackColor
 		addBulkButtons(folder.Box, section.Lists)
@@ -86,17 +86,30 @@ return function(uiContext)
 					config.Set("priority_tokens", updatedTokens)
 				end)
 
-				if section.Icons then
-					local iconLabel = Instance.new("ImageLabel")
-					iconLabel.BackgroundTransparency = 1
-					iconLabel.Image = `rbxassetid://{tokenInfo.Icon}`
-					iconLabel.Position = UDim2.fromOffset(25, 0)
-					iconLabel.Size = UDim2.fromOffset(20, 20)
-					iconLabel.Parent = toggle
+				local iconLabel = Instance.new("ImageLabel")
+				iconLabel.BackgroundTransparency = 1
+				iconLabel.Image = `rbxassetid://{tokenInfo.DisplayIcon or tokenInfo.Icon}`
+				iconLabel.Position = UDim2.fromOffset(25, 0)
+				iconLabel.Size = UDim2.fromOffset(20, 20)
+				iconLabel.Parent = toggle
 
-					local textLabel = toggle.TextButton.TextLabel
-					textLabel.Position = UDim2.fromOffset(50, 0)
+				if sectionIndex == 1 then
+					if tokenInfo.Color then
+						iconLabel.BackgroundTransparency = 0
+						iconLabel.BackgroundColor3 = tokenInfo.Color
+					end
+
+					if tokenInfo.IconColor then
+						iconLabel.ImageColor3 = tokenInfo.IconColor
+					end
+
+					local corner = Instance.new("UICorner")
+					corner.CornerRadius = UDim.new(0.5, 0)
+					corner.Parent = iconLabel
 				end
+
+				local textLabel = toggle.TextButton.TextLabel
+				textLabel.Position = UDim2.fromOffset(50, 0)
 
 				updateCallbacks[tokenName] = config.GetUpdateEvent(settingKey)
 				toggleSearchMap[toggle] = string.lower(tokenName)

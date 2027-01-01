@@ -15,15 +15,16 @@ local function canCatchInTime(node, arrivalTime, requireNearEnd)
 	return arrivalTime < node.ArriveTime and (not requireNearEnd or node.EndTime - arrivalTime <= 1)
 end
 
-local function isBetterChain(countA, endTimeA, countB, endTimeB)
-	return countA > countB or (countA == countB and endTimeA < endTimeB)
+local function isBetterChain(weightA, endTimeA, weightB, endTimeB)
+	return weightA > weightB or (weightA == weightB and endTimeA < endTimeB)
 end
 
+-- getTarget(id, data) returns position, latest arrival time, and weight
 return function(
 	taskData,
 	particles,
 	fieldName,
-	fallDuration,
+	getTarget,
 	radiusSq,
 	checkRange,
 	requireNearEnd,
@@ -39,14 +40,24 @@ return function(
 		local avoidMap = taskData.Avoid
 		local candidates = {}
 
-		for pos, data in particles do
-			local arriveTime = math.min(data.Start + fallDuration, data.End)
-			if arriveTime <= now or (checkRange and not isWithinRange(pos, taskData.Origin, taskData.Range)) then
+		for id, data in particles do
+			local pos, arriveTime, weight = getTarget(id, data)
+			if
+				not pos
+				or arriveTime <= now
+				or (checkRange and not isWithinRange(pos, taskData.Origin, taskData.Range))
+			then
 				continue
 			end
 
-			if getFieldOfItem(pos, data, particles, pos) == fieldName then
-				candidates[#candidates + 1] = { Pos = pos, ArriveTime = arriveTime, EndTime = data.End }
+			if getFieldOfItem(pos, data, particles, id) == fieldName then
+				candidates[#candidates + 1] = {
+					Id = id,
+					Pos = pos,
+					Weight = weight,
+					ArriveTime = arriveTime,
+					EndTime = data.End,
+				}
 			end
 		end
 
@@ -55,18 +66,18 @@ return function(
 		end)
 
 		local count = #candidates
-		local bestChainCount, bestChainEndTime, bestStartArrival = 0, math.huge, math.huge
+		local bestChainWeight, bestChainEndTime, bestStartArrival = 0, math.huge, math.huge
 
-		local dpCount = table.create(count, 1)
+		local dpWeight = table.create(count, 0)
 		local dpEndTime = table.create(count, 0)
-		local bestPos
+		local bestNode
 
 		for idx = count, 1, -1 do
 			local currentNode = candidates[idx]
 			local currentPos = currentNode.Pos
 
 			local maxChainEndTime = currentNode.EndTime
-			local maxChainCount = 1
+			local maxChainWeight = currentNode.Weight
 
 			if walkSpeed > 0 then
 				for nextIdx = idx + 1, count do
@@ -75,10 +86,10 @@ return function(
 						continue
 					end
 
-					local candidateCount = 1 + dpCount[nextIdx]
+					local candidateWeight = currentNode.Weight + dpWeight[nextIdx]
 					local candidateEndTime = dpEndTime[nextIdx]
 
-					if not isBetterChain(candidateCount, candidateEndTime, maxChainCount, maxChainEndTime) then
+					if not isBetterChain(candidateWeight, candidateEndTime, maxChainWeight, maxChainEndTime) then
 						continue
 					end
 
@@ -92,19 +103,19 @@ return function(
 						continue
 					end
 
-					maxChainCount = candidateCount
+					maxChainWeight = candidateWeight
 					maxChainEndTime = candidateEndTime
 				end
 			end
 
-			dpCount[idx] = maxChainCount
+			dpWeight[idx] = maxChainWeight
 			dpEndTime[idx] = maxChainEndTime
 
-			if isBetterChain(bestChainCount, bestChainEndTime, maxChainCount, maxChainEndTime) then
+			if isBetterChain(bestChainWeight, bestChainEndTime, maxChainWeight, maxChainEndTime) then
 				continue
 			end
 
-			local isTie = bestChainCount == maxChainCount and bestChainEndTime == maxChainEndTime
+			local isTie = bestChainWeight == maxChainWeight and bestChainEndTime == maxChainEndTime
 			local distFromPlayer = getHorizontalDist(rootPos, currentPos)
 
 			local playerArrival = if distFromPlayer < collectRadius
@@ -120,13 +131,13 @@ return function(
 				continue
 			end
 
-			bestPos = currentPos
-			bestChainCount = maxChainCount
+			bestNode = currentNode
+			bestChainWeight = maxChainWeight
 			bestChainEndTime = maxChainEndTime
 			bestStartArrival = playerArrival
 		end
 
-		if not bestPos then
+		if not bestNode then
 			return true
 		end
 
@@ -134,7 +145,7 @@ return function(
 			taskData.Priority = priority
 		end
 
-		if not collectParticle(taskData, particles, bestPos, radiusSq, requireNearEnd) then
+		if not collectParticle(taskData, particles, bestNode.Id, bestNode.Pos, radiusSq, requireNearEnd) then
 			return false
 		end
 	end

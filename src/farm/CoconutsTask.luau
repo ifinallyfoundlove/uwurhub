@@ -12,6 +12,10 @@ local coreStats = services.LocalPlayer.CoreStats
 local capacity = coreStats.Capacity
 local pollen = coreStats.Pollen
 
+local function getTarget(pos, data)
+	return pos, math.min(data.Start + 2.5, data.End), 1
+end
+
 tasks.Add("coconuts", function(task)
 	if not next(coconuts) then
 		tasks.EnabledTasks.coconuts = nil
@@ -34,7 +38,7 @@ tasks.Add("coconuts", function(task)
 		task,
 		coconuts,
 		fieldName,
-		2.5,
+		getTarget,
 		64,
 		task.XFlame == true,
 		nil,

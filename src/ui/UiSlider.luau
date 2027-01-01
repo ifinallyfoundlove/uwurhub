@@ -89,8 +89,7 @@ return function(
 	local dragArea = sliderFrame.Drag
 	local textBox = sliderFrame.TextBox
 
-	local titleLabel = sliderFrame.Title
-	titleLabel.Text = `   {title}`
+	sliderFrame.Title.Text = `   {title}`
 
 	local indent = if options then options.Indent else nil
 	local useScale = if options then options.Scale else nil
@@ -118,8 +117,7 @@ return function(
 		valueLabel.Text = tostring(snappedValue)
 		textBox.Text = valueLabel.Text
 
-		local ratio = if snappedValue == maxValue then 1 else math.clamp((snappedValue - minValue) / (maxValue - minValue), 0, 1)
-		fillRatio = ratio
+		fillRatio = if snappedValue == maxValue then 1 else math.clamp((snappedValue - minValue) / (maxValue - minValue), 0, 1)
 		updateFillSize()
 
 		if notifyChange and onChanged then

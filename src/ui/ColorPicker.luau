@@ -168,17 +168,22 @@ return function(
 		local brightnessGradient = Instance.new("UIGradient")
 		brightnessGradient.Parent = brightnessSlider
 
+		local renderedHue
+		local renderedSat
 		applyHsv = function(newHue, newSat, newVal, notifyCallback)
 			hue, saturation, brightness = newHue, newSat, newVal
 			local color = Color3.fromHSV(newHue, newSat, newVal)
 			currentColor = color
 
-			brightnessGradient.Color = ColorSequence.new(Color3.new(), Color3.fromHSV(newHue, newSat, 1))
-			sliderKnob.Position = UDim2.fromScale(newVal, 0.5)
+			if newHue ~= renderedHue or newSat ~= renderedSat then
+				renderedHue, renderedSat = newHue, newSat
+				brightnessGradient.Color = ColorSequence.new(Color3.new(), Color3.fromHSV(newHue, newSat, 1))
 
-			local radius = newSat / 2
-			local angle = newHue * 2 * math.pi - math.pi
-			wheelCursor.Position = UDim2.fromScale(0.5 + math.cos(angle) * radius, 0.5 - math.sin(angle) * radius)
+				local radius = newSat / 2
+				local angle = newHue * 2 * math.pi - math.pi
+				wheelCursor.Position = UDim2.fromScale(0.5 + math.cos(angle) * radius, 0.5 - math.sin(angle) * radius)
+			end
+			sliderKnob.Position = UDim2.fromScale(newVal, 0.5)
 
 			if updateBrightnessSlider then
 				updateBrightnessSlider(newVal)

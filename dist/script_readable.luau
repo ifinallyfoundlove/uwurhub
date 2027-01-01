@@ -1084,6 +1084,17 @@ do
 		local enabledTasks = {}
 		local priorities = {}
 
+		local function indexPriorities(names)
+			local indexes = {}
+			for i, name in names do
+				indexes[name] = indexes[name] or i
+			end
+			return indexes
+		end
+
+		local farmPriorityIndex = indexPriorities(TaskPriorities.farm)
+		local mainPriorityIndex = indexPriorities(TaskPriorities.main)
+
 		local function binarySearchPriority(list, priority, high, insertAfterEqual)
 			local low = 1
 
@@ -1102,8 +1113,8 @@ do
 		end
 
 		local function addTask(name, fn, skipConditions)
-			local farmIndex = table.find(TaskPriorities.farm, name)
-			local priority = farmIndex or table.find(TaskPriorities.main, name)
+			local farmIndex = farmPriorityIndex[name]
+			local priority = farmIndex or mainPriorityIndex[name]
 			local targetList = if farmIndex then fallback else queue
 
 			priorities[name] = priority
@@ -1132,7 +1143,7 @@ do
 			end
 
 			priorities[name] = nil
-			local targetList = if table.find(TaskPriorities.farm, name) then fallback else queue
+			local targetList = if farmPriorityIndex[name] then fallback else queue
 			local startIndex = binarySearchPriority(targetList, priority, #targetList, false)
 
 			for index = startIndex, #targetList do
@@ -1149,12 +1160,13 @@ do
 		end
 
 		local function setOrder(orderedNames)
+			local requested = indexPriorities(orderedNames)
 			local indices = {}
 			local slotPriorities = {}
 			local entriesByName = {}
 
 			for index, entry in fallback do
-				if table.find(orderedNames, entry.Name) then
+				if requested[entry.Name] then
 					table.insert(indices, index)
 					table.insert(slotPriorities, entry.Priority)
 					entriesByName[entry.Name] = entry
@@ -3666,30 +3678,67 @@ do
 	local function __mod()
 		-- @module TokenCatalog: Static catalog of ability token names, icon asset IDs, and defaults
 		local tokenCatalog = {
-			{ Name = "Inspire", Icon = "2000457501", Default = true },
-			{ Name = "Scratch", Icon = "1104415222", Default = true },
-			{ Name = "Festive Mark", Icon = "6077288982", Default = true },
+			{
+				Name = "Inspire",
+				Icon = "2000457501",
+				Default = true,
+				Color = Color3.fromRGB(95, 76, 98),
+				IconColor = Color3.fromRGB(252, 253, 10),
+			},
+			{
+				Name = "Scratch",
+				Icon = "1104415222",
+				Default = true,
+				Color = Color3.fromRGB(0, 0, 0),
+				IconColor = Color3.fromRGB(249, 157, 39),
+			},
+			{ Name = "Festive Mark", Icon = "6077288982", Default = true, Color = Color3.fromRGB(232, 68, 71) },
 
-			{ Name = "Blue Boost", Icon = "1442863423" },
-			{ Name = "Red Boost", Icon = "1442859163" },
-			{ Name = "Haste", Icon = "65867881" },
-			{ Name = "Focus", Icon = "1629649299" },
-			{ Name = "Melody", Icon = "253828517" },
-			{ Name = "Baby Love", Icon = "1472256444" },
-			{ Name = "Inflate Balloon", Icon = "8083436978" },
-			{ Name = "Surprise Party", Icon = "8083943936" },
-			{ Name = "Fuzz Bombs", Icon = "4889322534" },
-			{ Name = "Pollen Haze", Icon = "4889470194" },
-			{ Name = "Target Practice", Icon = "8173559749" },
-			{ Name = "Flame Fuel", Icon = "4528208186" },
-			{ Name = "Summon Frog", Icon = "4528414666" },
-			{ Name = "Pollen Mark", Icon = "2499540966" },
-			{ Name = "Honey Mark", Icon = "2499514197" },
-			{ Name = "Mark Surge", Icon = "4528379338" },
-			{ Name = "Festive Gift", Icon = "1874564120" },
-			{ Name = "Inferno", Icon = "4519549299" },
-			{ Name = "Triangulate", Icon = "4519523935" },
-			{ Name = "Tornado", Icon = "3582519526" },
+			{ Name = "Blue Boost", Icon = "1442863423", Color = Color3.fromRGB(144, 255, 142) },
+			{ Name = "Red Boost", Icon = "1442859163", Color = Color3.fromRGB(144, 255, 142) },
+			{ Name = "Haste", Icon = "65867881", Color = Color3.fromRGB(240, 240, 240) },
+			{ Name = "Focus", Icon = "1629649299", Color = Color3.fromRGB(34, 255, 6), IconColor = Color3.fromRGB(20, 20, 20) },
+			{
+				Name = "Melody",
+				Icon = "253828517",
+				Color = Color3.fromRGB(240, 240, 240),
+				IconColor = Color3.fromRGB(20, 20, 20),
+			},
+			{ Name = "Baby Love", Icon = "1472256444", Color = Color3.fromRGB(141, 228, 243) },
+			{
+				Name = "Inflate Balloon",
+				Icon = "8083436978",
+				Color = Color3.fromRGB(250, 253, 56),
+				IconColor = Color3.fromRGB(35, 75, 255),
+			},
+			{ Name = "Surprise Party", Icon = "8083943936", Color = Color3.fromRGB(250, 253, 56) },
+			{ Name = "Fuzz Bombs", Icon = "4889322534", Color = Color3.fromRGB(171, 129, 99) },
+			{ Name = "Pollen Haze", Icon = "4889470194", Color = Color3.fromRGB(139, 180, 120) },
+			{ Name = "Target Practice", Icon = "8173559749", Color = Color3.fromRGB(123, 61, 159) },
+			{
+				Name = "Flame Fuel",
+				Icon = "4528208186",
+				Color = Color3.fromRGB(183, 42, 24),
+				IconColor = Color3.fromRGB(20, 20, 20),
+			},
+			{
+				Name = "Summon Frog",
+				Icon = "4528414666",
+				Color = Color3.fromRGB(79, 217, 168),
+				IconColor = Color3.fromRGB(61, 110, 63),
+			},
+			{ Name = "Pollen Mark", Icon = "2499540966", Color = Color3.fromRGB(250, 250, 250) },
+			{ Name = "Honey Mark", Icon = "2499514197", Color = Color3.fromRGB(250, 250, 250) },
+			{ Name = "Mark Surge", Icon = "4528379338", Color = Color3.fromRGB(145, 149, 159) },
+			{ Name = "Festive Gift", Icon = "1874564120", DisplayIcon = "2652424740", Color = Color3.fromRGB(100, 3, 1) },
+			{
+				Name = "Inferno",
+				Icon = "4519549299",
+				Color = Color3.fromRGB(183, 42, 24),
+				IconColor = Color3.fromRGB(255, 219, 12),
+			},
+			{ Name = "Triangulate", Icon = "4519523935", Color = Color3.fromRGB(183, 188, 200) },
+			{ Name = "Tornado", Icon = "3582519526", Color = Color3.fromRGB(159, 177, 197) },
 		}
 
 		return tokenCatalog
@@ -6972,8 +7021,7 @@ do
 			local dragArea = sliderFrame.Drag
 			local textBox = sliderFrame.TextBox
 
-			local titleLabel = sliderFrame.Title
-			titleLabel.Text = `   {title}`
+			sliderFrame.Title.Text = `   {title}`
 
 			local indent = if options then options.Indent else nil
 			local useScale = if options then options.Scale else nil
@@ -7001,8 +7049,7 @@ do
 				valueLabel.Text = tostring(snappedValue)
 				textBox.Text = valueLabel.Text
 
-				local ratio = if snappedValue == maxValue then 1 else math.clamp((snappedValue - minValue) / (maxValue - minValue), 0, 1)
-				fillRatio = ratio
+				fillRatio = if snappedValue == maxValue then 1 else math.clamp((snappedValue - minValue) / (maxValue - minValue), 0, 1)
 				updateFillSize()
 
 				if notifyChange and onChanged then
@@ -8053,10 +8100,15 @@ do
 	local function __mod()
 		-- @module PriorityTokenLists: Static catalog of ability, loot, and treat tokens with icon IDs and defaults
 		local abilityTokens = {
-			{ Name = "Impale", Icon = "2319083910" },
-			{ Name = "Festive Nymph Blessing", Icon = "6299503651" },
-			{ Name = "Festive Blessing", Icon = "2652424740", Default = true },
-			{ Name = "Beesmas Cheer", Icon = "2652364563", Default = true },
+			{
+				Name = "Impale",
+				Icon = "2319083910",
+				Color = Color3.fromRGB(2, 2, 5),
+				IconColor = Color3.fromRGB(152, 211, 255),
+			},
+			{ Name = "Festive Nymph Blessing", Icon = "6299503651", Color = Color3.fromRGB(71, 172, 83) },
+			{ Name = "Festive Blessing", Icon = "2652424740", Default = true, Color = Color3.fromRGB(23, 181, 45) },
+			{ Name = "Beesmas Cheer", Icon = "2652364563", Default = true, Color = Color3.fromRGB(23, 181, 45) },
 		}
 
 		local lootTokens = {
@@ -8140,9 +8192,9 @@ do
 		local priorityTokenLists = Modules.PriorityTokenLists()
 
 		local tokenSections = {
-			{ Title = "Ability Tokens", Lists = { abilityTokens, priorityTokenLists.Ability }, Icons = false },
-			{ Title = "Loot", Lists = { priorityTokenLists.Loot }, Icons = true },
-			{ Title = "Treats", Lists = { priorityTokenLists.Treats }, Icons = true },
+			{ Title = "Ability Tokens", Lists = { abilityTokens, priorityTokenLists.Ability } },
+			{ Title = "Loot", Lists = { priorityTokenLists.Loot } },
+			{ Title = "Treats", Lists = { priorityTokenLists.Treats } },
 		}
 
 		local activeModal
@@ -8196,7 +8248,7 @@ do
 			local toggleSearchMap = {}
 			local updateCallbacks = {}
 
-			for _, section in tokenSections do
+			for sectionIndex, section in tokenSections do
 				local folder = createFolder(nil, section.Title, box, nil, { Enabled = true })
 				folder.Instance.BackgroundColor3 = theme.ModalTabsBackColor
 				addBulkButtons(folder.Box, section.Lists)
@@ -8213,17 +8265,30 @@ do
 							config.Set("priority_tokens", updatedTokens)
 						end)
 
-						if section.Icons then
-							local iconLabel = Instance.new("ImageLabel")
-							iconLabel.BackgroundTransparency = 1
-							iconLabel.Image = `rbxassetid://{tokenInfo.Icon}`
-							iconLabel.Position = UDim2.fromOffset(25, 0)
-							iconLabel.Size = UDim2.fromOffset(20, 20)
-							iconLabel.Parent = toggle
+						local iconLabel = Instance.new("ImageLabel")
+						iconLabel.BackgroundTransparency = 1
+						iconLabel.Image = `rbxassetid://{tokenInfo.DisplayIcon or tokenInfo.Icon}`
+						iconLabel.Position = UDim2.fromOffset(25, 0)
+						iconLabel.Size = UDim2.fromOffset(20, 20)
+						iconLabel.Parent = toggle
 
-							local textLabel = toggle.TextButton.TextLabel
-							textLabel.Position = UDim2.fromOffset(50, 0)
+						if sectionIndex == 1 then
+							if tokenInfo.Color then
+								iconLabel.BackgroundTransparency = 0
+								iconLabel.BackgroundColor3 = tokenInfo.Color
+							end
+
+							if tokenInfo.IconColor then
+								iconLabel.ImageColor3 = tokenInfo.IconColor
+							end
+
+							local corner = Instance.new("UICorner")
+							corner.CornerRadius = UDim.new(0.5, 0)
+							corner.Parent = iconLabel
 						end
+
+						local textLabel = toggle.TextButton.TextLabel
+						textLabel.Position = UDim2.fromOffset(50, 0)
 
 						updateCallbacks[tokenName] = config.GetUpdateEvent(settingKey)
 						toggleSearchMap[toggle] = string.lower(tokenName)
@@ -9286,6 +9351,7 @@ do
 			local isMulti = opts.Multiple == true or opts.Blacklist == true
 			local isBlacklist = opts.Blacklist == true
 			local isClear = opts.Clear == true
+			local hasIcons = opts.Field or opts.Planter or opts.Drives
 
 			local root = cloneDropdownFrame()
 			VisibilityBinder.Bind(root, opts.ShowIf)
@@ -9354,7 +9420,7 @@ do
 				for _, button in optionButtons do
 					local optionName = button.Name
 					local selected = isSelected(optionName)
-					local icon = button:FindFirstChildOfClass("ImageLabel")
+					local icon = if hasIcons then button:FindFirstChildOfClass("ImageLabel") else nil
 
 					local prefix = if selected then CHECKMARK_PREFIX else "      "
 					local iconPad = if icon and selected then "     " else ""
@@ -9541,7 +9607,7 @@ do
 							button.LayoutOrder = index
 							button.Parent = optionsScroll
 
-							if opts.Field or opts.Planter or opts.Drives then
+							if hasIcons then
 								local iconAsset = if opts.Field
 									then FIELD_ICONS[optionName]
 									elseif opts.Planter then PLANTER_ICONS[optionName]
@@ -9551,7 +9617,6 @@ do
 									local iconLabel = Instance.new("ImageLabel")
 									iconLabel.BackgroundTransparency = 1
 									iconLabel.Image = iconAsset
-									iconLabel.Position = UDim2.new(0, if isSelected(optionName) then 20 else 5, 0.5, -7.5)
 									iconLabel.Size = UDim2.fromOffset(15, 15)
 									iconLabel.ZIndex = 2
 									iconLabel.Parent = button
@@ -10940,7 +11005,7 @@ do
 
 				ui.Folder("Balloon Settings", {
 					ui.Switch("Convert Hive Balloon", "convert_balloon", false),
-					ui.Slider("Convert Balloon At (blessing minutes)", "convert_balloon_at", 5, 55, 30),
+					ui.Slider("Convert Balloon At (blessing minutes)", "convert_balloon_at", 5, 55, 30, { Indent = true, ShowIf = { Id = "convert_balloon" } }),
 					ui.Switch("Use Enzymes For Converting Balloon", "convert_enzymes", false),
 
 					ui.Switch("Convert Balloon When Bag Full", "convert_balloon_bag", false),
@@ -11094,7 +11159,7 @@ do
 
 			ui.Folder("Bosses", {
 				ui.Switch("Wait For Baby Love", "baby_love", false),
-				ui.Switch("Farm Baby Love", "baby_love_farm", false, { Indent = true }),
+				ui.Switch("Farm Baby Love", "baby_love_farm", false, { Indent = true, ShowIf = { Id = "baby_love" } }),
 				ui.Switch("Auto Kill Tunnel Bear", "tunnel_bear", false),
 				ui.Switch("Auto Kill King Beetle", "king_beetle", false),
 				ui.Switch("Auto King Beetle Amulet", "amulet_kb", false),
@@ -11118,24 +11183,27 @@ do
 				ui.Switch("Daily Reward Only", "vicious_daily", false, { Indent = true }),
 				ui.Switch("Gifted Vicious Only", "vicious_gifted", false, { Indent = true }),
 				ui.Switch("Ignore Daily If Gifted", "vicious_ignore", false, { Indent = true }),
-				ui.Slider("Min Level", "vicious_min", 1, 12, 1),
-				ui.Slider("Max Level", "vicious_max", 1, 12, 12),
+				ui.Slider("Min Level", "vicious_min", 1, 12, 1, { Indent = true }),
+				ui.Slider("Max Level", "vicious_max", 1, 12, 12, { Indent = true }),
 			}),
 
 			ui.Folder("Windy Bee", {
 				ui.Label"This is not done yet",
 				ui.Switch("Auto Kill Windy Bee", "windy", false),
-				ui.Slider("Min Level", "windy_min", 1, 25, 1),
-				ui.Slider("Max Level", "windy_max", 1, 25, 25),
-				ui.Switch("Stop Farming Degraded Loot", "windy_degrade", false),
-				ui.Slider("Max Daily Kills", "windy_max_kills", 1, 20, 5),
-				ui.Switch("Auto Donate Cloud Vials", "vials_donate", false, { Tooltip = "Auto toys also needs to be enabled" }),
-				ui.Slider("Min Amount To Donate", "vials_min", 1, 10, 5),
+				ui.Slider("Min Level", "windy_min", 1, 25, 1, { Indent = true }),
+				ui.Slider("Max Level", "windy_max", 1, 25, 25, { Indent = true }),
+				ui.Switch("Stop Farming Degraded Loot", "windy_degrade", false, { Indent = true }),
+				ui.Slider("Max Daily Kills", "windy_max_kills", 1, 20, 5, { Indent = true, ShowIf = { Id = "windy_degrade" } }),
+				ui.Switch("Auto Donate Cloud Vials", "vials_donate", false, {
+					Indent = true,
+					Tooltip = "Auto toys also needs to be enabled",
+				}),
+				ui.Slider("Min Amount To Donate", "vials_min", 1, 10, 5, { Indent = true, ShowIf = { Id = "vials_donate" } }),
 			}, { Right = true }),
 
 			ui.Folder("Coconut Crab", {
 				ui.Switch("Auto Kill Coconut Crab", "crab", false),
-				ui.Switch("Auto Oil", "crab_oil", false),
+				ui.Switch("Auto Oil", "crab_oil", false, { Indent = true }),
 			}),
 
 			ui.Folder("Mondo Chick", {
@@ -11143,7 +11211,10 @@ do
 				ui.Switch("Collect Mondo Chick Loot", "mondo_loot", false),
 				ui.Slider("Time To Kill Mondo Chick At (minutes)", "mondo_time", 1, 15, 15),
 				ui.Switch("Prepare To Kill Mondo Chick", "mondo_prep", false),
-				ui.Slider("Time Before Spawning (seconds)", "mondo_prep_time", 1, 60, 20),
+				ui.Slider("Time Before Spawning (seconds)", "mondo_prep_time", 1, 60, 20, {
+					Indent = true,
+					ShowIf = { Id = "mondo_prep" },
+				}),
 			}),
 
 			ui.Folder("Stump Snail", {
@@ -11164,13 +11235,16 @@ do
 			ui.Folder("Beesmas", {
 				ui.Switch("Auto Snowbear", "snowbear", false),
 				ui.Switch("Auto Robo Party", "roboparty", false),
-				ui.Switch("Auto Spawn Robo Party", "roboparty_spawn", false),
+				ui.Switch("Auto Spawn Robo Party", "roboparty_spawn", false, {
+					Indent = true,
+					ShowIf = { Id = "roboparty" },
+				}),
 				ui.Dropdown("Mobs To Kill", "roboparty_mobs_bl", {
 					"Party Cogmower",
 					"Party Cogturret",
 					"Party Mechsquito",
 					"Party Mega Mechsquito",
-				}, nil, { Multiple = true, Blacklist = true }),
+				}, nil, { Multiple = true, Blacklist = true, Indent = true, ShowIf = { Id = "roboparty" } }),
 			}, { Right = true, ShowIf = { Id = isBeesmas } }),
 		})
 	end
@@ -11722,7 +11796,10 @@ do
 			ui.NavBar("Items", {
 				ui.Folder("Stickers", {
 					ui.Switch("Auto Sticker Stacker", "stacker", false),
-					ui.Switch("Use Tickets If No Sticker", "stacker_tickets", true),
+					ui.Switch("Use Tickets If No Sticker", "stacker_tickets", true, {
+						Indent = true,
+						ShowIf = { Id = "stacker" },
+					}),
 					ui.Button("Configure Stickers", "sticker_stacker_open"),
 
 					ui.Switch("Auto Discard Stickers", "stacker_discard", false, {
@@ -11742,7 +11819,7 @@ do
 						"Gifted Gold Egg",
 						"Gifted Diamond Egg",
 						"Gifted Mythic Egg",
-					}, nil, { Multiple = true }),
+					}, nil, { Multiple = true, Indent = true, ShowIf = { Id = "printer" } }),
 				}, { Enabled = true }),
 
 				ui.Folder("Dapper Bear Shop", {
@@ -14432,17 +14509,22 @@ do
 				local brightnessGradient = Instance.new("UIGradient")
 				brightnessGradient.Parent = brightnessSlider
 
+				local renderedHue
+				local renderedSat
 				applyHsv = function(newHue, newSat, newVal, notifyCallback)
 					hue, saturation, brightness = newHue, newSat, newVal
 					local color = Color3.fromHSV(newHue, newSat, newVal)
 					currentColor = color
 
-					brightnessGradient.Color = ColorSequence.new(Color3.new(), Color3.fromHSV(newHue, newSat, 1))
-					sliderKnob.Position = UDim2.fromScale(newVal, 0.5)
+					if newHue ~= renderedHue or newSat ~= renderedSat then
+						renderedHue, renderedSat = newHue, newSat
+						brightnessGradient.Color = ColorSequence.new(Color3.new(), Color3.fromHSV(newHue, newSat, 1))
 
-					local radius = newSat / 2
-					local angle = newHue * 2 * math.pi - math.pi
-					wheelCursor.Position = UDim2.fromScale(0.5 + math.cos(angle) * radius, 0.5 - math.sin(angle) * radius)
+						local radius = newSat / 2
+						local angle = newHue * 2 * math.pi - math.pi
+						wheelCursor.Position = UDim2.fromScale(0.5 + math.cos(angle) * radius, 0.5 - math.sin(angle) * radius)
+					end
+					sliderKnob.Position = UDim2.fromScale(newVal, 0.5)
 
 					if updateBrightnessSlider then
 						updateBrightnessSlider(newVal)
@@ -57037,6 +57119,7 @@ do
 		return function(
 			taskCtx,
 			itemMap,
+			itemId,
 			targetPos,
 			stopDistSq,
 			stopAtTarget
@@ -57048,7 +57131,7 @@ do
 			local stuckTime = 0
 
 			while true do
-				if taskCtx.Cancelled or taskCtx.Cancelled2 or not itemMap[targetPos] then
+				if taskCtx.Cancelled or taskCtx.Cancelled2 or not itemMap[itemId] then
 					return false
 				end
 
@@ -57078,7 +57161,7 @@ do
 				end
 			end
 
-			while not taskCtx.Cancelled and not taskCtx.Cancelled2 and itemMap[targetPos] do
+			while not taskCtx.Cancelled and not taskCtx.Cancelled2 and itemMap[itemId] do
 				if stopAtTarget then
 					humanoid:Move(Vector3.zero, false)
 					RunService.PreRender:Wait()
@@ -57170,7 +57253,7 @@ do
 				return true
 			end
 
-			return moveToActiveTarget(taskCtx, comboCoconuts, selectedTarget, 64, waitForCatch)
+			return moveToActiveTarget(taskCtx, comboCoconuts, selectedTarget, selectedTarget, 64, waitForCatch)
 		end, { "NoFarm", "NoWait" })
 		return nil
 	end
@@ -57879,15 +57962,16 @@ do
 			return arrivalTime < node.ArriveTime and (not requireNearEnd or node.EndTime - arrivalTime <= 1)
 		end
 
-		local function isBetterChain(countA, endTimeA, countB, endTimeB)
-			return countA > countB or (countA == countB and endTimeA < endTimeB)
+		local function isBetterChain(weightA, endTimeA, weightB, endTimeB)
+			return weightA > weightB or (weightA == weightB and endTimeA < endTimeB)
 		end
 
+		-- getTarget(id, data) returns position, latest arrival time, and weight
 		return function(
 			taskData,
 			particles,
 			fieldName,
-			fallDuration,
+			getTarget,
 			radiusSq,
 			checkRange,
 			requireNearEnd,
@@ -57903,14 +57987,24 @@ do
 				local avoidMap = taskData.Avoid
 				local candidates = {}
 
-				for pos, data in particles do
-					local arriveTime = math.min(data.Start + fallDuration, data.End)
-					if arriveTime <= now or (checkRange and not isWithinRange(pos, taskData.Origin, taskData.Range)) then
+				for id, data in particles do
+					local pos, arriveTime, weight = getTarget(id, data)
+					if
+						not pos
+						or arriveTime <= now
+						or (checkRange and not isWithinRange(pos, taskData.Origin, taskData.Range))
+					then
 						continue
 					end
 
-					if getFieldOfItem(pos, data, particles, pos) == fieldName then
-						candidates[#candidates + 1] = { Pos = pos, ArriveTime = arriveTime, EndTime = data.End }
+					if getFieldOfItem(pos, data, particles, id) == fieldName then
+						candidates[#candidates + 1] = {
+							Id = id,
+							Pos = pos,
+							Weight = weight,
+							ArriveTime = arriveTime,
+							EndTime = data.End,
+						}
 					end
 				end
 
@@ -57919,18 +58013,18 @@ do
 				end)
 
 				local count = #candidates
-				local bestChainCount, bestChainEndTime, bestStartArrival = 0, math.huge, math.huge
+				local bestChainWeight, bestChainEndTime, bestStartArrival = 0, math.huge, math.huge
 
-				local dpCount = table.create(count, 1)
+				local dpWeight = table.create(count, 0)
 				local dpEndTime = table.create(count, 0)
-				local bestPos
+				local bestNode
 
 				for idx = count, 1, -1 do
 					local currentNode = candidates[idx]
 					local currentPos = currentNode.Pos
 
 					local maxChainEndTime = currentNode.EndTime
-					local maxChainCount = 1
+					local maxChainWeight = currentNode.Weight
 
 					if walkSpeed > 0 then
 						for nextIdx = idx + 1, count do
@@ -57939,10 +58033,10 @@ do
 								continue
 							end
 
-							local candidateCount = 1 + dpCount[nextIdx]
+							local candidateWeight = currentNode.Weight + dpWeight[nextIdx]
 							local candidateEndTime = dpEndTime[nextIdx]
 
-							if not isBetterChain(candidateCount, candidateEndTime, maxChainCount, maxChainEndTime) then
+							if not isBetterChain(candidateWeight, candidateEndTime, maxChainWeight, maxChainEndTime) then
 								continue
 							end
 
@@ -57956,19 +58050,19 @@ do
 								continue
 							end
 
-							maxChainCount = candidateCount
+							maxChainWeight = candidateWeight
 							maxChainEndTime = candidateEndTime
 						end
 					end
 
-					dpCount[idx] = maxChainCount
+					dpWeight[idx] = maxChainWeight
 					dpEndTime[idx] = maxChainEndTime
 
-					if isBetterChain(bestChainCount, bestChainEndTime, maxChainCount, maxChainEndTime) then
+					if isBetterChain(bestChainWeight, bestChainEndTime, maxChainWeight, maxChainEndTime) then
 						continue
 					end
 
-					local isTie = bestChainCount == maxChainCount and bestChainEndTime == maxChainEndTime
+					local isTie = bestChainWeight == maxChainWeight and bestChainEndTime == maxChainEndTime
 					local distFromPlayer = getHorizontalDist(rootPos, currentPos)
 
 					local playerArrival = if distFromPlayer < collectRadius
@@ -57984,13 +58078,13 @@ do
 						continue
 					end
 
-					bestPos = currentPos
-					bestChainCount = maxChainCount
+					bestNode = currentNode
+					bestChainWeight = maxChainWeight
 					bestChainEndTime = maxChainEndTime
 					bestStartArrival = playerArrival
 				end
 
-				if not bestPos then
+				if not bestNode then
 					return true
 				end
 
@@ -57998,7 +58092,7 @@ do
 					taskData.Priority = priority
 				end
 
-				if not collectParticle(taskData, particles, bestPos, radiusSq, requireNearEnd) then
+				if not collectParticle(taskData, particles, bestNode.Id, bestNode.Pos, radiusSq, requireNearEnd) then
 					return false
 				end
 			end
@@ -58026,6 +58120,10 @@ do
 		local showerItems = Modules.TrackedItemsStore().Items.Shower
 		local collectParticleChain = Modules.ParticleChainPlanner()
 
+		local function getTarget(pos, data)
+			return pos, math.min(data.Start + 1.75, data.End), 1
+		end
+
 		taskManager.Add("showers", function(taskData, requireNearEnd)
 			if not next(showerItems) then
 				taskManager.EnabledTasks.showers = nil
@@ -58037,7 +58135,7 @@ do
 				return false
 			end
 
-			return collectParticleChain(taskData, showerItems, fieldName, 1.75, 25, true, requireNearEnd)
+			return collectParticleChain(taskData, showerItems, fieldName, getTarget, 25, true, requireNearEnd)
 		end, { "NoFarm", "NoWait" })
 
 		return nil
@@ -58923,6 +59021,10 @@ do
 		local capacity = coreStats.Capacity
 		local pollen = coreStats.Pollen
 
+		local function getTarget(pos, data)
+			return pos, math.min(data.Start + 2.5, data.End), 1
+		end
+
 		tasks.Add("coconuts", function(task)
 			if not next(coconuts) then
 				tasks.EnabledTasks.coconuts = nil
@@ -58945,7 +59047,7 @@ do
 				task,
 				coconuts,
 				fieldName,
-				2.5,
+				getTarget,
 				64,
 				task.XFlame == true,
 				nil,
@@ -58967,24 +59069,30 @@ end
 -- [LobsTask] src/farm/LobsTask.luau
 do
 	local function __mod()
-		-- @module LobsTask: Catches enabled bee ability lobs in the current field by priority and distance
+		-- @module LobsTask: Catches enabled bee ability lobs in the current field using the particle chain planner
 		local tasks = Modules.TaskQueue()
 		local playerState = Modules.SessionState()
 
 		local lobs = Modules.TrackedItemsStore().Items.Lob
 		local lobDefinitions = Modules.LobTokens()
 
-		local waitWhile = Modules.Services().WaitWhile
-		local farmParticle = Modules.MovementController().FarmParticle
 		local configValues = Modules.ConfigManager().Values
-
-		local getItemField = Modules.FieldResolver()
-		local isInRange = Modules.WithinRangeXZ()
-		local shouldAvoid = Modules.PathAvoidanceCheck()
+		local collectParticleChain = Modules.ParticleChainPlanner()
 
 		local iconToLobKey = {}
 		for _, lobDef in lobDefinitions do
 			iconToLobKey[lobDef.Icon] = lobDef.Name:gsub(" ", "_"):lower()
+		end
+
+		local function getTarget(id, data)
+			local lobKey = if data.Icon then iconToLobKey[data.Icon] else nil
+			if not lobKey or not configValues[`lobs_{lobKey}`] then
+				lobs[id] = nil
+				return nil, 0, 0
+			end
+
+			local prio = configValues[`lobs_{lobKey}_prio`]
+			return data.Pos, data.End, if type(prio) == "number" then prio else 1
 		end
 
 		tasks.Add("lobs", function(task)
@@ -58998,58 +59106,7 @@ do
 				return false
 			end
 
-			local root = playerState.Root
-			local rootPos = root.Position
-
-			local bestId
-			local bestPos, bestDistSq
-			local bestPrio = -1
-			for id, lob in lobs do
-				local lobKey = if lob.Icon then iconToLobKey[lob.Icon] else nil
-				if not lobKey or not configValues[`lobs_{lobKey}`] then
-					lobs[id] = nil
-					continue
-				end
-
-				local lobPos = lob.Pos
-
-				if getItemField(lobPos, lob, lobs, id) ~= fieldName then
-					continue
-				end
-
-				local prioConfig = configValues[`lobs_{lobKey}_prio`]
-				local prio = if type(prioConfig) == "number" then prioConfig else 0
-
-				local dx = lobPos.X - rootPos.X
-				local dz = lobPos.Z - rootPos.Z
-				local distSq = dx * dx + dz * dz
-
-				if
-					prio < bestPrio
-					or (prio == bestPrio and bestDistSq and distSq >= bestDistSq)
-					or not isInRange(lobPos, task.Origin, task.Range)
-					or task.Avoid and shouldAvoid(task.Avoid, rootPos, lobPos)
-				then
-					continue
-				end
-
-				bestId = id
-				bestPos = lobPos
-				bestPrio = prio
-				bestDistSq = distSq
-			end
-
-			if bestPos and bestId then
-				if not farmParticle(bestPos, 4, lobs, bestId) then
-					return false
-				end
-
-				waitWhile(function()
-					return not task.Cancelled and not task.Cancelled2 and bestId ~= nil and lobs[bestId] ~= nil
-				end, 4)
-			end
-
-			return not task.Cancelled and not task.Cancelled2
+			return collectParticleChain(task, lobs, fieldName, getTarget, 16, true)
 		end, { "NoFarm" })
 		return nil
 	end

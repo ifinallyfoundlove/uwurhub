@@ -208,7 +208,7 @@ return ui.Tab("Farming", "rbxassetid://10723407389", {
 
 		ui.Folder("Balloon Settings", {
 			ui.Switch("Convert Hive Balloon", "convert_balloon", false),
-			ui.Slider("Convert Balloon At (blessing minutes)", "convert_balloon_at", 5, 55, 30),
+			ui.Slider("Convert Balloon At (blessing minutes)", "convert_balloon_at", 5, 55, 30, { Indent = true, ShowIf = { Id = "convert_balloon" } }),
 			ui.Switch("Use Enzymes For Converting Balloon", "convert_enzymes", false),
 
 			ui.Switch("Convert Balloon When Bag Full", "convert_balloon_bag", false),
