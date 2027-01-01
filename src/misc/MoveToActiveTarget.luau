@@ -27,6 +27,7 @@ return function(
 		local distSq = deltaX * deltaX + deltaZ * deltaZ
 
 		if distSq < stopDistSq then
+			humanoid:Move(Vector3.zero, false)
 			break
 		end
 
@@ -39,6 +40,7 @@ return function(
 		if os.clock() - startTime > 0.2 and moveDelta:Dot(moveDelta) < 0.01 then
 			stuckTime += dt
 			if stuckTime > 0.1 then
+				humanoid:Move(Vector3.zero, false)
 				return true
 			end
 		else
@@ -48,13 +50,24 @@ return function(
 	end
 
 	while not taskCtx.Cancelled and not taskCtx.Cancelled2 and itemMap[itemId] do
-		if stopAtTarget then
+		local currentPos = root.Position
+		local deltaX = targetPos.X - currentPos.X
+		local deltaZ = targetPos.Z - currentPos.Z
+		local distSq = deltaX * deltaX + deltaZ * deltaZ
+
+		if distSq < stopDistSq then
 			humanoid:Move(Vector3.zero, false)
+		else
+			humanoid:Move(Vector3.new(deltaX, 0, deltaZ).Unit, false)
+		end
+
+		if stopAtTarget then
 			RunService.PreRender:Wait()
 		else
 			RunService.Heartbeat:Wait()
 		end
 	end
 
+	humanoid:Move(Vector3.zero, false)
 	return true
 end
