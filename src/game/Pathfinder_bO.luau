@@ -89,87 +89,101 @@ local function pathfind(targetPos, targetName, precomputedPath)
 	local humanoid = playerState.Humanoid
 	local rootPart = playerState.Root
 
-	movement.WaitUntilLanded(character, humanoid)
-	if isStopped(humanoid) then
-		return false
-	end
-
-	local path = precomputedPath or getPath(rootPart.Position, targetPos, configState.cannon, configState.jump_shortcuts)
-	if not path then
-		local notify = playerState.Notify
-		notify("No path found", targetName or "<no name>", { Type = "error" })
-
-		if horizontalDistSq(rootPart.Position, localPlayer.SpawnPos.Value.Position) > 81 then
-			humanoid.Health = 0
-			localPlayer.CharacterAdded:Wait()
-
-			playerState.Context.Cancelled = nil
-		end
-
-		task.wait(1)
-		return false
-	end
-
 	local debugDrawer = nil
 
-	local route = if configState.glider then getGliderRoute(rootPart.Position, path) else path
-	local debugHandle = if debugDrawer then debugDrawer.Draw(rootPart.Position, route) else nil
-	local succeeded = true
-
-	for stepIndex, waypoint in route do
+	for attempt = 0, if precomputedPath then 0 else 2 do
+		movement.WaitUntilLanded(character, humanoid)
 		if isStopped(humanoid) then
-			succeeded = false
-			break
+			return false
 		end
 
-		local label = waypoint.Label
-		local isJump = label == "Jump" or label == "Jump1"
+		local path = precomputedPath or getPath(rootPart.Position, targetPos, configState.cannon, configState.jump_shortcuts)
+		if not path then
+			if attempt == 0 then
+				local notify = playerState.Notify
+				notify("No path found", targetName or "<no name>", { Type = "error" })
 
-		if label ~= "" and not isJump then
-			if executeTravelAction(label, waypoint.Position) == false then
+				if horizontalDistSq(rootPart.Position, localPlayer.SpawnPos.Value.Position) > 81 then
+					humanoid.Health = 0
+					localPlayer.CharacterAdded:Wait()
+
+					playerState.Context.Cancelled = nil
+				end
+
+				task.wait(1)
+			end
+
+			return false
+		end
+
+		local route = if configState.glider then getGliderRoute(rootPart.Position, path) else path
+		local debugHandle = if debugDrawer then debugDrawer.Draw(rootPart.Position, route) else nil
+		local succeeded = true
+
+		for stepIndex, waypoint in route do
+			if isStopped(humanoid) then
 				succeeded = false
 				break
 			end
-		else
-			local waypointPos = waypoint.Position
-			local startY = rootPart.Position.Y
 
-			if isJump then
-				if label == "Jump1" and humanoid.WalkSpeed > 55 then
-					task.wait(0.1)
-				end
+			local label = waypoint.Label
+			local isJump = label == "Jump" or label == "Jump1"
 
-				local distSq
-
-				waitWhile(function()
-					distSq = horizontalDistSq(rootPart.Position, waypointPos)
-					return distSq > 16 and not isStopped(humanoid) and isInAir(character, humanoid)
-				end, 4)
-
-				if isStopped(humanoid) then
+			if label ~= "" and not isJump then
+				if executeTravelAction(label, waypoint.Position) == false then
 					succeeded = false
 					break
 				end
+			else
+				local waypointPos = waypoint.Position
+				local startY = rootPart.Position.Y
 
-				if distSq > 16 or math.abs(startY - waypointPos.Y) > 2 then
-					jump()
+				if isJump then
+					if label == "Jump1" and humanoid.WalkSpeed > 55 then
+						task.wait(0.1)
+					end
+
+					local distSq
+
+					waitWhile(function()
+						distSq = horizontalDistSq(rootPart.Position, waypointPos)
+						return distSq > 16 and not isStopped(humanoid) and isInAir(character, humanoid)
+					end, 4)
+
+					if isStopped(humanoid) then
+						succeeded = false
+						break
+					end
+
+					if distSq > 16 or math.abs(startY - waypointPos.Y) > 2 then
+						jump()
+					end
+				end
+
+				local nextWaypoint = route[stepIndex + 1]
+				local isNightEdge = nextWaypoint ~= nil and nextWaypoint.Label == "Night"
+				local nextTarget = if nextWaypoint and not isNightEdge then nextWaypoint.Position else nil
+				local radius = if isNightEdge then 1.2 else nil
+
+				if not walkRoute(humanoid, rootPart, waypointPos, nextTarget, startY, radius) then
+					succeeded = false
+					break
 				end
 			end
+		end
 
-			local nextWaypoint = route[stepIndex + 1]
-			if not walkRoute(humanoid, rootPart, waypointPos, nextWaypoint and nextWaypoint.Position, startY) then
-				succeeded = false
-				break
-			end
+		humanoid:Move(Vector3.zero, false)
+
+		if debugDrawer then
+			debugDrawer.Clear(debugHandle)
+		end
+
+		if succeeded or isStopped(humanoid) then
+			return succeeded
 		end
 	end
 
-	humanoid:Move(Vector3.zero, false)
-
-	if debugDrawer then
-		debugDrawer.Clear(debugHandle)
-	end
-	return succeeded
+	return false
 end
 
 return {

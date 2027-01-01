@@ -217,13 +217,14 @@ local function planOptimalGlides(nodes, stats)
 		[nodeCount] = 0,
 	}
 
+	local candidates = {}
 	for i = nodeCount - 1, 1, -1 do
 		local startNode = nodes[i]
 		local startPos = startNode.Position
 		local bestTime = startNode.WalkTime + minTimeFrom[i + 1]
 
 		if startNode.Usable then
-			local candidates = {}
+			table.clear(candidates)
 			local walkDist = 0
 
 			for j = i + 1, nodeCount do
@@ -303,9 +304,13 @@ local function getRoute(startPos, rawRoute)
 	local outputRoute = {}
 	local segmentNodes = {}
 
-	local function addGroundNode(position, pathIndex)
+	local function addGroundNode(position, pathIndex, previousPos)
 		local groundPos = findGround(position, MAX_STEP_HEIGHT, stats.RootHeight)
 		local resolvedPos = groundPos or position
+
+		if previousPos then
+			sampleSegment(segmentNodes, previousPos, resolvedPos, stats)
+		end
 
 		appendNode(segmentNodes, resolvedPos, groundPos ~= nil, pathIndex, stats)
 		return resolvedPos
@@ -317,9 +322,7 @@ local function getRoute(startPos, rawRoute)
 		local label = waypoint.Label
 
 		if label == "" then
-			local groundPos = findGround(waypoint.Position, MAX_STEP_HEIGHT, stats.RootHeight)
-			sampleSegment(segmentNodes, prevPos, groundPos or waypoint.Position, stats)
-			prevPos = addGroundNode(waypoint.Position, pathIndex)
+			prevPos = addGroundNode(waypoint.Position, pathIndex, prevPos)
 		elseif label == "Jump" or label == "Jump1" then
 			prevPos = addGroundNode(waypoint.Position, pathIndex)
 		else
@@ -402,29 +405,29 @@ local function executeGlide(humanoid, root, targetPos, stats, flight)
 		local currentPos = root.Position
 		local toTarget = Vector3.new(targetPos.X - currentPos.X, 0, targetPos.Z - currentPos.Z)
 
-		local remainingAlongDir = toTarget:Dot(moveDir)
 		local elapsed = os.clock() - startTime
 
 		if elapsed > MIN_OPEN_DELAY and humanoid.FloorMaterial ~= Enum.Material.Air then
 			break
 		end
 
-		if toTarget.Magnitude > 1 then
-			humanoid:Move(toTarget.Unit, false)
-		else
-			humanoid:Move(Vector3.zero, false)
-		end
+		local distance = toTarget.Magnitude
+		local moveDirection = if distance > 0 then toTarget.Unit else Vector3.zero
+		humanoid:Move(if distance > 1 then moveDirection else Vector3.zero, false)
 
 		if not isOpen then
-			local facingTarget = root.CFrame.LookVector:Dot(toTarget.Unit) > 0.97
-			shouldOpen = shouldOpen or (elapsed >= openTime and facingTarget)
+			if not shouldOpen and elapsed >= openTime then
+				shouldOpen = root.CFrame.LookVector:Dot(moveDirection) > 0.97
+			end
 
 			if shouldOpen then
 				isOpen = setGliderEquipped(humanoid, root, true)
 			end
 		elseif not isClosed then
-			local dropDuration = fallTime(stats, currentPos.Y - targetPos.Y)
-			shouldClose = shouldClose or remainingAlongDir <= coastDistance(stats, dropDuration)
+			if not shouldClose then
+				local dropDuration = fallTime(stats, currentPos.Y - targetPos.Y)
+				shouldClose = toTarget:Dot(moveDir) <= coastDistance(stats, dropDuration)
+			end
 
 			if shouldClose then
 				isClosed = setGliderEquipped(humanoid, root, false)

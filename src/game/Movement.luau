@@ -136,9 +136,11 @@ local function walkRoute(
 	rootPart,
 	targetPos,
 	referencePos,
-	referenceY
+	referenceY,
+	radius
 )
-	local reached = walkTo(humanoid, rootPart, targetPos, 4, false, referencePos, referenceY)
+	radius = radius or 4
+	local reached = walkTo(humanoid, rootPart, targetPos, radius, false, referencePos, referenceY)
 	local failedJumps = 0
 
 	for _ = 1, 12 do
@@ -148,7 +150,7 @@ local function walkRoute(
 		end
 
 		jump()
-		reached = walkTo(humanoid, rootPart, targetPos, 4, false, referencePos, referenceY)
+		reached = walkTo(humanoid, rootPart, targetPos, radius, false, referencePos, referenceY)
 		failedJumps = if rootPart.Position.Y > startY + 1 then 0 else failedJumps + 1
 	end
 

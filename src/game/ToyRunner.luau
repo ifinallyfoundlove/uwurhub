@@ -68,7 +68,11 @@ local function canUseToy(toyName, cache)
 		return false
 	elseif
 		toyName == "Night Memory Match"
-		and (lighting.ClockTime < 19 and lighting.ClockTime > 5 or runtime.Humanoid.WalkSpeed > 50)
+		and (
+			lighting.ClockTime < 19 and lighting.ClockTime > 5
+			or runtime.Humanoid.WalkSpeed < 29
+			or runtime.Humanoid.WalkSpeed > 50
+		)
 	then
 		return false
 	elseif

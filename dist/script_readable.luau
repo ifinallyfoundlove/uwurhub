@@ -1452,9 +1452,11 @@ do
 			rootPart,
 			targetPos,
 			referencePos,
-			referenceY
+			referenceY,
+			radius
 		)
-			local reached = walkTo(humanoid, rootPart, targetPos, 4, false, referencePos, referenceY)
+			radius = radius or 4
+			local reached = walkTo(humanoid, rootPart, targetPos, radius, false, referencePos, referenceY)
 			local failedJumps = 0
 
 			for _ = 1, 12 do
@@ -1464,7 +1466,7 @@ do
 				end
 
 				jump()
-				reached = walkTo(humanoid, rootPart, targetPos, 4, false, referencePos, referenceY)
+				reached = walkTo(humanoid, rootPart, targetPos, radius, false, referencePos, referenceY)
 				failedJumps = if rootPart.Position.Y > startY + 1 then 0 else failedJumps + 1
 			end
 
@@ -15760,13 +15762,14 @@ do
 				[nodeCount] = 0,
 			}
 
+			local candidates = {}
 			for i = nodeCount - 1, 1, -1 do
 				local startNode = nodes[i]
 				local startPos = startNode.Position
 				local bestTime = startNode.WalkTime + minTimeFrom[i + 1]
 
 				if startNode.Usable then
-					local candidates = {}
+					table.clear(candidates)
 					local walkDist = 0
 
 					for j = i + 1, nodeCount do
@@ -15846,9 +15849,13 @@ do
 			local outputRoute = {}
 			local segmentNodes = {}
 
-			local function addGroundNode(position, pathIndex)
+			local function addGroundNode(position, pathIndex, previousPos)
 				local groundPos = findGround(position, MAX_STEP_HEIGHT, stats.RootHeight)
 				local resolvedPos = groundPos or position
+
+				if previousPos then
+					sampleSegment(segmentNodes, previousPos, resolvedPos, stats)
+				end
 
 				appendNode(segmentNodes, resolvedPos, groundPos ~= nil, pathIndex, stats)
 				return resolvedPos
@@ -15860,9 +15867,7 @@ do
 				local label = waypoint.Label
 
 				if label == "" then
-					local groundPos = findGround(waypoint.Position, MAX_STEP_HEIGHT, stats.RootHeight)
-					sampleSegment(segmentNodes, prevPos, groundPos or waypoint.Position, stats)
-					prevPos = addGroundNode(waypoint.Position, pathIndex)
+					prevPos = addGroundNode(waypoint.Position, pathIndex, prevPos)
 				elseif label == "Jump" or label == "Jump1" then
 					prevPos = addGroundNode(waypoint.Position, pathIndex)
 				else
@@ -15945,29 +15950,29 @@ do
 				local currentPos = root.Position
 				local toTarget = Vector3.new(targetPos.X - currentPos.X, 0, targetPos.Z - currentPos.Z)
 
-				local remainingAlongDir = toTarget:Dot(moveDir)
 				local elapsed = os.clock() - startTime
 
 				if elapsed > MIN_OPEN_DELAY and humanoid.FloorMaterial ~= Enum.Material.Air then
 					break
 				end
 
-				if toTarget.Magnitude > 1 then
-					humanoid:Move(toTarget.Unit, false)
-				else
-					humanoid:Move(Vector3.zero, false)
-				end
+				local distance = toTarget.Magnitude
+				local moveDirection = if distance > 0 then toTarget.Unit else Vector3.zero
+				humanoid:Move(if distance > 1 then moveDirection else Vector3.zero, false)
 
 				if not isOpen then
-					local facingTarget = root.CFrame.LookVector:Dot(toTarget.Unit) > 0.97
-					shouldOpen = shouldOpen or (elapsed >= openTime and facingTarget)
+					if not shouldOpen and elapsed >= openTime then
+						shouldOpen = root.CFrame.LookVector:Dot(moveDirection) > 0.97
+					end
 
 					if shouldOpen then
 						isOpen = setGliderEquipped(humanoid, root, true)
 					end
 				elseif not isClosed then
-					local dropDuration = fallTime(stats, currentPos.Y - targetPos.Y)
-					shouldClose = shouldClose or remainingAlongDir <= coastDistance(stats, dropDuration)
+					if not shouldClose then
+						local dropDuration = fallTime(stats, currentPos.Y - targetPos.Y)
+						shouldClose = toTarget:Dot(moveDir) <= coastDistance(stats, dropDuration)
+					end
 
 					if shouldClose then
 						isClosed = setGliderEquipped(humanoid, root, false)
@@ -16075,6 +16080,7 @@ do
 		-- @module DropActions: Handles drop, Tunnel Bear ledge descent, and night jump transitions.
 
 		local playerState = Modules.SessionState()
+		local preRender = Modules.Services().RunService.PreRender
 		local forwardOffset = Vector3.new(0, 0, 2)
 
 		local movement = Modules.Movement()
@@ -16082,6 +16088,10 @@ do
 		local moveTowardFor = movement.MoveTowardFor
 		local jump = movement.Jump
 		local waitUntilLanded = movement.WaitUntilLanded
+		local horizontalDistanceSquared = movement.HorizontalDistanceSquared
+
+		local edgeParams = RaycastParams.new()
+		edgeParams.RespectCanCollide = true
 
 		local function dropWait(_targetPos)
 			task.wait(0.5)
@@ -16096,14 +16106,48 @@ do
 
 		local function nightJump(targetPos)
 			local character, humanoid, root = playerState.Character, playerState.Humanoid, playerState.Root
-			task.wait(0.25)
+			edgeParams.ExcludeInstances = { character }
+
+			local endTime = os.clock() + 1
+			local dt = 1 / 60
+
+			while not isStopped(humanoid) and os.clock() < endTime do
+				local pos = root.Position
+				local offset = Vector3.new(targetPos.X - pos.X, 0, targetPos.Z - pos.Z)
+
+				if offset.Magnitude < 4 then
+					return true
+				end
+
+				local dir = offset.Unit
+				humanoid:Move(dir, false)
+
+				if humanoid.FloorMaterial == Enum.Material.Air then
+					break
+				end
+
+				local lookahead = math.max(0.1, humanoid.WalkSpeed * math.min(dt, 0.05))
+				local edgePos = pos + dir * lookahead
+
+				if not workspace:Raycast(edgePos, Vector3.new(0, -6, 0), edgeParams) then
+					break
+				end
+
+				dt = preRender:Wait()
+			end
 
 			if isStopped(humanoid) then
 				return false
 			end
 
+			local dist = math.sqrt(horizontalDistanceSquared(root.Position, targetPos))
+			local duration = math.max(1, dist / math.max(humanoid.WalkSpeed, 1) + 0.5)
+
 			jump()
-			return moveTowardFor(humanoid, root, targetPos, 1) and waitUntilLanded(character, humanoid)
+			return moveTowardFor(humanoid, root, targetPos, duration)
+				and waitUntilLanded(character, humanoid)
+				and horizontalDistanceSquared(root.Position, targetPos) <= 12 * 12
+				and root.Position.Y >= targetPos.Y - 6
 		end
 
 		return {
@@ -49357,7 +49401,6 @@ do
 				[3250] = "Jump1",
 			},
 			[2633] = {
-				[3243] = "Jump1",
 				[3250] = "Jump1",
 			},
 			[2737] = {
@@ -49472,87 +49515,101 @@ do
 			local humanoid = playerState.Humanoid
 			local rootPart = playerState.Root
 
-			movement.WaitUntilLanded(character, humanoid)
-			if isStopped(humanoid) then
-				return false
-			end
-
-			local path = precomputedPath or getPath(rootPart.Position, targetPos, configState.cannon, configState.jump_shortcuts)
-			if not path then
-				local notify = playerState.Notify
-				notify("No path found", targetName or "<no name>", { Type = "error" })
-
-				if horizontalDistSq(rootPart.Position, localPlayer.SpawnPos.Value.Position) > 81 then
-					humanoid.Health = 0
-					localPlayer.CharacterAdded:Wait()
-
-					playerState.Context.Cancelled = nil
-				end
-
-				task.wait(1)
-				return false
-			end
-
 			local debugDrawer = nil
 
-			local route = if configState.glider then getGliderRoute(rootPart.Position, path) else path
-			local debugHandle = if debugDrawer then debugDrawer.Draw(rootPart.Position, route) else nil
-			local succeeded = true
-
-			for stepIndex, waypoint in route do
+			for attempt = 0, if precomputedPath then 0 else 2 do
+				movement.WaitUntilLanded(character, humanoid)
 				if isStopped(humanoid) then
-					succeeded = false
-					break
+					return false
 				end
 
-				local label = waypoint.Label
-				local isJump = label == "Jump" or label == "Jump1"
+				local path = precomputedPath or getPath(rootPart.Position, targetPos, configState.cannon, configState.jump_shortcuts)
+				if not path then
+					if attempt == 0 then
+						local notify = playerState.Notify
+						notify("No path found", targetName or "<no name>", { Type = "error" })
 
-				if label ~= "" and not isJump then
-					if executeTravelAction(label, waypoint.Position) == false then
+						if horizontalDistSq(rootPart.Position, localPlayer.SpawnPos.Value.Position) > 81 then
+							humanoid.Health = 0
+							localPlayer.CharacterAdded:Wait()
+
+							playerState.Context.Cancelled = nil
+						end
+
+						task.wait(1)
+					end
+
+					return false
+				end
+
+				local route = if configState.glider then getGliderRoute(rootPart.Position, path) else path
+				local debugHandle = if debugDrawer then debugDrawer.Draw(rootPart.Position, route) else nil
+				local succeeded = true
+
+				for stepIndex, waypoint in route do
+					if isStopped(humanoid) then
 						succeeded = false
 						break
 					end
-				else
-					local waypointPos = waypoint.Position
-					local startY = rootPart.Position.Y
 
-					if isJump then
-						if label == "Jump1" and humanoid.WalkSpeed > 55 then
-							task.wait(0.1)
-						end
+					local label = waypoint.Label
+					local isJump = label == "Jump" or label == "Jump1"
 
-						local distSq
-
-						waitWhile(function()
-							distSq = horizontalDistSq(rootPart.Position, waypointPos)
-							return distSq > 16 and not isStopped(humanoid) and isInAir(character, humanoid)
-						end, 4)
-
-						if isStopped(humanoid) then
+					if label ~= "" and not isJump then
+						if executeTravelAction(label, waypoint.Position) == false then
 							succeeded = false
 							break
 						end
+					else
+						local waypointPos = waypoint.Position
+						local startY = rootPart.Position.Y
 
-						if distSq > 16 or math.abs(startY - waypointPos.Y) > 2 then
-							jump()
+						if isJump then
+							if label == "Jump1" and humanoid.WalkSpeed > 55 then
+								task.wait(0.1)
+							end
+
+							local distSq
+
+							waitWhile(function()
+								distSq = horizontalDistSq(rootPart.Position, waypointPos)
+								return distSq > 16 and not isStopped(humanoid) and isInAir(character, humanoid)
+							end, 4)
+
+							if isStopped(humanoid) then
+								succeeded = false
+								break
+							end
+
+							if distSq > 16 or math.abs(startY - waypointPos.Y) > 2 then
+								jump()
+							end
+						end
+
+						local nextWaypoint = route[stepIndex + 1]
+						local isNightEdge = nextWaypoint ~= nil and nextWaypoint.Label == "Night"
+						local nextTarget = if nextWaypoint and not isNightEdge then nextWaypoint.Position else nil
+						local radius = if isNightEdge then 1.2 else nil
+
+						if not walkRoute(humanoid, rootPart, waypointPos, nextTarget, startY, radius) then
+							succeeded = false
+							break
 						end
 					end
+				end
 
-					local nextWaypoint = route[stepIndex + 1]
-					if not walkRoute(humanoid, rootPart, waypointPos, nextWaypoint and nextWaypoint.Position, startY) then
-						succeeded = false
-						break
-					end
+				humanoid:Move(Vector3.zero, false)
+
+				if debugDrawer then
+					debugDrawer.Clear(debugHandle)
+				end
+
+				if succeeded or isStopped(humanoid) then
+					return succeeded
 				end
 			end
 
-			humanoid:Move(Vector3.zero, false)
-
-			if debugDrawer then
-				debugDrawer.Clear(debugHandle)
-			end
-			return succeeded
+			return false
 		end
 
 		return {
@@ -54861,7 +54918,11 @@ do
 				return false
 			elseif
 				toyName == "Night Memory Match"
-				and (lighting.ClockTime < 19 and lighting.ClockTime > 5 or runtime.Humanoid.WalkSpeed > 50)
+				and (
+					lighting.ClockTime < 19 and lighting.ClockTime > 5
+					or runtime.Humanoid.WalkSpeed < 29
+					or runtime.Humanoid.WalkSpeed > 50
+				)
 			then
 				return false
 			elseif
