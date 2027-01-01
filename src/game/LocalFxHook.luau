@@ -117,18 +117,27 @@ local function onLocalFx(fxName, payload)
 	elseif fxName == "Lob" then
 		if payload.Caught then
 			lobs[payload.Caught] = nil
-		elseif state.lobs and not payload.Bounce and payload.ID and payload.Start and payload.Goal and payload.Icon then
+		elseif payload.Bounce then
+			if payload.ID ~= nil then
+				lobs[payload.ID] = nil
+			end
+		elseif state.lobs and payload.ID ~= nil and typeof(payload.Start) == "Vector3" and typeof(payload.Goal) == "Vector3" then
 			local serverNow = workspace:GetServerTimeNow()
-			local startTime = payload.StartTime or serverNow
+			local startTime = if type(payload.StartTime) == "number" then payload.StartTime else serverNow
+			local flightTime = if type(payload.FlightTime) == "number" then payload.FlightTime else 2
+			local remaining = startTime + flightTime + 0.15 - serverNow
 
-			lobs[payload.ID] = {
-				End = clock() + (startTime + (payload.FlightTime or 2) - serverNow),
-				Icon = payload.Icon,
-				Pos = payload.Goal,
-			}
+			if remaining > 0.05 then
+				lobs[payload.ID] = {
+					End = clock() + remaining,
+					Icon = payload.Icon,
+					IconColor = payload.IconColor,
+					Pos = payload.Goal,
+				}
 
-			enabledTasks.lobs = true
-			cancelTask2("lobs")
+				enabledTasks.lobs = true
+				cancelTask2("lobs")
+			end
 		end
 
 		if shouldHideParticle("Lobs") then
