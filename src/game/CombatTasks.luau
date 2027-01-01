@@ -696,8 +696,11 @@ local function killMondoChick(maxWaitSec)
 				end
 				preRender:Wait()
 			else
+				local startFrame = sessionState.Frame
 				farm(options)
-				preRender:Wait()
+				if sessionState.Frame == startFrame then
+					preRender:Wait()
+				end
 			end
 		else
 			preRender:Wait()
@@ -811,12 +814,16 @@ local function killViciousBee(data)
 		SkipStatus = true,
 	}
 
-	while sessionState.Active and configState.autofarm and instance.Parent and heartbeat:Wait() and not context.Cancelled and not isPlayerDead() do
+	while sessionState.Active and configState.autofarm and instance.Parent and not context.Cancelled and not isPlayerDead() do
+		local startFrame = sessionState.Frame
 		if data.Root and data.Root.Parent then
 			local pos = data.Root.Position
 			options.Origin = Vector3.new(pos.X, fieldY, pos.Z)
 		end
 		farm(options)
+		if sessionState.Frame == startFrame then
+			preRender:Wait()
+		end
 	end
 
 	stopMoving()

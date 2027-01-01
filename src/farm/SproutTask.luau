@@ -80,8 +80,12 @@ end
 local function farmSprout(sproutModel, sproutInfo)
 	setField(sproutInfo.Field, true)
 
-	while sproutModel.Parent and runService.Heartbeat:Wait() and not context.Cancelled do
+	while sproutModel.Parent and not context.Cancelled do
+		local startFrame = runtime.Frame
 		farm()
+		if runtime.Frame == startFrame then
+			runService.PreRender:Wait()
+		end
 	end
 
 	if context.Cancelled then
@@ -101,7 +105,8 @@ local function farmSprout(sproutModel, sproutInfo)
 		NoFarm = true,
 	}
 
-	while os.clock() - lootStartTime < 20 and runService.Heartbeat:Wait() do
+	while os.clock() - lootStartTime < 20 do
+		local startFrame = runtime.Frame
 		if runtime.Humanoid.Health == 0 then
 			task.wait(1)
 			context.Cancelled = nil
@@ -132,6 +137,10 @@ local function farmSprout(sproutModel, sproutInfo)
 			if context.Cancelled then
 				continue
 			end
+		end
+
+		if runtime.Frame == startFrame then
+			runService.PreRender:Wait()
 		end
 
 		if plantedNext then

@@ -52773,10 +52773,18 @@ do
 
 		local isPlayerFrozen = Modules.GameBridge().IsPlayerFrozen
 		local threadManager = Modules.ThreadManager()
+		local connectionManager = Modules.ConnectionManager()
 
 		local services = Modules.Services()
 		local localPlayer = services.LocalPlayer
 		local runService = services.RunService
+
+		local frameCount = 0
+		farmEngine.Frame = 0
+		connectionManager.Add("farm_frame", runService.PreRender:Connect(function()
+			frameCount += 1
+			farmEngine.Frame = frameCount
+		end))
 
 		local errorCooldown = 1
 		local lastErrorTimes = {}
@@ -52887,7 +52895,9 @@ do
 
 		local function start()
 			threadManager.Add("farm", function()
-				while runService.PreRender:Wait() do
+				while true do
+					local startFrame = frameCount
+
 					if farmEngine.Humanoid.Health == 0 then
 						task.wait(1)
 						continue
@@ -52916,6 +52926,10 @@ do
 									break
 								end
 							end
+						end
+
+						if frameCount == startFrame then
+							runService.PreRender:Wait()
 						end
 					else
 						task.wait(0.05)
@@ -54357,8 +54371,12 @@ do
 		local function farmSprout(sproutModel, sproutInfo)
 			setField(sproutInfo.Field, true)
 
-			while sproutModel.Parent and runService.Heartbeat:Wait() and not context.Cancelled do
+			while sproutModel.Parent and not context.Cancelled do
+				local startFrame = runtime.Frame
 				farm()
+				if runtime.Frame == startFrame then
+					runService.PreRender:Wait()
+				end
 			end
 
 			if context.Cancelled then
@@ -54378,7 +54396,8 @@ do
 				NoFarm = true,
 			}
 
-			while os.clock() - lootStartTime < 20 and runService.Heartbeat:Wait() do
+			while os.clock() - lootStartTime < 20 do
+				local startFrame = runtime.Frame
 				if runtime.Humanoid.Health == 0 then
 					task.wait(1)
 					context.Cancelled = nil
@@ -54409,6 +54428,10 @@ do
 					if context.Cancelled then
 						continue
 					end
+				end
+
+				if runtime.Frame == startFrame then
+					runService.PreRender:Wait()
 				end
 
 				if plantedNext then
@@ -54667,7 +54690,8 @@ do
 			local fieldItems = items.Field[puffInfo.Field]
 			local endTime = os.clock() + 4
 
-			while not context.Cancelled and os.clock() < endTime and runService.Heartbeat:Wait() do
+			while not context.Cancelled and os.clock() < endTime do
+				local startFrame = runtime.Frame
 				local hasSticker = next(fieldItems.Sticker) ~= nil
 				lootOptions.Range = if hasSticker then nil else 25
 
@@ -54676,6 +54700,9 @@ do
 				end
 
 				farm(lootOptions)
+				if runtime.Frame == startFrame then
+					runService.PreRender:Wait()
+				end
 			end
 		end
 
@@ -54690,8 +54717,12 @@ do
 				Range = 25,
 			}
 
-			while puffModel.Parent and runService.Heartbeat:Wait() and not context.Cancelled do
+			while puffModel.Parent and not context.Cancelled do
+				local startFrame = runtime.Frame
 				farm(farmOptions)
+				if runtime.Frame == startFrame then
+					runService.PreRender:Wait()
+				end
 			end
 
 			if context.Cancelled then
@@ -55973,8 +56004,11 @@ do
 					break
 				end
 
+				local startFrame = runtime.Frame
 				farmStep(farmOpts)
-				heartbeat:Wait()
+				if runtime.Frame == startFrame then
+					services.RunService.PreRender:Wait()
+				end
 			end
 
 			if prioToken then
@@ -62679,8 +62713,11 @@ do
 						end
 						preRender:Wait()
 					else
+						local startFrame = sessionState.Frame
 						farm(options)
-						preRender:Wait()
+						if sessionState.Frame == startFrame then
+							preRender:Wait()
+						end
 					end
 				else
 					preRender:Wait()
@@ -62794,12 +62831,16 @@ do
 				SkipStatus = true,
 			}
 
-			while sessionState.Active and configState.autofarm and instance.Parent and heartbeat:Wait() and not context.Cancelled and not isPlayerDead() do
+			while sessionState.Active and configState.autofarm and instance.Parent and not context.Cancelled and not isPlayerDead() do
+				local startFrame = sessionState.Frame
 				if data.Root and data.Root.Parent then
 					local pos = data.Root.Position
 					options.Origin = Vector3.new(pos.X, fieldY, pos.Z)
 				end
 				farm(options)
+				if sessionState.Frame == startFrame then
+					preRender:Wait()
+				end
 			end
 
 			stopMoving()
@@ -64292,7 +64333,7 @@ do
 		local context = sessionState.Context
 		local configState = Modules.ConfigManager().State
 		local items = Modules.TrackedItemsStore().Items
-		local heartbeat = Modules.Services().RunService.Heartbeat
+		local preRender = Modules.Services().RunService.PreRender
 		local fields = Modules.Fields()
 		local isWithinRange = Modules.WithinRangeXZ()
 		local farm = Modules.FarmRunner().Farm
@@ -64423,8 +64464,11 @@ do
 					break
 				end
 
+				local startFrame = sessionState.Frame
 				farm(options)
-				heartbeat:Wait()
+				if sessionState.Frame == startFrame then
+					preRender:Wait()
+				end
 			end
 		end
 	end
@@ -64614,7 +64658,7 @@ do
 		-- @module MobsTask: Hunts selected Combat-tab and quest mobs by field with smart avoidance and drop looting
 		local taskQueue = Modules.TaskQueue()
 		local items = Modules.TrackedItemsStore().Items
-		local heartbeat = Modules.Services().RunService.Heartbeat
+		local preRender = Modules.Services().RunService.PreRender
 
 		local config = Modules.ConfigManager()
 		local configState = config.State
@@ -64745,6 +64789,7 @@ do
 					break
 				end
 
+				local startFrame = playerState.Frame
 				farm({
 					SkipConvert = true,
 					SkipSprinklers = true,
@@ -64752,7 +64797,9 @@ do
 					Avoid = avoid,
 					AvoidMobs = avoid ~= nil,
 				})
-				heartbeat:Wait()
+				if playerState.Frame == startFrame then
+					preRender:Wait()
+				end
 
 				if playerState.Humanoid.Health <= 0 then
 					if console then

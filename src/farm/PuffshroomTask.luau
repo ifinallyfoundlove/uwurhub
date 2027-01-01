@@ -87,7 +87,8 @@ local function lootPuffshroom(puffInfo)
 	local fieldItems = items.Field[puffInfo.Field]
 	local endTime = os.clock() + 4
 
-	while not context.Cancelled and os.clock() < endTime and runService.Heartbeat:Wait() do
+	while not context.Cancelled and os.clock() < endTime do
+		local startFrame = runtime.Frame
 		local hasSticker = next(fieldItems.Sticker) ~= nil
 		lootOptions.Range = if hasSticker then nil else 25
 
@@ -96,6 +97,9 @@ local function lootPuffshroom(puffInfo)
 		end
 
 		farm(lootOptions)
+		if runtime.Frame == startFrame then
+			runService.PreRender:Wait()
+		end
 	end
 end
 
@@ -110,8 +114,12 @@ local function farmPuffshroom(puffModel, puffInfo)
 		Range = 25,
 	}
 
-	while puffModel.Parent and runService.Heartbeat:Wait() and not context.Cancelled do
+	while puffModel.Parent and not context.Cancelled do
+		local startFrame = runtime.Frame
 		farm(farmOptions)
+		if runtime.Frame == startFrame then
+			runService.PreRender:Wait()
+		end
 	end
 
 	if context.Cancelled then

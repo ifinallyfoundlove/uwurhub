@@ -1,7 +1,7 @@
 -- @module MobsTask: Hunts selected Combat-tab and quest mobs by field with smart avoidance and drop looting
 local taskQueue = Modules.TaskQueue()
 local items = Modules.TrackedItemsStore().Items
-local heartbeat = Modules.Services().RunService.Heartbeat
+local preRender = Modules.Services().RunService.PreRender
 
 local config = Modules.ConfigManager()
 local configState = config.State
@@ -132,6 +132,7 @@ taskQueue.Add("mobs", function()
 			break
 		end
 
+		local startFrame = playerState.Frame
 		farm({
 			SkipConvert = true,
 			SkipSprinklers = true,
@@ -139,7 +140,9 @@ taskQueue.Add("mobs", function()
 			Avoid = avoid,
 			AvoidMobs = avoid ~= nil,
 		})
-		heartbeat:Wait()
+		if playerState.Frame == startFrame then
+			preRender:Wait()
+		end
 
 		if playerState.Humanoid.Health <= 0 then
 			if console then

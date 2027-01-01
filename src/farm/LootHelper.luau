@@ -3,7 +3,7 @@ local sessionState = Modules.SessionState()
 local context = sessionState.Context
 local configState = Modules.ConfigManager().State
 local items = Modules.TrackedItemsStore().Items
-local heartbeat = Modules.Services().RunService.Heartbeat
+local preRender = Modules.Services().RunService.PreRender
 local fields = Modules.Fields()
 local isWithinRange = Modules.WithinRangeXZ()
 local farm = Modules.FarmRunner().Farm
@@ -134,7 +134,10 @@ return function(fieldName, waitTime, timeLimit, origins, extraOptions)
 			break
 		end
 
+		local startFrame = sessionState.Frame
 		farm(options)
-		heartbeat:Wait()
+		if sessionState.Frame == startFrame then
+			preRender:Wait()
+		end
 	end
 end

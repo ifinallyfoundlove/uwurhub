@@ -11,10 +11,18 @@ local fallbackTasks = taskRegistry.Fallback
 
 local isPlayerFrozen = Modules.GameBridge().IsPlayerFrozen
 local threadManager = Modules.ThreadManager()
+local connectionManager = Modules.ConnectionManager()
 
 local services = Modules.Services()
 local localPlayer = services.LocalPlayer
 local runService = services.RunService
+
+local frameCount = 0
+farmEngine.Frame = 0
+connectionManager.Add("farm_frame", runService.PreRender:Connect(function()
+	frameCount += 1
+	farmEngine.Frame = frameCount
+end))
 
 local errorCooldown = 1
 local lastErrorTimes = {}
@@ -125,7 +133,9 @@ end
 
 local function start()
 	threadManager.Add("farm", function()
-		while runService.PreRender:Wait() do
+		while true do
+			local startFrame = frameCount
+
 			if farmEngine.Humanoid.Health == 0 then
 				task.wait(1)
 				continue
@@ -154,6 +164,10 @@ local function start()
 							break
 						end
 					end
+				end
+
+				if frameCount == startFrame then
+					runService.PreRender:Wait()
 				end
 			else
 				task.wait(0.05)

@@ -229,8 +229,11 @@ local function collectToyLoot(toyName, origin)
 			break
 		end
 
+		local startFrame = runtime.Frame
 		farmStep(farmOpts)
-		heartbeat:Wait()
+		if runtime.Frame == startFrame then
+			services.RunService.PreRender:Wait()
+		end
 	end
 
 	if prioToken then
