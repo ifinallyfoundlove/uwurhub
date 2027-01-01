@@ -11499,8 +11499,9 @@ do
 			}, { Right = true, Enabled_D = true }),
 
 			ui.Folder("Bosses", {
-				ui.Switch("Wait For Baby Love", "baby_love", false),
-				ui.Switch("Farm Baby Love", "baby_love_farm", false, { Indent = true, ShowIf = { Id = "baby_love" } }),
+				ui.Switch("Farm Baby Love", "baby_love_farm", false, {
+					Tooltip = "Prioritizes Baby Love tokens while any boss is waiting for Baby Love",
+				}),
 				ui.Switch("Auto Kill Tunnel Bear", "tunnel_bear", false),
 				ui.Switch("Collect Loot", "tunnel_bear_loot", true, { Indent = true, ShowIf = { Id = "tunnel_bear" } }),
 				ui.Switch("Wait For Baby Love", "tunnel_bear_baby_love", false, { Indent = true, ShowIf = { Id = "tunnel_bear" } }),
@@ -61526,8 +61527,7 @@ do
 		end
 
 		local function checkBabyLoveReady(bossTaskKey, bossLabel, bossBabyLoveKey)
-			local needBabyLove = configState.baby_love == true
-				or (bossBabyLoveKey ~= nil and configState[bossBabyLoveKey] == true)
+			local needBabyLove = bossBabyLoveKey ~= nil and configState[bossBabyLoveKey] == true
 			if not needBabyLove then
 				updateBabyLovePrio(bossTaskKey, false)
 				return true
@@ -62060,7 +62060,7 @@ do
 			syncBoss()
 			config.OnChange(entry.Config, syncBoss)
 			config.OnChange(entry.BabyLove, function(enabled)
-				if not enabled and not configState.baby_love then
+				if not enabled then
 					updateBabyLovePrio(entry.Task, false)
 				end
 			end)
@@ -62075,22 +62075,8 @@ do
 		end)
 
 		config.OnChange("vicious_baby_love", function(enabled)
-			if not enabled and not configState.baby_love then
-				updateBabyLovePrio("vicious", false)
-			end
-		end)
-
-		config.OnChange("baby_love", function(enabled)
 			if not enabled then
-				for _, entry in BOSS_TOGGLES do
-					if not configState[entry.BabyLove] then
-						waitingForBabyLove[entry.Task] = nil
-					end
-				end
-				if not configState.vicious_baby_love then
-					waitingForBabyLove.vicious = nil
-				end
-				syncBabyLovePrio()
+				updateBabyLovePrio("vicious", false)
 			end
 		end)
 

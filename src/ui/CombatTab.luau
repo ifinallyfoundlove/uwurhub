@@ -40,8 +40,9 @@ return ui.Tab("Combat", "rbxassetid://10734975692", {
 	}, { Right = true, Enabled_D = true }),
 
 	ui.Folder("Bosses", {
-		ui.Switch("Wait For Baby Love", "baby_love", false),
-		ui.Switch("Farm Baby Love", "baby_love_farm", false, { Indent = true, ShowIf = { Id = "baby_love" } }),
+		ui.Switch("Farm Baby Love", "baby_love_farm", false, {
+			Tooltip = "Prioritizes Baby Love tokens while any boss is waiting for Baby Love",
+		}),
 		ui.Switch("Auto Kill Tunnel Bear", "tunnel_bear", false),
 		ui.Switch("Collect Loot", "tunnel_bear_loot", true, { Indent = true, ShowIf = { Id = "tunnel_bear" } }),
 		ui.Switch("Wait For Baby Love", "tunnel_bear_baby_love", false, { Indent = true, ShowIf = { Id = "tunnel_bear" } }),

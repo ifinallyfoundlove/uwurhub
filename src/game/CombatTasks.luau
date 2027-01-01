@@ -140,8 +140,7 @@ local function clearBabyLovePrio()
 end
 
 local function checkBabyLoveReady(bossTaskKey, bossLabel, bossBabyLoveKey)
-	local needBabyLove = configState.baby_love == true
-		or (bossBabyLoveKey ~= nil and configState[bossBabyLoveKey] == true)
+	local needBabyLove = bossBabyLoveKey ~= nil and configState[bossBabyLoveKey] == true
 	if not needBabyLove then
 		updateBabyLovePrio(bossTaskKey, false)
 		return true
@@ -674,7 +673,7 @@ for _, entry in BOSS_TOGGLES do
 	syncBoss()
 	config.OnChange(entry.Config, syncBoss)
 	config.OnChange(entry.BabyLove, function(enabled)
-		if not enabled and not configState.baby_love then
+		if not enabled then
 			updateBabyLovePrio(entry.Task, false)
 		end
 	end)
@@ -689,22 +688,8 @@ config.OnChange("vicious", function(enabled)
 end)
 
 config.OnChange("vicious_baby_love", function(enabled)
-	if not enabled and not configState.baby_love then
-		updateBabyLovePrio("vicious", false)
-	end
-end)
-
-config.OnChange("baby_love", function(enabled)
 	if not enabled then
-		for _, entry in BOSS_TOGGLES do
-			if not configState[entry.BabyLove] then
-				waitingForBabyLove[entry.Task] = nil
-			end
-		end
-		if not configState.vicious_baby_love then
-			waitingForBabyLove.vicious = nil
-		end
-		syncBabyLovePrio()
+		updateBabyLovePrio("vicious", false)
 	end
 end)
 
