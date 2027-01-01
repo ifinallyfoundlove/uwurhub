@@ -5,6 +5,7 @@ local configState = config.State
 local sessionState = Modules.SessionState()
 local context = sessionState.Context
 local heartbeat = Modules.Services().RunService.Heartbeat
+local preRender = Modules.Services().RunService.PreRender
 local gameBridge = Modules.GameBridge()
 local movement = Modules.MovementController()
 local walk = Modules.Movement()
@@ -365,7 +366,7 @@ local function fightKingBeetleInCircle(spawnerName, maxWaitSec)
 			end
 		end
 
-		heartbeat:Wait()
+		preRender:Wait()
 	end
 
 	stopMoving()

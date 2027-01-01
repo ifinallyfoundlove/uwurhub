@@ -52677,7 +52677,7 @@ do
 
 		local function start()
 			threadManager.Add("farm", function()
-				while runService.Heartbeat:Wait() do
+				while runService.PreRender:Wait() do
 					if farmEngine.Humanoid.Health == 0 then
 						task.wait(1)
 						continue
@@ -61700,6 +61700,7 @@ do
 		local sessionState = Modules.SessionState()
 		local context = sessionState.Context
 		local heartbeat = Modules.Services().RunService.Heartbeat
+		local preRender = Modules.Services().RunService.PreRender
 		local gameBridge = Modules.GameBridge()
 		local movement = Modules.MovementController()
 		local walk = Modules.Movement()
@@ -62060,7 +62061,7 @@ do
 					end
 				end
 
-				heartbeat:Wait()
+				preRender:Wait()
 			end
 
 			stopMoving()

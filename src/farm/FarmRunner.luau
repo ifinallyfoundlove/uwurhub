@@ -118,7 +118,7 @@ end
 
 local function start()
 	threadManager.Add("farm", function()
-		while runService.Heartbeat:Wait() do
+		while runService.PreRender:Wait() do
 			if farmEngine.Humanoid.Health == 0 then
 				task.wait(1)
 				continue
