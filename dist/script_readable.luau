@@ -10515,6 +10515,55 @@ do
 			onChange("mobile_toggle", updateMobileToggle)
 			updateMobileToggle(state.mobile_toggle)
 
+			local function updateScale(scaleVal)
+				local main = window.Main
+				if not main then
+					return
+				end
+				local num = tonumber(scaleVal)
+				local existing = main:FindFirstChildOfClass("UIScale")
+				if not num or num <= 0 then
+					if existing then
+						existing:Destroy()
+					end
+					return
+				end
+				local uiScale = existing or Instance.new("UIScale")
+				uiScale.Scale = math.clamp(num, 0.5, 2.0)
+				uiScale.Parent = main
+			end
+
+			onChange("window_scale", updateScale)
+			updateScale(state.window_scale)
+
+			local function updateBackground(bgVal)
+				local main = window.Main
+				if not main then
+					return
+				end
+				local existing = main:FindFirstChild("uwurhubBackground")
+				local trimmed = if type(bgVal) == "string" then (bgVal:match("^%s*(.-)%s*$") or "") else ""
+				if trimmed == "" then
+					if existing then
+						existing:Destroy()
+					end
+					return
+				end
+				local assetId = if tonumber(trimmed) then `rbxassetid://{trimmed}` else trimmed
+				local img = existing or Instance.new("ImageLabel")
+				img.Name = "uwurhubBackground"
+				img.BackgroundTransparency = 1
+				img.Image = assetId
+				img.ImageTransparency = 0.7
+				img.ScaleType = Enum.ScaleType.Crop
+				img.Size = UDim2.fromScale(1, 1)
+				img.ZIndex = 0
+				img.Parent = main
+			end
+
+			onChange("window_background", updateBackground)
+			updateBackground(state.window_background)
+
 			if state.mobile_toggle and state.start_minimized then
 				window.Main.Visible = false
 			end
@@ -60653,6 +60702,829 @@ do
 	end
 end
 
+-- [BadgesTask] src/game/BadgesTask.luau
+do
+	local function __mod()
+		-- @module BadgesTask: Auto-claims collectible badges via Badges.GetSetData and BadgeEvent
+		local tasks = Modules.TaskQueue()
+		local configState = Modules.ConfigManager().State
+		local sessionState = Modules.SessionState()
+		local gameBridge = Modules.GameBridge()
+		local replicatedStorage = Modules.Services().ReplicatedStorage
+
+		local badgesOk, badgesModule = pcall(function()
+			return require(replicatedStorage.Badges)
+		end)
+
+		local lastCheck = 0
+
+		tasks.Add("badges", function()
+			if not configState.badges_claim or not badgesOk or type(badgesModule) ~= "table" then
+				return true
+			end
+
+			local now = os.clock()
+			if now - lastCheck < 30 then
+				return true
+			end
+			lastCheck = now
+
+			local okCache, cache = pcall(gameBridge.Cache)
+			if not okCache or type(cache) ~= "table" then
+				return true
+			end
+
+			local okSets, sets = pcall(badgesModule.GetSets)
+			if not okSets or type(sets) ~= "table" then
+				return true
+			end
+
+			local console = sessionState.Console
+			for badgeName in sets do
+				local okData, setData = pcall(badgesModule.GetSetData, badgeName, cache)
+				if okData and type(setData) == "table" and setData.Collectible then
+					if console then
+						console.Log("Claiming badge:", badgeName)
+					end
+					pcall(gameBridge.Event.BadgeEvent, "Collect", badgeName)
+					task.wait(0.35)
+				end
+			end
+
+			return true
+		end)
+
+		return nil
+	end
+	Modules.BadgesTask = function()
+		local cached = Modules.cache.BadgesTask
+		if not cached then
+			cached = { value = __mod() }
+			Modules.cache.BadgesTask = cached
+		end
+		return cached.value
+	end
+end
+
+-- [NectarCondenserTask] src/game/NectarCondenserTask.luau
+do
+	local function __mod()
+		-- @module NectarCondenserTask: Condenses full nectar buffs (>= 12h) into vials via NectarCondenser remote
+		local tasks = Modules.TaskQueue()
+		local configState = Modules.ConfigManager().State
+		local sessionState = Modules.SessionState()
+		local gameBridge = Modules.GameBridge()
+		local movement = Modules.MovementController()
+		local nectarTypes = Modules.NectarTypes()
+
+		local NECTAR_COST = 43200 -- 12 hours in seconds
+		local MAX_VIALS = 10
+		local lastAttempt = 0
+
+		local function getRemainingSeconds(nectarName)
+			local tile = gameBridge.GetBuffTile(`{nectarName} Nectar`)
+			if not tile or not tile.TimerStart or not tile.TimerDur then
+				return 0
+			end
+			return (tile.TimerStart + tile.TimerDur) - workspace:GetServerTimeNow()
+		end
+
+		tasks.Add("nectar_condenser", function()
+			if not configState.condenser then
+				return true
+			end
+
+			local now = os.clock()
+			if now - lastAttempt < 15 then
+				return true
+			end
+
+			local selected = configState.condenser_nectars
+			if type(selected) ~= "table" or next(selected) == nil then
+				return true
+			end
+
+			local okCache, cache = pcall(gameBridge.Cache)
+			if not okCache or type(cache) ~= "table" or type(cache.Eggs) ~= "table" then
+				return true
+			end
+
+			local targetNectar
+			for _, nectarName in nectarTypes do
+				if selected[nectarName] then
+					local vials = tonumber(cache.Eggs[`{nectarName}Vial`]) or 0
+					if vials < MAX_VIALS and getRemainingSeconds(nectarName) >= NECTAR_COST then
+						targetNectar = nectarName
+						break
+					end
+				end
+			end
+
+			if not targetNectar then
+				return true
+			end
+
+			local toy = workspace.Toys:FindFirstChild("Nectar Condenser")
+			local platform = toy and toy:FindFirstChild("Platform")
+			if not platform or not platform:IsA("BasePart") then
+				return true
+			end
+
+			lastAttempt = now
+			local console = sessionState.Console
+			if console then
+				console.Status(true, "Condensing", targetNectar, "Nectar")
+			end
+
+			if not movement.Move(platform.Position, "Nectar Condenser", nil, true) then
+				return false
+			end
+
+			pcall(gameBridge.Event.NectarCondenser, targetNectar)
+			task.wait(0.5)
+			return true
+		end)
+
+		return nil
+	end
+	Modules.NectarCondenserTask = function()
+		local cached = Modules.cache.NectarCondenserTask
+		if not cached then
+			cached = { value = __mod() }
+			Modules.cache.NectarCondenserTask = cached
+		end
+		return cached.value
+	end
+end
+
+-- [BoostersTask] src/game/BoostersTask.luau
+do
+	local function __mod()
+		-- @module BoostersTask: Activates allowed field boosters using existing ToyRunner movement and cooldown checks
+		local tasks = Modules.TaskQueue()
+		local configState = Modules.ConfigManager().State
+		local gameBridge = Modules.GameBridge()
+		local toyRunner = Modules.ToyRunner()
+
+		local BOOSTER_NAMES = {
+			"Field Booster",
+			"Red Field Booster",
+			"Blue Field Booster",
+		}
+
+		local lastCheck = 0
+
+		tasks.Add("boosters", function()
+			if not configState.boosters_enabled then
+				return true
+			end
+
+			local now = os.clock()
+			if now - lastCheck < 10 then
+				return true
+			end
+			lastCheck = now
+
+			local allowed = configState.boosters_allowed
+			if type(allowed) ~= "table" or next(allowed) == nil then
+				return true
+			end
+
+			local okCache, cache = pcall(gameBridge.Cache)
+			if not okCache or type(cache) ~= "table" then
+				return true
+			end
+
+			for _, boosterName in BOOSTER_NAMES do
+				if allowed[boosterName] then
+					local toy = workspace.Toys:FindFirstChild(boosterName)
+					local platform = toy and toy:FindFirstChild("Platform")
+					if toy and platform and platform:IsA("BasePart") then
+						local okCd, cd = pcall(toyRunner.GetCooldown, boosterName, toy, cache)
+						if okCd and type(cd) == "number" and cd <= 0 then
+							toyRunner.DoToy(boosterName, {
+								Instance = toy,
+								Position = platform.Position,
+							})
+							task.wait(0.5)
+							break
+						end
+					end
+				end
+			end
+
+			return true
+		end)
+
+		return nil
+	end
+	Modules.BoostersTask = function()
+		local cached = Modules.cache.BoostersTask
+		if not cached then
+			cached = { value = __mod() }
+			Modules.cache.BoostersTask = cached
+		end
+		return cached.value
+	end
+end
+
+-- [StickerStackerTask] src/game/StickerStackerTask.luau
+do
+	local function __mod()
+		-- @module StickerStackerTask: Automates Sticker Stack activation (sticker or 25 tickets) and optional unplaced sticker discard
+		local tasks = Modules.TaskQueue()
+		local configState = Modules.ConfigManager().State
+		local sessionState = Modules.SessionState()
+		local gameBridge = Modules.GameBridge()
+		local movement = Modules.MovementController()
+		local replicatedStorage = Modules.Services().ReplicatedStorage
+
+		local stackOk, stickerStack = pcall(function()
+			return require(replicatedStorage.StickerStack)
+		end)
+		local fileOk, stickerFile = pcall(function()
+			return require(replicatedStorage.Stickers.StickerFile)
+		end)
+
+		local lastAttempt = 0
+
+		local function toStickerFile(entry)
+			if type(entry) ~= "table" then
+				return nil
+			end
+			if entry.GetTypeName then
+				return entry
+			end
+			if fileOk and type(stickerFile) == "table" and type(entry[1]) == "number" then
+				local ok, sf = pcall(stickerFile.FromData, { entry[1], entry[2], entry[3], entry[4] })
+				if ok then
+					return sf
+				end
+			end
+			return nil
+		end
+
+		local function processAutoDiscard(cache)
+			if not configState.stacker_discard then
+				return
+			end
+			local discardList = configState.discard_stickers
+			if type(discardList) ~= "table" or next(discardList) == nil then
+				return
+			end
+			local book = cache.Stickers and cache.Stickers.Book
+			if type(book) ~= "table" then
+				return
+			end
+
+			local console = sessionState.Console
+			for _, rawEntry in book do
+				local sf = toStickerFile(rawEntry)
+				if sf and not sf:IsPlaced() then
+					local typeName = sf:GetTypeName()
+					if typeName and discardList[typeName] then
+						if console then
+							console.Log("Discarding sticker:", typeName)
+						end
+						pcall(gameBridge.Event.StickerDiscard, sf, false)
+						task.wait(0.35)
+						break
+					end
+				end
+			end
+		end
+
+		tasks.Add("stacker", function()
+			if not configState.stacker and not configState.stacker_discard then
+				return true
+			end
+
+			local now = os.clock()
+			if now - lastAttempt < 20 then
+				return true
+			end
+
+			local okCache, cache = pcall(gameBridge.Cache)
+			if not okCache or type(cache) ~= "table" or type(cache.Stickers) ~= "table" then
+				return true
+			end
+
+			lastAttempt = now
+			processAutoDiscard(cache)
+
+			if not configState.stacker or not stackOk or type(stickerStack) ~= "table" then
+				return true
+			end
+
+			local okCd, offCd = pcall(stickerStack.IsOffCooldown, cache)
+			if not okCd or not offCd then
+				return true
+			end
+
+			local selected = configState.stacker_stickers
+			local targetArg
+
+			if type(selected) == "table" and next(selected) ~= nil then
+				local okList, donatables = pcall(stickerStack.GetDonatableStickerFiles, cache)
+				if okList and type(donatables) == "table" then
+					for _, sf in donatables do
+						local okName, typeName = pcall(sf.GetTypeName, sf)
+						if okName and typeName and selected[typeName] then
+							targetArg = sf
+							break
+						end
+					end
+				end
+			end
+
+			if not targetArg and configState.stacker_tickets then
+				local tickets = cache.Eggs and tonumber(cache.Eggs.Ticket) or 0
+				if tickets >= (stickerStack.BOOST_TICKET_COST or 25) then
+					targetArg = "Tickets"
+				end
+			end
+
+			if not targetArg then
+				return true
+			end
+
+			local toy = workspace.Toys:FindFirstChild("Sticker Stack")
+			local platform = toy and (toy:FindFirstChild("Platform") or toy:FindFirstChild("StackModel"))
+			if platform and platform:IsA("BasePart") then
+				local console = sessionState.Console
+				if console then
+					console.Status(true, "Activating Sticker Stack", if type(targetArg) == "string" then "(Tickets)" else "")
+				end
+				if not movement.Move(platform.Position, "Sticker Stack", nil, true) then
+					return false
+				end
+			end
+
+			pcall(gameBridge.Event.StickerStackActivate, targetArg)
+			task.wait(0.5)
+			return true
+		end)
+
+		return nil
+	end
+	Modules.StickerStackerTask = function()
+		local cached = Modules.cache.StickerStackerTask
+		if not cached then
+			cached = { value = __mod() }
+			Modules.cache.StickerStackerTask = cached
+		end
+		return cached.value
+	end
+end
+
+-- [CombatTasks] src/game/CombatTasks.luau
+do
+	local function __mod()
+		-- @module CombatTasks: Registers boss and mob combat tasks using walking MovementController (no Tween/WalkSpeed writes)
+		local tasks = Modules.TaskQueue()
+		local configState = Modules.ConfigManager().State
+		local sessionState = Modules.SessionState()
+		local gameBridge = Modules.GameBridge()
+		local movement = Modules.MovementController()
+		local fields = Modules.Fields()
+		local items = Modules.TrackedItemsStore().Items
+
+		local function getMonsterPosition(monster)
+			if not monster or not monster.Parent then
+				return nil
+			end
+			local primary = monster.PrimaryPart or monster:FindFirstChild("HumanoidRootPart") or monster:FindFirstChildWhichIsA("BasePart")
+			return if primary then primary.Position else nil
+		end
+
+		local function isMobAlive(monster)
+			if not monster or not monster.Parent then
+				return false
+			end
+			local hum = monster:FindFirstChildOfClass("Humanoid")
+			return not hum or hum.Health > 0
+		end
+
+		local function engageFieldBoss(bossKey, fieldName, statusLabel, maxWaitSec)
+			local console = sessionState.Console
+			if console then
+				console.Status(true, statusLabel)
+			end
+			if sessionState.FieldName ~= fieldName then
+				fields.Set(fieldName, true)
+			end
+
+			local deadline = os.clock() + (maxWaitSec or 180)
+			local root = sessionState.Root
+			while sessionState.Active and os.clock() < deadline do
+				local boss = items[bossKey]
+				if not isMobAlive(boss) then
+					return true
+				end
+				local bossPos = getMonsterPosition(boss)
+				if bossPos and root then
+					-- Orbit at safe walking distance around boss
+					local angle = os.clock() * 1.4
+					local targetPos = bossPos + Vector3.new(math.cos(angle) * 14, 0, math.sin(angle) * 14)
+					movement.FarmParticle(targetPos, 4)
+				end
+				task.wait(0.2)
+			end
+			return true
+		end
+
+		local function findSpawnerByMonsterType(monsterTypeName)
+			local spawners = workspace:FindFirstChild("MonsterSpawners")
+			if not spawners then
+				return nil, nil
+			end
+			for _, spawner in spawners:GetChildren() do
+				local typeVal = spawner:FindFirstChild("MonsterType")
+				if typeVal and typeVal:IsA("StringValue") and typeVal.Value == monsterTypeName then
+					local okReady, ready = pcall(gameBridge.IsMobReady, spawner.Name)
+					if okReady and ready then
+						return spawner.Name, spawner
+					end
+				end
+			end
+			return nil, nil
+		end
+
+		local function runSpawnerByType(monsterTypeName, statusLabel, maxWaitSec)
+			local spawnerName, spawner = findSpawnerByMonsterType(monsterTypeName)
+			if not spawnerName or not spawner then
+				return true
+			end
+			local part = if spawner:IsA("BasePart") then spawner else spawner:FindFirstChildWhichIsA("BasePart")
+			if not part then
+				return true
+			end
+
+			local console = sessionState.Console
+			if console then
+				console.Status(true, statusLabel)
+			end
+			if not movement.Move(part.Position, spawnerName, nil, true) then
+				return false
+			end
+
+			local deadline = os.clock() + (maxWaitSec or 25)
+			while sessionState.Active and os.clock() < deadline do
+				local okStill, stillReady = pcall(gameBridge.IsMobReady, spawnerName)
+				if okStill and not stillReady then
+					return true
+				end
+				task.wait(0.5)
+			end
+			return true
+		end
+
+		tasks.Add("crab", function()
+			if not configState.crab or not isMobAlive(items.CocoCrab) then
+				return true
+			end
+			return engageFieldBoss("CocoCrab", "Coconut Field", "Fighting Coconut Crab", 300)
+		end)
+
+		tasks.Add("king_beetle", function()
+			if not configState.king_beetle then
+				return true
+			end
+			return runSpawnerByType("King Beetle", "Fighting King Beetle", 45)
+		end)
+
+		tasks.Add("tunnel_bear", function()
+			if not configState.tunnel_bear then
+				return true
+			end
+			return runSpawnerByType("Tunnel Bear", "Fighting Tunnel Bear", 60)
+		end)
+
+		tasks.Add("mondo", function()
+			if not configState.mondo or not isMobAlive(items.Mondo) then
+				return true
+			end
+			return engageFieldBoss("Mondo", "Mountain Top Field", "Fighting Mondo Chick", 240)
+		end)
+
+		tasks.Add("stump_snail", function()
+			if not configState.snail or not isMobAlive(items.StumpSnail) then
+				return true
+			end
+			return engageFieldBoss("StumpSnail", "Stump Field", "Training Stump Snail", 180)
+		end)
+
+		local MOB_TYPES = {
+			{ Config = "ladybug", MonsterType = "Ladybug" },
+			{ Config = "beetle", MonsterType = "Rhino Beetle" },
+			{ Config = "spider", MonsterType = "Spider" },
+			{ Config = "mantis", MonsterType = "Mantis" },
+			{ Config = "scorpion", MonsterType = "Scorpion" },
+			{ Config = "werewolf", MonsterType = "Werewolf" },
+		}
+
+		tasks.Add("mobs", function()
+			for _, entry in MOB_TYPES do
+				if configState[entry.Config] then
+					local spawnerName = findSpawnerByMonsterType(entry.MonsterType)
+					if spawnerName then
+						return runSpawnerByType(entry.MonsterType, `Hunting {entry.MonsterType}`, 25)
+					end
+				end
+			end
+			return true
+		end)
+
+		tasks.Add("vicious", function()
+			if not configState.vicious then
+				return true
+			end
+			local vicious = items.Vicious
+			if type(vicious) == "Instance" and isMobAlive(vicious) then
+				local pos = getMonsterPosition(vicious)
+				if pos then
+					local fieldName = fields.Find(pos)
+					if fieldName then
+						return engageFieldBoss("Vicious", fieldName, "Fighting Vicious Bee", 180)
+					end
+				end
+			end
+			return true
+		end)
+
+		return nil
+	end
+	Modules.CombatTasks = function()
+		local cached = Modules.cache.CombatTasks
+		if not cached then
+			cached = { value = __mod() }
+			Modules.cache.CombatTasks = cached
+		end
+		return cached.value
+	end
+end
+
+-- [RbcTask] src/game/RbcTask.luau
+do
+	local function __mod()
+		-- @module RbcTask: Listens to real RoboBearGui events and drives RBC selection, Drive Use, and RBC materials
+		local tasks = Modules.TaskQueue()
+		local config = Modules.ConfigManager()
+		local configState = config.State
+		local configValues = config.Values
+		local sessionState = Modules.SessionState()
+		local gameBridge = Modules.GameBridge()
+		local fields = Modules.Fields()
+		local autoMaterials = Modules.AutoMaterials()
+		local replicatedStorage = Modules.Services().ReplicatedStorage
+
+		local eventsOk, eventsModule = pcall(function()
+			return require(replicatedStorage.Events)
+		end)
+
+		local currentRound = 0
+		local inChallenge = false
+		local lastMatUse = {}
+		local lastDriveUseRound = {}
+		local pendingBees
+		local pendingUpgrades
+		local pendingQuests
+		local roundActive = false
+
+		local function logRbc(...)
+			local console = sessionState.Console
+			if console then
+				console.Log("[RBC]", ...)
+			end
+		end
+
+		local function useConfiguredDrives(roundNum)
+			local drives = configState.rbc_use_drives
+			if type(drives) ~= "table" or next(drives) == nil then
+				return
+			end
+			local minRound = tonumber(configState.rbc_use_drives_min) or 10
+			if roundNum < minRound then
+				return
+			end
+			for driveColor, enabled in drives do
+				if enabled and lastDriveUseRound[driveColor] ~= roundNum then
+					local driveItem = `{driveColor} Drive`
+					local okCache, cache = pcall(gameBridge.Cache)
+					local owned = if okCache and type(cache) == "table" and type(cache.Eggs) == "table"
+						then (tonumber(cache.Eggs[driveItem]) or 0)
+						else 0
+					if owned > 0 then
+						lastDriveUseRound[driveColor] = roundNum
+						logRbc("Using drive:", driveItem, "on round", roundNum)
+						pcall(gameBridge.Event.PlayerActivesCommand, { Name = driveItem })
+						task.wait(0.25)
+					end
+				end
+			end
+		end
+
+		local function useConfiguredRbcMaterials(roundNum)
+			if not configState.rbc_materials then
+				return
+			end
+			local now = os.clock()
+			for _, material in autoMaterials.List do
+				local name = material.Name
+				local prefix = "rbc_mat_" .. autoMaterials.ConfigPrefix(name)
+				if configValues[prefix] then
+					local minRound = tonumber(configValues[prefix .. "_min_round"]) or 15
+					local interval = tonumber(configValues[prefix .. "_interval"]) or material.DefaultInterval
+					local intervalSec = if material.Seconds then interval else interval * 60
+					if roundNum >= minRound and (now - (lastMatUse[name] or 0)) >= intervalSec then
+						lastMatUse[name] = now
+						logRbc("Using RBC material:", name, "on round", roundNum)
+						pcall(gameBridge.Event.PlayerActivesCommand, { Name = name })
+						task.wait(0.2)
+					end
+				end
+			end
+		end
+
+		local function pickBestBeeIndex(options)
+			if type(options) ~= "table" then
+				return 1
+			end
+			local bestIdx = 1
+			local bestPrio = math.huge
+			for idx, entry in options do
+				local beeName = if type(entry) == "table" then (entry.Type or entry.Name) else tostring(entry)
+				if type(beeName) == "string" then
+					local key = "rbc_bee_" .. string.lower((beeName:gsub("%s+", "_")))
+					if configValues[key] ~= false then
+						local prio = tonumber(configValues[key .. "_prio"]) or 99
+						if prio < bestPrio then
+							bestPrio = prio
+							bestIdx = idx
+						end
+					end
+				end
+			end
+			return bestIdx
+		end
+
+		local function pickBestUpgradeIndex(options)
+			if type(options) ~= "table" then
+				return 1
+			end
+			local bestIdx = 1
+			local bestCost = math.huge
+			local maxCost = tonumber(configValues.rbc_upg_max_cost) or 500
+			for idx, entry in options do
+				local cost = if type(entry) == "table" then (tonumber(entry.Cost) or 0) else 0
+				if cost <= maxCost and cost < bestCost then
+					bestCost = cost
+					bestIdx = idx
+				end
+			end
+			return bestIdx
+		end
+
+		local function pickBestQuestIndex(options)
+			if type(options) ~= "table" then
+				return 1
+			end
+			local preset = configState.rbc_preset or "Red"
+			for idx, entry in options do
+				local desc = if type(entry) == "table" then tostring(entry.Name or entry.Desc or "") else tostring(entry)
+				if string.find(string.lower(desc), string.lower(preset), 1, true) then
+					return idx
+				end
+			end
+			return 1
+		end
+
+		if eventsOk and type(eventsModule) == "table" and type(eventsModule.ClientListen) == "function" then
+			pcall(eventsModule.ClientListen, "RoboBearBeeSelect", function(options)
+				inChallenge = true
+				pendingBees = options
+			end)
+
+			pcall(eventsModule.ClientListen, "RoboBearUpgradeSelect", function(options)
+				inChallenge = true
+				pendingUpgrades = options
+			end)
+
+			pcall(eventsModule.ClientListen, "RoboBearQuestSelect", function(options)
+				inChallenge = true
+				pendingQuests = options
+			end)
+
+			pcall(eventsModule.ClientListen, "RoboBearRoundStart", function(roundData)
+				inChallenge = true
+				roundActive = true
+				if type(roundData) == "table" and tonumber(roundData.Round) then
+					currentRound = tonumber(roundData.Round)
+				else
+					currentRound += 1
+				end
+				logRbc("Round started:", currentRound)
+			end)
+
+			pcall(eventsModule.ClientListen, "RoboBearRoundEnd", function()
+				roundActive = false
+			end)
+
+			pcall(eventsModule.ClientListen, "RoboBearChallengeEnd", function()
+				inChallenge = false
+				roundActive = false
+				currentRound = 0
+				table.clear(lastDriveUseRound)
+				if configState.rbc_enabled then
+					task.delay(1, function()
+						pcall(gameBridge.Event.RoboBearClaimRewards)
+					end)
+				end
+			end)
+		end
+
+		tasks.Add("rbc_start", function()
+			if not configState.rbc_enabled or not inChallenge then
+				return true
+			end
+
+			if pendingBees then
+				local idx = pickBestBeeIndex(pendingBees)
+				pendingBees = nil
+				logRbc("Selecting bee slot:", idx)
+				pcall(gameBridge.Event.RoboBearBeeSelect, idx)
+				task.wait(0.35)
+			end
+
+			if pendingUpgrades then
+				local minUpgRound = tonumber(configValues.rbc_upg_min_round) or 1
+				if (configState.rbc_cog_upgrades or configState.rbc_upgrades) and currentRound >= minUpgRound then
+					local idx = pickBestUpgradeIndex(pendingUpgrades)
+					pendingUpgrades = nil
+					logRbc("Selecting upgrade slot:", idx)
+					pcall(gameBridge.Event.RoboBearUpgradeSelect, idx)
+					task.wait(0.35)
+				else
+					pendingUpgrades = nil
+				end
+			end
+
+			if pendingQuests then
+				local idx = pickBestQuestIndex(pendingQuests)
+				pendingQuests = nil
+				logRbc("Selecting quest slot:", idx)
+				pcall(gameBridge.Event.RoboBearQuestSelect, idx)
+				task.wait(0.35)
+				pcall(gameBridge.Event.RoboBearRoundStart)
+			end
+
+			return true
+		end)
+
+		tasks.Add("rbc", function()
+			if not configState.rbc_enabled or not inChallenge or not roundActive then
+				return true
+			end
+
+			if configState.rbc_disable_at_round and currentRound >= (tonumber(configState.rbc_disable_at_round_min) or 15) then
+				config.Set("rbc_enabled", false)
+				return true
+			end
+
+			if configState.rbc_quit_at_round and currentRound >= (tonumber(configState.rbc_disable_at_round_min) or 15) then
+				pcall(gameBridge.Event.RoboBearRoundEnd, true)
+				return true
+			end
+
+			useConfiguredDrives(currentRound)
+			useConfiguredRbcMaterials(currentRound)
+
+			-- Move to preset best field during active RBC round
+			local preset = configState.rbc_preset or "Red"
+			local targetField = if preset == "Blue"
+				then configState.rbc_best_blue_field
+				elseif preset == "White" then configState.rbc_best_white_field
+				else configState.rbc_best_red_field
+
+			if type(targetField) == "string" and targetField ~= "" and targetField ~= "None" and sessionState.FieldName ~= targetField then
+				fields.Set(targetField, true)
+			end
+
+			return "farm"
+		end)
+
+		return nil
+	end
+	Modules.RbcTask = function()
+		local cached = Modules.cache.RbcTask
+		if not cached then
+			cached = { value = __mod() }
+			Modules.cache.RbcTask = cached
+		end
+		return cached.value
+	end
+end
+
 -- [ModuleBootstrap] src/misc/ModuleBootstrap.luau
 do
 	local function __mod()
@@ -60736,6 +61608,12 @@ do
 		Modules.LeavesTask()
 		Modules.FlowerFarmTask()
 		Modules.FarmPrioritySync()
+		Modules.BadgesTask()
+		Modules.NectarCondenserTask()
+		Modules.BoostersTask()
+		Modules.StickerStackerTask()
+		Modules.CombatTasks()
+		Modules.RbcTask()
 
 		return nil
 	end

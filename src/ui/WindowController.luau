@@ -21,6 +21,55 @@ return function(window)
 	onChange("mobile_toggle", updateMobileToggle)
 	updateMobileToggle(state.mobile_toggle)
 
+	local function updateScale(scaleVal)
+		local main = window.Main
+		if not main then
+			return
+		end
+		local num = tonumber(scaleVal)
+		local existing = main:FindFirstChildOfClass("UIScale")
+		if not num or num <= 0 then
+			if existing then
+				existing:Destroy()
+			end
+			return
+		end
+		local uiScale = existing or Instance.new("UIScale")
+		uiScale.Scale = math.clamp(num, 0.5, 2.0)
+		uiScale.Parent = main
+	end
+
+	onChange("window_scale", updateScale)
+	updateScale(state.window_scale)
+
+	local function updateBackground(bgVal)
+		local main = window.Main
+		if not main then
+			return
+		end
+		local existing = main:FindFirstChild("uwurhubBackground")
+		local trimmed = if type(bgVal) == "string" then (bgVal:match("^%s*(.-)%s*$") or "") else ""
+		if trimmed == "" then
+			if existing then
+				existing:Destroy()
+			end
+			return
+		end
+		local assetId = if tonumber(trimmed) then `rbxassetid://{trimmed}` else trimmed
+		local img = existing or Instance.new("ImageLabel")
+		img.Name = "uwurhubBackground"
+		img.BackgroundTransparency = 1
+		img.Image = assetId
+		img.ImageTransparency = 0.7
+		img.ScaleType = Enum.ScaleType.Crop
+		img.Size = UDim2.fromScale(1, 1)
+		img.ZIndex = 0
+		img.Parent = main
+	end
+
+	onChange("window_background", updateBackground)
+	updateBackground(state.window_background)
+
 	if state.mobile_toggle and state.start_minimized then
 		window.Main.Visible = false
 	end

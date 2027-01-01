@@ -2232,6 +2232,54 @@
     "summary": "Listens to farm_priorities config changes, parses task order with overlap insertion, updates the task scheduler order, and cancels conflicting secondary tasks."
   },
   {
+    "id": "tBadges",
+    "name": "BadgesTask",
+    "path": "src/game/BadgesTask.luau",
+    "category": "game",
+    "summary": "Auto-claims collectible badges via Badges.GetSetData and BadgeEvent.",
+    "lines": 50
+  },
+  {
+    "id": "tCond",
+    "name": "NectarCondenserTask",
+    "path": "src/game/NectarCondenserTask.luau",
+    "category": "game",
+    "summary": "Condenses >=12h nectar buffs into vials via NectarCondenser remote.",
+    "lines": 77
+  },
+  {
+    "id": "tBoost",
+    "name": "BoostersTask",
+    "path": "src/game/BoostersTask.luau",
+    "category": "game",
+    "summary": "Activates allowed field boosters using ToyRunner.",
+    "lines": 57
+  },
+  {
+    "id": "tStack",
+    "name": "StickerStackerTask",
+    "path": "src/game/StickerStackerTask.luau",
+    "category": "game",
+    "summary": "Automates Sticker Stack donation/tickets and unplaced sticker discard.",
+    "lines": 135
+  },
+  {
+    "id": "tCombat",
+    "name": "CombatTasks",
+    "path": "src/game/CombatTasks.luau",
+    "category": "game",
+    "summary": "Boss and mob combat tasks using walking MovementController.",
+    "lines": 173
+  },
+  {
+    "id": "tRbc",
+    "name": "RbcTask",
+    "path": "src/game/RbcTask.luau",
+    "category": "game",
+    "summary": "RBC event listener, bee/upgrade/quest selection, Drive Use, and RBC materials.",
+    "lines": 247
+  },
+  {
     "id": "dJ",
     "name": "ModuleBootstrap",
     "path": "src/misc/ModuleBootstrap.luau",

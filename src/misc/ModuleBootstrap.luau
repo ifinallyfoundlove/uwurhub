@@ -78,5 +78,11 @@ Modules.TokenTask()
 Modules.LeavesTask()
 Modules.FlowerFarmTask()
 Modules.FarmPrioritySync()
+Modules.BadgesTask()
+Modules.NectarCondenserTask()
+Modules.BoostersTask()
+Modules.StickerStackerTask()
+Modules.CombatTasks()
+Modules.RbcTask()
 
 return nil
