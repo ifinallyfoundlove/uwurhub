@@ -43,19 +43,6 @@ local HOMEPAGE_FIELDS = {
 	White = "Sunflower Field",
 }
 
-local UPGRADE_MOD_TO_KEY = {
-	PollenBonus = "pollen",
-	BaseProductionRate = "convert_rate",
-	Capacity = "capacity",
-	ContainerSpace = "capacity",
-	CritChance = "crit_chance",
-	CritPower = "crit_power",
-	BeeAttack = "bee_attack",
-	AttackPower = "bee_attack",
-	BeeAbilityRate = "ability_rate",
-	InstantConversion = "instant_conv",
-}
-
 local currentRound = 0
 local inChallenge = false
 local roundActive = false
@@ -428,7 +415,14 @@ local function huntGoldCogmower(roundNum)
 	return false
 end
 
-local function classifyUpgradeKey(upgradeName)
+local function slugifyName(name)
+	local s = string.gsub(name, "[^%w]+", "_")
+	s = string.gsub(s, "^_+", "")
+	s = string.gsub(s, "_+$", "")
+	return string.lower(s)
+end
+
+local function getUpgradeMaxStacks(upgradeName)
 	if not upgradesOk or type(rbcUpgradesModule) ~= "table" or type(rbcUpgradesModule.GetUpgrades) ~= "function" then
 		return nil
 	end
@@ -437,61 +431,56 @@ local function classifyUpgradeKey(upgradeName)
 		return nil
 	end
 	local def = allUpgrades[upgradeName]
-	if type(def) ~= "table" or type(def.BuffMods) ~= "table" then
-		return nil
-	end
-	for _, mod in def.BuffMods do
-		if type(mod) == "table" then
-			if mod.Type == "PollenBonus" and type(mod.Params) == "table" then
-				if mod.Params.Color == "Red" then
-					return "red_pollen"
-				elseif mod.Params.Color == "Blue" then
-					return "blue_pollen"
-				elseif mod.Params.Color == "White" then
-					return "white_pollen"
-				end
-			end
-			local mapped = UPGRADE_MOD_TO_KEY[mod.Type]
-			if mapped then
-				return mapped
-			end
-		end
+	if type(def) == "table" and tonumber(def.MaxStacks) then
+		return tonumber(def.MaxStacks)
 	end
 	return nil
 end
 
 local function pickBestBeeIndex(options)
-	if type(options) ~= "table" then
+	if type(options) ~= "table" or #options == 0 then
 		return 1, false
 	end
+	local preferGifted = configValues.rbc_bee_prefer_gifted ~= false
 	local hasDigital = false
-	local bestIdx = 1
+	local bestIdx
 	local bestPrio = math.huge
+	local bestGifted = false
+	local fallbackIdx = 1
+	local fallbackGifted = false
+
 	for idx, entry in options do
 		local beeName = if type(entry) == "table" then (entry.Type or entry.Name) else tostring(entry)
+		local isGifted = type(entry) == "table" and entry.Gifted == true
+		if isGifted and not fallbackGifted then
+			fallbackGifted = true
+			fallbackIdx = idx
+		end
+
 		if type(beeName) == "string" then
 			if string.find(beeName, "Digital", 1, true) then
 				hasDigital = true
-				bestIdx = idx
-				bestPrio = -1
 			end
-			local key = "rbc_bee_" .. string.lower((beeName:gsub("%s+", "_")))
-			if not string.find(beeName, " Bee", 1, true) then
-				key = "rbc_bee_" .. string.lower((beeName:gsub("%s+", "_"))) .. "_bee"
-			end
+			local norm = string.lower((beeName:gsub("%s+", "_")))
+			local key = if string.find(norm, "_bee$", 1) then ("rbc_bee_" .. norm) else ("rbc_bee_" .. norm .. "_bee")
 			if configValues[key] ~= false then
 				local prio = tonumber(configValues[key .. "_prio"]) or 99
-				if prio < bestPrio then
+				if not bestIdx
+					or prio < bestPrio
+					or (prio == bestPrio and preferGifted and isGifted and not bestGifted)
+				then
 					bestPrio = prio
+					bestGifted = isGifted
 					bestIdx = idx
 				end
 			end
 		end
 	end
-	return bestIdx, hasDigital
+
+	return (bestIdx or fallbackIdx), hasDigital
 end
 
-local function pickBestUpgradeIndex(options, cogs)
+local function pickBestUpgradeIndex(options, cogs, activeChallenge)
 	if type(options) ~= "table" then
 		return nil
 	end
@@ -512,25 +501,29 @@ local function pickBestUpgradeIndex(options, cogs)
 			continue
 		end
 
-		if useCustom then
-			local catKey = classifyUpgradeKey(upgName)
-			if catKey then
-				local enabledKey = "rbc_upg_" .. catKey
-				if configValues[enabledKey] == false then
-					continue
-				end
-				local prio = tonumber(configValues[enabledKey .. "_prio"]) or 99
-				if prio < bestPrio or (prio == bestPrio and cost < bestCost) then
-					bestPrio = prio
-					bestCost = cost
-					bestIdx = idx
-				end
-				continue
-			end
+		local currentLevel = getActiveUpgradeLevel(activeChallenge, upgName)
+		local hardMax = getUpgradeMaxStacks(upgName)
+		if hardMax and currentLevel >= hardMax then
+			continue
 		end
 
-		if 50 < bestPrio or (50 == bestPrio and cost < bestCost) then
-			bestPrio = 50
+		if useCustom then
+			local id = "rbc_upg_" .. slugifyName(upgName)
+			if configValues[id] == false then
+				continue
+			end
+			local targetMax = tonumber(configValues[id .. "_max_lvl"]) or hardMax
+			if targetMax and currentLevel >= targetMax then
+				continue
+			end
+			local prio = tonumber(configValues[id .. "_prio"]) or 10
+			if prio < bestPrio or (prio == bestPrio and cost < bestCost) then
+				bestPrio = prio
+				bestCost = cost
+				bestIdx = idx
+			end
+		elseif 10 < bestPrio or (10 == bestPrio and cost < bestCost) then
+			bestPrio = 10
 			bestCost = cost
 			bestIdx = idx
 		end
@@ -678,7 +671,7 @@ tasks.Add("rbc_start", function()
 	if pendingUpgrades then
 		local minUpgRound = tonumber(configValues.rbc_upg_min_round) or 1
 		local buyAllowed = (configState.rbc_cog_upgrades or configState.rbc_upgrades) and currentRound >= minUpgRound
-		local pickedIdx = if buyAllowed then pickBestUpgradeIndex(pendingUpgrades, cogs) else nil
+		local pickedIdx = if buyAllowed then pickBestUpgradeIndex(pendingUpgrades, cogs, activeChallenge) else nil
 		pendingUpgrades = nil
 
 		if pickedIdx then

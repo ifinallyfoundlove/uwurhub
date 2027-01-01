@@ -10716,33 +10716,68 @@ end
 -- [RbcBeePriorityTab] src/ui/RbcBeePriorityTab.luau
 do
 	local function __mod()
-		-- @module RbcBeePriorityTab: Modal schema for configuring bee selection priority during Robo Bear Challenge
+		-- @module RbcBeePriorityTab: Modal schema for configuring priority for all 46 bees during Robo Bear Challenge
 		local ui = Modules.UiSchema()
 
 		local beeList = {
-			"Digital Bee",
-			"Precise Bee",
-			"Spicy Bee",
-			"Tadpole Bee",
-			"Buoyant Bee",
-			"Fuzzy Bee",
-			"Vector Bee",
-			"Bear Bee",
-			"Gummy Bee",
-			"Vicious Bee",
-			"Festive Bee",
-			"Tabby Bee",
-			"Photon Bee",
-			"Crimson Bee",
-			"Cobalt Bee",
+			{ Name = "Digital Bee", Rarity = "Event" },
+			{ Name = "Precise Bee", Rarity = "Mythic" },
+			{ Name = "Spicy Bee", Rarity = "Mythic" },
+			{ Name = "Tadpole Bee", Rarity = "Mythic" },
+			{ Name = "Buoyant Bee", Rarity = "Mythic" },
+			{ Name = "Fuzzy Bee", Rarity = "Mythic" },
+			{ Name = "Vector Bee", Rarity = "Mythic" },
+			{ Name = "Bear Bee", Rarity = "Event" },
+			{ Name = "Gummy Bee", Rarity = "Event" },
+			{ Name = "Vicious Bee", Rarity = "Event" },
+			{ Name = "Festive Bee", Rarity = "Event" },
+			{ Name = "Tabby Bee", Rarity = "Event" },
+			{ Name = "Photon Bee", Rarity = "Event" },
+			{ Name = "Crimson Bee", Rarity = "Event" },
+			{ Name = "Cobalt Bee", Rarity = "Event" },
+			{ Name = "Puppy Bee", Rarity = "Event" },
+			{ Name = "Windy Bee", Rarity = "Event" },
+			{ Name = "Baby Bee", Rarity = "Legendary" },
+			{ Name = "Carpenter Bee", Rarity = "Legendary" },
+			{ Name = "Demon Bee", Rarity = "Legendary" },
+			{ Name = "Diamond Bee", Rarity = "Legendary" },
+			{ Name = "Lion Bee", Rarity = "Legendary" },
+			{ Name = "Music Bee", Rarity = "Legendary" },
+			{ Name = "Ninja Bee", Rarity = "Legendary" },
+			{ Name = "Shy Bee", Rarity = "Legendary" },
+			{ Name = "Bubble Bee", Rarity = "Epic" },
+			{ Name = "Bucko Bee", Rarity = "Epic" },
+			{ Name = "Commander Bee", Rarity = "Epic" },
+			{ Name = "Demo Bee", Rarity = "Epic" },
+			{ Name = "Exhausted Bee", Rarity = "Epic" },
+			{ Name = "Fire Bee", Rarity = "Epic" },
+			{ Name = "Frosty Bee", Rarity = "Epic" },
+			{ Name = "Honey Bee", Rarity = "Epic" },
+			{ Name = "Rage Bee", Rarity = "Epic" },
+			{ Name = "Riley Bee", Rarity = "Epic" },
+			{ Name = "Shocked Bee", Rarity = "Epic" },
+			{ Name = "Bomber Bee", Rarity = "Rare" },
+			{ Name = "Brave Bee", Rarity = "Rare" },
+			{ Name = "Bumble Bee", Rarity = "Rare" },
+			{ Name = "Cool Bee", Rarity = "Rare" },
+			{ Name = "Hasty Bee", Rarity = "Rare" },
+			{ Name = "Looker Bee", Rarity = "Rare" },
+			{ Name = "Rad Bee", Rarity = "Rare" },
+			{ Name = "Rascal Bee", Rarity = "Rare" },
+			{ Name = "Stubborn Bee", Rarity = "Rare" },
+			{ Name = "Basic Bee", Rarity = "Common" },
 		}
 
-		local folders = {}
+		local folders = {
+			ui.Folder("General", {
+				ui.Switch("Prefer Gifted Bees (Tie-Break)", "rbc_bee_prefer_gifted", true),
+			}),
+		}
 		local maxPriority = #beeList
 
-		for index, beeName in beeList do
-			local key = "rbc_bee_" .. string.lower((beeName:gsub("%s+", "_")))
-			table.insert(folders, ui.Folder(beeName, {
+		for index, bee in beeList do
+			local key = "rbc_bee_" .. string.lower((bee.Name:gsub("%s+", "_")))
+			table.insert(folders, ui.Folder(bee.Name .. " (" .. bee.Rarity .. ")", {
 				ui.Switch("Prioritize", key, true),
 				ui.Slider("Priority", key .. "_prio", 1, maxPriority, index, {
 					Scale = true,
@@ -10767,21 +10802,83 @@ end
 -- [RbcUpgradesTab] src/ui/RbcUpgradesTab.luau
 do
 	local function __mod()
-		-- @module RbcUpgradesTab: Modal schema for configuring custom cog upgrade filters during Robo Bear Challenge
+		-- @module RbcUpgradesTab: Modal schema for configuring all 73 Robo Bear Challenge upgrades (Buy, Priority, Max Level)
 		local ui = Modules.UiSchema()
 
-		local upgradeCategories = {
-			{ Key = "pollen", Label = "Pollen" },
-			{ Key = "red_pollen", Label = "Red Pollen" },
-			{ Key = "blue_pollen", Label = "Blue Pollen" },
-			{ Key = "white_pollen", Label = "White Pollen" },
-			{ Key = "bee_attack", Label = "Bee Attack" },
-			{ Key = "convert_rate", Label = "Convert Rate" },
-			{ Key = "capacity", Label = "Capacity" },
-			{ Key = "crit_chance", Label = "Critical Chance" },
-			{ Key = "crit_power", Label = "Critical Power" },
-			{ Key = "ability_rate", Label = "Bee Ability Rate" },
-			{ Key = "instant_conv", Label = "Instant Conversion" },
+		local upgrades = {
+			{ Name = "Bluetooth", Slug = "bluetooth", Rarity = "Legendary", MaxStacks = 1, DefaultPrio = 2, Desc = "Boosts Blue Bee Attack and Blue Pollen." },
+			{ Name = "Bruteforce", Slug = "bruteforce", Rarity = "Legendary", MaxStacks = 1, DefaultPrio = 2, Desc = "Boosts Super-Crit Chance and Red Pollen." },
+			{ Name = "Codec", Slug = "codec", Rarity = "Legendary", MaxStacks = 1, DefaultPrio = 2, Desc = "Boosts Instant Conversion by lowering Bee Attack." },
+			{ Name = "Corrupt", Slug = "corrupt", Rarity = "Legendary", MaxStacks = 1, DefaultPrio = 2, Desc = "Increases Ability Duplication chance and boosts Duped Ability Pollen." },
+			{ Name = "Fluid Simulation", Slug = "fluid_simulation", Rarity = "Legendary", MaxStacks = 1, DefaultPrio = 2, Desc = "Boosts Goo and White Pollen." },
+			{ Name = "Multi-Core", Slug = "multi_core", Rarity = "Legendary", MaxStacks = 1, DefaultPrio = 2, Desc = "Grants x1.04 Pollen and Capacity per active Hive Combo." },
+			{ Name = "Optimize", Slug = "optimize", Rarity = "Legendary", MaxStacks = 25, DefaultPrio = 2, Desc = "Boosts Pollen, Capacity, and Convert Rate." },
+			{ Name = "Overclock", Slug = "overclock", Rarity = "Legendary", MaxStacks = 1, DefaultPrio = 2, Desc = "Boost Bee Movespeed and Ability Rate by lowering Capacity." },
+			{ Name = "Pseudo-RNG", Slug = "pseudo_rng", Rarity = "Legendary", MaxStacks = 1, DefaultPrio = 2, Desc = "Grants an additional Upgrade each roll. Boosts Crit Chance and Clover Field pollen." },
+			{ Name = "Reboot", Slug = "reboot", Rarity = "Legendary", MaxStacks = 1, DefaultPrio = 2, Desc = "Grants 1 additional quest reroll this challenge." },
+			{ Name = "Stack Overflow", Slug = "stack_overflow", Rarity = "Legendary", MaxStacks = 1, DefaultPrio = 2, Desc = "Grants bonus Cogs per Round." },
+			{ Name = "The Cloud", Slug = "the_cloud", Rarity = "Legendary", MaxStacks = 3, DefaultPrio = 2, Desc = "Greatly boosts Capacity." },
+			{ Name = "Wifi", Slug = "wifi", Rarity = "Legendary", MaxStacks = 10, DefaultPrio = 2, Desc = "Boosts Pollen in the late-game fields." },
+			{ Name = "Autocomplete", Slug = "autocomplete", Rarity = "Epic", MaxStacks = 1, DefaultPrio = 5, Desc = "One Bee option always continues a Hive Combo." },
+			{ Name = "Bandwidth", Slug = "bandwidth", Rarity = "Epic", MaxStacks = 1, DefaultPrio = 5, Desc = "Boosts Conversion At Hive and pollen from Mark and Pulse abilities." },
+			{ Name = "Base-15", Slug = "base_15", Rarity = "Epic", MaxStacks = 10, DefaultPrio = 5, Desc = "Boosts Pollen in the 15 Bee Zone." },
+			{ Name = "beeBay", Slug = "beebay", Rarity = "Epic", MaxStacks = 1, DefaultPrio = 5, Desc = "Increases the number of Bee options offered per round." },
+			{ Name = "Client-Side", Slug = "client_side", Rarity = "Epic", MaxStacks = 1, DefaultPrio = 5, Desc = "Boosts Player Movespeed and Tool Pollen by lowering Convert Rate." },
+			{ Name = "DDoS", Slug = "ddos", Rarity = "Epic", MaxStacks = 1, DefaultPrio = 5, Desc = "Bees with Bomb Abilities have a 10% chance to lob their Bomb when attacking and gathering." },
+			{ Name = "Demarcate", Slug = "demarcate", Rarity = "Epic", MaxStacks = 1, DefaultPrio = 5, Desc = "Mark tokens grant x1.03 Critical Power for 15s. Stacks up to 10 times." },
+			{ Name = "F5", Slug = "f5", Rarity = "Epic", MaxStacks = 1, DefaultPrio = 5, Desc = "Grants 1 additional quest reroll this challenge by lowering Cogs per Round." },
+			{ Name = "Fission", Slug = "fission", Rarity = "Epic", MaxStacks = 1, DefaultPrio = 5, Desc = "Boosts Pollen from Bombs, Cogs per Round, and Bee Attack by reducing Pollen." },
+			{ Name = "FOV", Slug = "fov", Rarity = "Epic", MaxStacks = 1, DefaultPrio = 5, Desc = "Increases the number of Upgrade options offered per round by lowering Critical Chance." },
+			{ Name = "Furnace", Slug = "furnace", Rarity = "Epic", MaxStacks = 1, DefaultPrio = 5, Desc = "Enhances Flames by reducing Cogs per Round." },
+			{ Name = "HDD", Slug = "hdd", Rarity = "Epic", MaxStacks = 1, DefaultPrio = 5, Desc = "Reduces Instant Conversion to greatly increase Capacity and Convert Rate at Hive." },
+			{ Name = "Inject", Slug = "inject", Rarity = "Epic", MaxStacks = 1, DefaultPrio = 5, Desc = "Improves Blue Bee Attack and Colorless Bee Attack and damage from Impale." },
+			{ Name = "Invert", Slug = "invert", Rarity = "Epic", MaxStacks = 1, DefaultPrio = 5, Desc = "Bubbles collect x4 from Red Flowers. Flames collect x4 from Blue Flowers." },
+			{ Name = "Malware", Slug = "malware", Rarity = "Epic", MaxStacks = 3, DefaultPrio = 5, Desc = "Boosts Bee Attack by lowering Capacity and Convert Rate at Hive." },
+			{ Name = "Network", Slug = "network", Rarity = "Epic", MaxStacks = 1, DefaultPrio = 5, Desc = "Boosts Mark Duration and Convert Rate by lowering Bee Attack." },
+			{ Name = "NFT", Slug = "nft", Rarity = "Epic", MaxStacks = 1, DefaultPrio = 5, Desc = "Grants additional Cogs at the end of each round by reducing Attack." },
+			{ Name = "Normalize", Slug = "normalize", Rarity = "Epic", MaxStacks = 1, DefaultPrio = 5, Desc = "Increases Pollen and Bee Attack by negating Critical Chance." },
+			{ Name = "Pop-Up", Slug = "pop_up", Rarity = "Epic", MaxStacks = 1, DefaultPrio = 5, Desc = "Enhances Bubbles and Blue Bee Attack by reducing Cogs per Round." },
+			{ Name = "Proxy", Slug = "proxy", Rarity = "Epic", MaxStacks = 1, DefaultPrio = 5, Desc = "Haste tokens grant +2% Dodge Chance for 20s. Stacks up to 10 times." },
+			{ Name = "Refactor", Slug = "refactor", Rarity = "Epic", MaxStacks = 10, DefaultPrio = 5, Desc = "Boosts Pollen from Bee Abilities by lowering Convert Rate." },
+			{ Name = "Respec: Blue", Slug = "respec_blue", Rarity = "Epic", MaxStacks = 2, DefaultPrio = 5, Desc = "Sharply lowers Blue pollen to boost the other colors." },
+			{ Name = "Respec: Red", Slug = "respec_red", Rarity = "Epic", MaxStacks = 2, DefaultPrio = 5, Desc = "Sharply lowers Red pollen to boost the other colors." },
+			{ Name = "Respec: White", Slug = "respec_white", Rarity = "Epic", MaxStacks = 2, DefaultPrio = 5, Desc = "Sharply lowers White pollen to boost the other colors." },
+			{ Name = "RGB", Slug = "rgb", Rarity = "Epic", MaxStacks = 1, DefaultPrio = 5, Desc = "Boosts Critical Chance and Pollen from Flames and Bubbles by lowering Pollen from Bees." },
+			{ Name = "Synchronize", Slug = "synchronize", Rarity = "Epic", MaxStacks = 1, DefaultPrio = 5, Desc = "Increase Bomb power and grants permanent Bomb Sync if Crimson and Cobalt bee are active." },
+			{ Name = "Torrent", Slug = "torrent", Rarity = "Epic", MaxStacks = 1, DefaultPrio = 5, Desc = "Boosts Instant Conversion and Pollen from Tornados and Beamstorm." },
+			{ Name = "Trojan", Slug = "trojan", Rarity = "Epic", MaxStacks = 10, DefaultPrio = 5, Desc = "Boosts Bee Attack by lowering Bee Movespeed." },
+			{ Name = "Virtual Pet", Slug = "virtual_pet", Rarity = "Epic", MaxStacks = 1, DefaultPrio = 5, Desc = "Boosts Bee Movespeed and Pollen from Tabby's Scratch and Puppy's Ball." },
+			{ Name = "White Noise", Slug = "white_noise", Rarity = "Epic", MaxStacks = 1, DefaultPrio = 5, Desc = "Boosts White pollen and Buzz Bomb pollen by reducing Cogs per round" },
+			{ Name = "APM", Slug = "apm", Rarity = "Rare", MaxStacks = 1, DefaultPrio = 8, Desc = "Focus tokens grant x1.03 Tool Pollen and Collector Tool Speed for 20s. Stacks up to 10 times." },
+			{ Name = "Blue Screen", Slug = "blue_screen", Rarity = "Rare", MaxStacks = 1, DefaultPrio = 8, Desc = "Blue Boost tokens grant x1.05 Attack. Stacks up to 10 times." },
+			{ Name = "Commit", Slug = "commit", Rarity = "Rare", MaxStacks = 2, DefaultPrio = 8, Desc = "Grants Critical Chance by lowering Instant Conversion." },
+			{ Name = "Crypto", Slug = "crypto", Rarity = "Rare", MaxStacks = 3, DefaultPrio = 8, Desc = "Grants additional Cogs at the end of each round by reducing Pollen and Capacity." },
+			{ Name = "Dynamo", Slug = "dynamo", Rarity = "Rare", MaxStacks = 10, DefaultPrio = 8, Desc = "Boosts Pollen from Bombs by lowering Pollen from Bees." },
+			{ Name = "Equalize", Slug = "equalize", Rarity = "Rare", MaxStacks = 1, DefaultPrio = 8, Desc = "Boosts Bee Attack and Ungifted Bee Attack and Cogs Per Round." },
+			{ Name = "Expansion", Slug = "expansion", Rarity = "Rare", MaxStacks = 100, DefaultPrio = 8, Desc = "Boost Capacity." },
+			{ Name = "GPU", Slug = "gpu", Rarity = "Rare", MaxStacks = 3, DefaultPrio = 8, Desc = "Boosts Pollen by reducing Cogs Per Round." },
+			{ Name = "Monetize", Slug = "monetize", Rarity = "Rare", MaxStacks = 1, DefaultPrio = 8, Desc = "+1 Cog per round per active Hive Combo." },
+			{ Name = "Multithread", Slug = "multithread", Rarity = "Rare", MaxStacks = 1, DefaultPrio = 8, Desc = "Allows all Bee Ability Tokens to be created during Battle by reducing Cogs Per Round." },
+			{ Name = "Nullify", Slug = "nullify", Rarity = "Rare", MaxStacks = 2, DefaultPrio = 8, Desc = "Increases Critical Power by lowering Pollen." },
+			{ Name = "Outsource", Slug = "outsource", Rarity = "Rare", MaxStacks = 3, DefaultPrio = 8, Desc = "Boosts Pollen from Bees by reducing Tool Pollen." },
+			{ Name = "RAM", Slug = "ram", Rarity = "Rare", MaxStacks = 10, DefaultPrio = 8, Desc = "Boost Capacity and Cogs Per Round." },
+			{ Name = "Router", Slug = "router", Rarity = "Rare", MaxStacks = 10, DefaultPrio = 8, Desc = "Boosts Pollen in the 10-Bee Zone fields." },
+			{ Name = "Saturate", Slug = "saturate", Rarity = "Rare", MaxStacks = 3, DefaultPrio = 8, Desc = "Enhances Blue and Colorless Bee Attack by reducing Red Bee Attack." },
+			{ Name = "SSD: Blue", Slug = "ssd_blue", Rarity = "Rare", MaxStacks = 3, DefaultPrio = 8, Desc = "Boosts Blue Field Capacity and Blue Bee Convert Rate by lowering Critical Chance." },
+			{ Name = "SSD: Red", Slug = "ssd_red", Rarity = "Rare", MaxStacks = 3, DefaultPrio = 8, Desc = "Boosts Red Field Capacity and Red Bee Convert Rate by lowering Pollen from Bombs." },
+			{ Name = "SSD: White", Slug = "ssd_white", Rarity = "Rare", MaxStacks = 3, DefaultPrio = 8, Desc = "Boosts White Field Capacity and Colorless Bee Convert Rate by lowering Bee Attack." },
+			{ Name = "Subscribe", Slug = "subscribe", Rarity = "Rare", MaxStacks = 1, DefaultPrio = 8, Desc = "Increases Cogs per Round and Event Bee Ability pollen." },
+			{ Name = "Virus", Slug = "virus", Rarity = "Rare", MaxStacks = 3, DefaultPrio = 8, Desc = "Boosts Bee Attack and Critical Chance by lowering Pollen." },
+			{ Name = "VPN", Slug = "vpn", Rarity = "Rare", MaxStacks = 3, DefaultPrio = 8, Desc = "Increases player dodge chance." },
+			{ Name = "Botnet", Slug = "botnet", Rarity = "Common", MaxStacks = 1, DefaultPrio = 10, Desc = "Boosts Pollen from Bee Gathering." },
+			{ Name = "Credit", Slug = "credit", Rarity = "Common", MaxStacks = 3, DefaultPrio = 10, Desc = "Grants additional Cogs at the end of each round." },
+			{ Name = "Defragment", Slug = "defragment", Rarity = "Common", MaxStacks = 10, DefaultPrio = 10, Desc = "Boosts Capacity by lowering Critical Power." },
+			{ Name = "Homepage", Slug = "homepage", Rarity = "Common", MaxStacks = 10, DefaultPrio = 10, Desc = "Boosts Pollen in the starting zone fields." },
+			{ Name = "Iterate", Slug = "iterate", Rarity = "Common", MaxStacks = 100, DefaultPrio = 10, Desc = "Boosts Pollen by a small amount." },
+			{ Name = "Overfit: Blue", Slug = "overfit_blue", Rarity = "Common", MaxStacks = 10, DefaultPrio = 10, Desc = "Boosts Blue pollen by reducing Player and Bee movespeed." },
+			{ Name = "Overfit: Red", Slug = "overfit_red", Rarity = "Common", MaxStacks = 10, DefaultPrio = 10, Desc = "Boosts Red pollen by reducing Capacity." },
+			{ Name = "Overfit: White", Slug = "overfit_white", Rarity = "Common", MaxStacks = 10, DefaultPrio = 10, Desc = "Boosts White pollen by reducing Convert Rate." },
+			{ Name = "Sharpen", Slug = "sharpen", Rarity = "Common", MaxStacks = 10, DefaultPrio = 10, Desc = "Boosts Bee Attack by lowering Capacity." },
 		}
 
 		local folders = {
@@ -10791,16 +10888,24 @@ do
 			}),
 		}
 
-		for _, upg in upgradeCategories do
-			local id = "rbc_upg_" .. upg.Key
-			table.insert(folders, ui.Folder(upg.Label, {
-				ui.Switch("Buy " .. upg.Label, id, true),
-				ui.Slider("Priority", id .. "_prio", 1, #upgradeCategories, 1, {
+		for _, upg in upgrades do
+			local id = "rbc_upg_" .. upg.Slug
+			local items = {
+				ui.Switch("Buy", id, true, if upg.Desc ~= "" then { Tooltip = upg.Desc } else nil),
+				ui.Slider("Priority", id .. "_prio", 1, 20, upg.DefaultPrio, {
 					Scale = true,
 					Indent = true,
 					ShowIf = { Id = id },
 				}),
-			}))
+			}
+			if upg.MaxStacks > 1 then
+				table.insert(items, ui.Slider("Max Level", id .. "_max_lvl", 1, upg.MaxStacks, upg.MaxStacks, {
+					Scale = true,
+					Indent = true,
+					ShowIf = { Id = id },
+				}))
+			end
+			table.insert(folders, ui.Folder(upg.Name .. " (" .. upg.Rarity .. ")", items))
 		end
 
 		return ui.Tab("RBC Upgrades", "", folders)
@@ -62148,19 +62253,6 @@ do
 			White = "Sunflower Field",
 		}
 
-		local UPGRADE_MOD_TO_KEY = {
-			PollenBonus = "pollen",
-			BaseProductionRate = "convert_rate",
-			Capacity = "capacity",
-			ContainerSpace = "capacity",
-			CritChance = "crit_chance",
-			CritPower = "crit_power",
-			BeeAttack = "bee_attack",
-			AttackPower = "bee_attack",
-			BeeAbilityRate = "ability_rate",
-			InstantConversion = "instant_conv",
-		}
-
 		local currentRound = 0
 		local inChallenge = false
 		local roundActive = false
@@ -62533,7 +62625,14 @@ do
 			return false
 		end
 
-		local function classifyUpgradeKey(upgradeName)
+		local function slugifyName(name)
+			local s = string.gsub(name, "[^%w]+", "_")
+			s = string.gsub(s, "^_+", "")
+			s = string.gsub(s, "_+$", "")
+			return string.lower(s)
+		end
+
+		local function getUpgradeMaxStacks(upgradeName)
 			if not upgradesOk or type(rbcUpgradesModule) ~= "table" or type(rbcUpgradesModule.GetUpgrades) ~= "function" then
 				return nil
 			end
@@ -62542,61 +62641,56 @@ do
 				return nil
 			end
 			local def = allUpgrades[upgradeName]
-			if type(def) ~= "table" or type(def.BuffMods) ~= "table" then
-				return nil
-			end
-			for _, mod in def.BuffMods do
-				if type(mod) == "table" then
-					if mod.Type == "PollenBonus" and type(mod.Params) == "table" then
-						if mod.Params.Color == "Red" then
-							return "red_pollen"
-						elseif mod.Params.Color == "Blue" then
-							return "blue_pollen"
-						elseif mod.Params.Color == "White" then
-							return "white_pollen"
-						end
-					end
-					local mapped = UPGRADE_MOD_TO_KEY[mod.Type]
-					if mapped then
-						return mapped
-					end
-				end
+			if type(def) == "table" and tonumber(def.MaxStacks) then
+				return tonumber(def.MaxStacks)
 			end
 			return nil
 		end
 
 		local function pickBestBeeIndex(options)
-			if type(options) ~= "table" then
+			if type(options) ~= "table" or #options == 0 then
 				return 1, false
 			end
+			local preferGifted = configValues.rbc_bee_prefer_gifted ~= false
 			local hasDigital = false
-			local bestIdx = 1
+			local bestIdx
 			local bestPrio = math.huge
+			local bestGifted = false
+			local fallbackIdx = 1
+			local fallbackGifted = false
+
 			for idx, entry in options do
 				local beeName = if type(entry) == "table" then (entry.Type or entry.Name) else tostring(entry)
+				local isGifted = type(entry) == "table" and entry.Gifted == true
+				if isGifted and not fallbackGifted then
+					fallbackGifted = true
+					fallbackIdx = idx
+				end
+
 				if type(beeName) == "string" then
 					if string.find(beeName, "Digital", 1, true) then
 						hasDigital = true
-						bestIdx = idx
-						bestPrio = -1
 					end
-					local key = "rbc_bee_" .. string.lower((beeName:gsub("%s+", "_")))
-					if not string.find(beeName, " Bee", 1, true) then
-						key = "rbc_bee_" .. string.lower((beeName:gsub("%s+", "_"))) .. "_bee"
-					end
+					local norm = string.lower((beeName:gsub("%s+", "_")))
+					local key = if string.find(norm, "_bee$", 1) then ("rbc_bee_" .. norm) else ("rbc_bee_" .. norm .. "_bee")
 					if configValues[key] ~= false then
 						local prio = tonumber(configValues[key .. "_prio"]) or 99
-						if prio < bestPrio then
+						if not bestIdx
+							or prio < bestPrio
+							or (prio == bestPrio and preferGifted and isGifted and not bestGifted)
+						then
 							bestPrio = prio
+							bestGifted = isGifted
 							bestIdx = idx
 						end
 					end
 				end
 			end
-			return bestIdx, hasDigital
+
+			return (bestIdx or fallbackIdx), hasDigital
 		end
 
-		local function pickBestUpgradeIndex(options, cogs)
+		local function pickBestUpgradeIndex(options, cogs, activeChallenge)
 			if type(options) ~= "table" then
 				return nil
 			end
@@ -62617,25 +62711,29 @@ do
 					continue
 				end
 
-				if useCustom then
-					local catKey = classifyUpgradeKey(upgName)
-					if catKey then
-						local enabledKey = "rbc_upg_" .. catKey
-						if configValues[enabledKey] == false then
-							continue
-						end
-						local prio = tonumber(configValues[enabledKey .. "_prio"]) or 99
-						if prio < bestPrio or (prio == bestPrio and cost < bestCost) then
-							bestPrio = prio
-							bestCost = cost
-							bestIdx = idx
-						end
-						continue
-					end
+				local currentLevel = getActiveUpgradeLevel(activeChallenge, upgName)
+				local hardMax = getUpgradeMaxStacks(upgName)
+				if hardMax and currentLevel >= hardMax then
+					continue
 				end
 
-				if 50 < bestPrio or (50 == bestPrio and cost < bestCost) then
-					bestPrio = 50
+				if useCustom then
+					local id = "rbc_upg_" .. slugifyName(upgName)
+					if configValues[id] == false then
+						continue
+					end
+					local targetMax = tonumber(configValues[id .. "_max_lvl"]) or hardMax
+					if targetMax and currentLevel >= targetMax then
+						continue
+					end
+					local prio = tonumber(configValues[id .. "_prio"]) or 10
+					if prio < bestPrio or (prio == bestPrio and cost < bestCost) then
+						bestPrio = prio
+						bestCost = cost
+						bestIdx = idx
+					end
+				elseif 10 < bestPrio or (10 == bestPrio and cost < bestCost) then
+					bestPrio = 10
 					bestCost = cost
 					bestIdx = idx
 				end
@@ -62783,7 +62881,7 @@ do
 			if pendingUpgrades then
 				local minUpgRound = tonumber(configValues.rbc_upg_min_round) or 1
 				local buyAllowed = (configState.rbc_cog_upgrades or configState.rbc_upgrades) and currentRound >= minUpgRound
-				local pickedIdx = if buyAllowed then pickBestUpgradeIndex(pendingUpgrades, cogs) else nil
+				local pickedIdx = if buyAllowed then pickBestUpgradeIndex(pendingUpgrades, cogs, activeChallenge) else nil
 				pendingUpgrades = nil
 
 				if pickedIdx then
