@@ -71,10 +71,10 @@ tasks.Add("precise", function(task)
 			if shouldConvertStand or configState.convert_precise_stand and not getBuffInfo("Scorching Star Aura") then
 				task.Priority = tasks.Priorities.precise_avoid
 				local deadline = os.clock() + 4
+				playerState.Humanoid:MoveTo(playerState.Root.Position)
 				playerState.Humanoid:Move(Vector3.zero, false)
 
 				while not task.Cancelled and not task.Cancelled2 and preciseItems[preciseId] and os.clock() < deadline do
-					playerState.Humanoid:Move(Vector3.zero, false)
 					runService.PreRender:Wait()
 				end
 			end
@@ -91,7 +91,8 @@ tasks.Add("precise", function(task)
 		local walkSpeed = playerState.Humanoid.WalkSpeed
 		local deadline = os.clock() + 4
 
-		while targetPos and os.clock() < deadline and runService.Heartbeat:Wait() do
+		while targetPos and os.clock() < deadline do
+			local startFrame = playerState.Frame
 			if not farmParticle(targetPos, 6, preciseItems, preciseId, nil, true) then
 				return false
 			end
@@ -127,6 +128,8 @@ tasks.Add("precise", function(task)
 
 			if totalCount > 2 and validCount == 0 then
 				task.Priority = tasks.Priorities.precise_avoid
+				playerState.Humanoid:MoveTo(root.Position)
+				playerState.Humanoid:Move(Vector3.zero, false)
 
 				waitWhile(function()
 					return not task.Cancelled and not task.Cancelled2 and preciseId ~= nil and preciseItems[preciseId] ~= nil
@@ -136,6 +139,10 @@ tasks.Add("precise", function(task)
 			else
 				targetPos = bestPos
 				preciseId = bestId
+			end
+
+			if playerState.Frame == startFrame then
+				runService.PreRender:Wait()
 			end
 		end
 	else

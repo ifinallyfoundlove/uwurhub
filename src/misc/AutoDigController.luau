@@ -19,6 +19,9 @@ local function onAutofarmChanged(enabled)
 	context.Cancelled2 = true
 
 	if not enabled and runtime.Humanoid then
+		if runtime.Root then
+			runtime.Humanoid:MoveTo(runtime.Root.Position)
+		end
 		runtime.Humanoid:Move(Vector3.zero, false)
 	end
 

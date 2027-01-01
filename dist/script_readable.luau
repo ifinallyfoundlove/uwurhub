@@ -50669,6 +50669,13 @@ do
 			"Cloud Boost+",
 		}
 
+		local function stopCharacter(humanoid, rootPart)
+			if rootPart then
+				humanoid:MoveTo(rootPart.Position)
+			end
+			humanoid:Move(Vector3.zero, false)
+		end
+
 		local function farmParticle(
 			target,
 			radius,
@@ -50682,11 +50689,11 @@ do
 			local rootPart = playerState.Root
 			local humanoid = playerState.Humanoid
 
-			local radiusSq = radius * radius
 			local startTime = os.clock()
-
 			local lastPos, wasMoving = rootPart.Position
 			local stuckTime = 0
+			local lastMoveTarget
+			local lastMoveToTime = 0
 
 			while true do
 				if context.Cancelled or context.Cancelled2 or activeMap and key and not activeMap[key] then
@@ -50700,6 +50707,12 @@ do
 				local deltaZ = targetPos.Z - currentPos.Z
 				local distSq = deltaX * deltaX + deltaZ * deltaZ
 
+				-- Dynamic speed-scaled reach for collectible tokens (prevents high-haste overshoot/jitter)
+				local effectiveRadius = if clearOnCollect
+					then math.clamp(math.max(radius, humanoid.WalkSpeed / 13), radius, 6.5)
+					else radius
+				local radiusSq = effectiveRadius * effectiveRadius
+
 				if distSq < radiusSq then
 					if checkCloudBoost then
 						local now = workspace:GetServerTimeNow()
@@ -50712,14 +50725,15 @@ do
 						end
 
 						if not checkCloudBoost then
-							humanoid:Move(Vector3.zero, false)
+							stopCharacter(humanoid, rootPart)
 							return true
 						end
 
 						if not (wasMoving and distSq > 9) then
 							wasMoving = nil
-							humanoid:Move(Vector3.zero, false)
-							runService.Heartbeat:Wait()
+							lastMoveTarget = nil
+							stopCharacter(humanoid, rootPart)
+							runService.PreRender:Wait()
 							continue
 						end
 					else
@@ -50739,7 +50753,18 @@ do
 				end
 
 				wasMoving = true
-				humanoid:Move(Vector3.new(deltaX, 0, deltaZ).Unit, false)
+				local nowClock = os.clock()
+				local moveTarget = Vector3.new(targetPos.X, currentPos.Y, targetPos.Z)
+				if
+					not lastMoveTarget
+					or (moveTarget - lastMoveTarget).Magnitude > 0.25
+					or nowClock - lastMoveToTime >= 0.5
+				then
+					humanoid:MoveTo(moveTarget)
+					lastMoveTarget = moveTarget
+					lastMoveToTime = nowClock
+				end
+
 				local dt = runService.PreRender:Wait()
 
 				if os.clock() - startTime > 0.2 and (rootPart.Position - lastPos).Magnitude < 0.1 then
@@ -52616,6 +52641,9 @@ do
 			context.Cancelled2 = true
 
 			if not enabled and runtime.Humanoid then
+				if runtime.Root then
+					runtime.Humanoid:MoveTo(runtime.Root.Position)
+				end
 				runtime.Humanoid:Move(Vector3.zero, false)
 			end
 
@@ -53011,15 +53039,18 @@ do
 
 		local function start()
 			threadManager.Add("farm", function()
+				local wasFarming = false
 				while true do
 					local startFrame = frameCount
 
 					if farmEngine.Humanoid.Health == 0 then
+						wasFarming = false
 						task.wait(1)
 						continue
 					end
 
 					if canRunFarm() then
+						wasFarming = true
 						table.clear(context)
 
 						for _, taskObj in taskQueue do
@@ -53048,6 +53079,17 @@ do
 							runService.PreRender:Wait()
 						end
 					else
+						if wasFarming then
+							wasFarming = false
+							local hum = farmEngine.Humanoid
+							local root = farmEngine.Root
+							if hum then
+								if root then
+									hum:MoveTo(root.Position)
+								end
+								hum:Move(Vector3.zero, false)
+							end
+						end
 						task.wait(0.05)
 					end
 				end
@@ -58113,6 +58155,11 @@ do
 		local CharacterState = Modules.SessionState()
 		local RunService = Modules.Services().RunService
 
+		local function stopCharacter(humanoid, root)
+			humanoid:MoveTo(root.Position)
+			humanoid:Move(Vector3.zero, false)
+		end
+
 		return function(
 			taskCtx,
 			itemMap,
@@ -58126,10 +58173,13 @@ do
 
 			local startTime = os.clock()
 			local stuckTime = 0
+			local lastMoveToTime = 0
+			local stopDist = math.sqrt(stopDistSq)
+			local resumeDistSq = (stopDist + 1.5) * (stopDist + 1.5)
 
 			while true do
 				if taskCtx.Cancelled or taskCtx.Cancelled2 or not itemMap[itemId] then
-					humanoid:Move(Vector3.zero, false)
+					stopCharacter(humanoid, root)
 					return false
 				end
 
@@ -58139,11 +58189,16 @@ do
 				local distSq = deltaX * deltaX + deltaZ * deltaZ
 
 				if distSq < stopDistSq then
-					humanoid:Move(Vector3.zero, false)
+					stopCharacter(humanoid, root)
 					break
 				end
 
-				humanoid:Move(Vector3.new(deltaX, 0, deltaZ).Unit, false)
+				local now = os.clock()
+				if now - lastMoveToTime >= 0.5 then
+					humanoid:MoveTo(Vector3.new(targetPos.X, currentPos.Y, targetPos.Z))
+					lastMoveToTime = now
+				end
+
 				local dt = RunService.PreRender:Wait()
 
 				local newPos = root.Position
@@ -58152,7 +58207,7 @@ do
 				if os.clock() - startTime > 0.2 and moveDelta:Dot(moveDelta) < 0.01 then
 					stuckTime += dt
 					if stuckTime > 0.1 then
-						humanoid:Move(Vector3.zero, false)
+						stopCharacter(humanoid, root)
 						return false
 					end
 				else
@@ -58161,22 +58216,35 @@ do
 				end
 			end
 
+			local isHolding = true
+			lastMoveToTime = 0
+
 			while not taskCtx.Cancelled and not taskCtx.Cancelled2 and itemMap[itemId] do
 				local currentPos = root.Position
 				local deltaX = targetPos.X - currentPos.X
 				local deltaZ = targetPos.Z - currentPos.Z
 				local distSq = deltaX * deltaX + deltaZ * deltaZ
 
-				if distSq < stopDistSq then
-					humanoid:Move(Vector3.zero, false)
+				if isHolding then
+					if distSq > resumeDistSq then
+						isHolding = false
+						humanoid:MoveTo(Vector3.new(targetPos.X, currentPos.Y, targetPos.Z))
+						lastMoveToTime = os.clock()
+					end
 				else
-					humanoid:Move(Vector3.new(deltaX, 0, deltaZ).Unit, false)
+					if distSq < stopDistSq then
+						isHolding = true
+						stopCharacter(humanoid, root)
+					elseif os.clock() - lastMoveToTime >= 0.5 then
+						humanoid:MoveTo(Vector3.new(targetPos.X, currentPos.Y, targetPos.Z))
+						lastMoveToTime = os.clock()
+					end
 				end
 
 				RunService.PreRender:Wait()
 			end
 
-			humanoid:Move(Vector3.zero, false)
+			stopCharacter(humanoid, root)
 			return not taskCtx.Cancelled and not taskCtx.Cancelled2
 		end
 	end
@@ -59510,10 +59578,10 @@ do
 					if shouldConvertStand or configState.convert_precise_stand and not getBuffInfo("Scorching Star Aura") then
 						task.Priority = tasks.Priorities.precise_avoid
 						local deadline = os.clock() + 4
+						playerState.Humanoid:MoveTo(playerState.Root.Position)
 						playerState.Humanoid:Move(Vector3.zero, false)
 
 						while not task.Cancelled and not task.Cancelled2 and preciseItems[preciseId] and os.clock() < deadline do
-							playerState.Humanoid:Move(Vector3.zero, false)
 							runService.PreRender:Wait()
 						end
 					end
@@ -59530,7 +59598,8 @@ do
 				local walkSpeed = playerState.Humanoid.WalkSpeed
 				local deadline = os.clock() + 4
 
-				while targetPos and os.clock() < deadline and runService.Heartbeat:Wait() do
+				while targetPos and os.clock() < deadline do
+					local startFrame = playerState.Frame
 					if not farmParticle(targetPos, 6, preciseItems, preciseId, nil, true) then
 						return false
 					end
@@ -59566,6 +59635,8 @@ do
 
 					if totalCount > 2 and validCount == 0 then
 						task.Priority = tasks.Priorities.precise_avoid
+						playerState.Humanoid:MoveTo(root.Position)
+						playerState.Humanoid:Move(Vector3.zero, false)
 
 						waitWhile(function()
 							return not task.Cancelled and not task.Cancelled2 and preciseId ~= nil and preciseItems[preciseId] ~= nil
@@ -59575,6 +59646,10 @@ do
 					else
 						targetPos = bestPos
 						preciseId = bestId
+					end
+
+					if playerState.Frame == startFrame then
+						runService.PreRender:Wait()
 					end
 				end
 			else
@@ -62170,6 +62245,10 @@ do
 		local function stopMoving()
 			local hum = sessionState.Humanoid
 			if hum then
+				local root = sessionState.Root
+				if root then
+					hum:MoveTo(root.Position)
+				end
 				hum:Move(Vector3.zero, false)
 			end
 		end
@@ -62483,7 +62562,8 @@ do
 				end
 
 				if desiredDir.Magnitude > 0.05 then
-					hum:Move(desiredDir.Unit, false)
+					local unitDir = desiredDir.Unit
+					hum:MoveTo(Vector3.new(rootPos.X + unitDir.X * 18, rootPos.Y, rootPos.Z + unitDir.Z * 18))
 				end
 
 				-- Single grounded jump dodge only (never double-jump so glider never opens)
@@ -62816,7 +62896,8 @@ do
 						end
 
 						if fleeDir and fleeDir.Magnitude > 0.05 then
-							hum:Move(fleeDir.Unit, false)
+							local unitDir = fleeDir.Unit
+							hum:MoveTo(Vector3.new(rootPos.X + unitDir.X * 20, rootPos.Y, rootPos.Z + unitDir.Z * 20))
 						end
 
 						local now = os.clock()

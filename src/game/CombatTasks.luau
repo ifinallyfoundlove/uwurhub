@@ -37,6 +37,10 @@ end
 local function stopMoving()
 	local hum = sessionState.Humanoid
 	if hum then
+		local root = sessionState.Root
+		if root then
+			hum:MoveTo(root.Position)
+		end
 		hum:Move(Vector3.zero, false)
 	end
 end
@@ -350,7 +354,8 @@ local function fightKingBeetleInCircle(spawnerName, maxWaitSec)
 		end
 
 		if desiredDir.Magnitude > 0.05 then
-			hum:Move(desiredDir.Unit, false)
+			local unitDir = desiredDir.Unit
+			hum:MoveTo(Vector3.new(rootPos.X + unitDir.X * 18, rootPos.Y, rootPos.Z + unitDir.Z * 18))
 		end
 
 		-- Single grounded jump dodge only (never double-jump so glider never opens)
@@ -683,7 +688,8 @@ local function killMondoChick(maxWaitSec)
 				end
 
 				if fleeDir and fleeDir.Magnitude > 0.05 then
-					hum:Move(fleeDir.Unit, false)
+					local unitDir = fleeDir.Unit
+					hum:MoveTo(Vector3.new(rootPos.X + unitDir.X * 20, rootPos.Y, rootPos.Z + unitDir.Z * 20))
 				end
 
 				local now = os.clock()

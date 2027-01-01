@@ -133,15 +133,18 @@ end
 
 local function start()
 	threadManager.Add("farm", function()
+		local wasFarming = false
 		while true do
 			local startFrame = frameCount
 
 			if farmEngine.Humanoid.Health == 0 then
+				wasFarming = false
 				task.wait(1)
 				continue
 			end
 
 			if canRunFarm() then
+				wasFarming = true
 				table.clear(context)
 
 				for _, taskObj in taskQueue do
@@ -170,6 +173,17 @@ local function start()
 					runService.PreRender:Wait()
 				end
 			else
+				if wasFarming then
+					wasFarming = false
+					local hum = farmEngine.Humanoid
+					local root = farmEngine.Root
+					if hum then
+						if root then
+							hum:MoveTo(root.Position)
+						end
+						hum:Move(Vector3.zero, false)
+					end
+				end
 				task.wait(0.05)
 			end
 		end

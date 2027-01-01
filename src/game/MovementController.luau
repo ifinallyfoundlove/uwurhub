@@ -171,6 +171,13 @@ local CLOUD_BOOST_BUFFS = {
 	"Cloud Boost+",
 }
 
+local function stopCharacter(humanoid, rootPart)
+	if rootPart then
+		humanoid:MoveTo(rootPart.Position)
+	end
+	humanoid:Move(Vector3.zero, false)
+end
+
 local function farmParticle(
 	target,
 	radius,
@@ -184,11 +191,11 @@ local function farmParticle(
 	local rootPart = playerState.Root
 	local humanoid = playerState.Humanoid
 
-	local radiusSq = radius * radius
 	local startTime = os.clock()
-
 	local lastPos, wasMoving = rootPart.Position
 	local stuckTime = 0
+	local lastMoveTarget
+	local lastMoveToTime = 0
 
 	while true do
 		if context.Cancelled or context.Cancelled2 or activeMap and key and not activeMap[key] then
@@ -202,6 +209,12 @@ local function farmParticle(
 		local deltaZ = targetPos.Z - currentPos.Z
 		local distSq = deltaX * deltaX + deltaZ * deltaZ
 
+		-- Dynamic speed-scaled reach for collectible tokens (prevents high-haste overshoot/jitter)
+		local effectiveRadius = if clearOnCollect
+			then math.clamp(math.max(radius, humanoid.WalkSpeed / 13), radius, 6.5)
+			else radius
+		local radiusSq = effectiveRadius * effectiveRadius
+
 		if distSq < radiusSq then
 			if checkCloudBoost then
 				local now = workspace:GetServerTimeNow()
@@ -214,14 +227,15 @@ local function farmParticle(
 				end
 
 				if not checkCloudBoost then
-					humanoid:Move(Vector3.zero, false)
+					stopCharacter(humanoid, rootPart)
 					return true
 				end
 
 				if not (wasMoving and distSq > 9) then
 					wasMoving = nil
-					humanoid:Move(Vector3.zero, false)
-					runService.Heartbeat:Wait()
+					lastMoveTarget = nil
+					stopCharacter(humanoid, rootPart)
+					runService.PreRender:Wait()
 					continue
 				end
 			else
@@ -241,7 +255,18 @@ local function farmParticle(
 		end
 
 		wasMoving = true
-		humanoid:Move(Vector3.new(deltaX, 0, deltaZ).Unit, false)
+		local nowClock = os.clock()
+		local moveTarget = Vector3.new(targetPos.X, currentPos.Y, targetPos.Z)
+		if
+			not lastMoveTarget
+			or (moveTarget - lastMoveTarget).Magnitude > 0.25
+			or nowClock - lastMoveToTime >= 0.5
+		then
+			humanoid:MoveTo(moveTarget)
+			lastMoveTarget = moveTarget
+			lastMoveToTime = nowClock
+		end
+
 		local dt = runService.PreRender:Wait()
 
 		if os.clock() - startTime > 0.2 and (rootPart.Position - lastPos).Magnitude < 0.1 then
