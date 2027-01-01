@@ -61345,17 +61345,66 @@ end
 -- [CombatTasks] src/game/CombatTasks.luau
 do
 	local function __mod()
-		-- @module CombatTasks: Registers boss and mob combat tasks using walking MovementController (no Tween/WalkSpeed writes)
+		-- @module CombatTasks: Registers boss combat tasks with Baby Love gating, death/cancel exit, and grounded King Beetle circling (no Tween/WalkSpeed/Glider)
 		local tasks = Modules.TaskQueue()
 		local config = Modules.ConfigManager()
 		local configState = config.State
 		local sessionState = Modules.SessionState()
+		local context = sessionState.Context
+		local heartbeat = Modules.Services().RunService.Heartbeat
 		local gameBridge = Modules.GameBridge()
 		local movement = Modules.MovementController()
+		local walk = Modules.Movement()
 		local fields = Modules.Fields()
 		local items = Modules.TrackedItemsStore().Items
 
 		local retryAt = {}
+		local KING_BEETLE_ORBIT_RADIUS = 16
+		local KING_BEETLE_ORBIT_SPEED = 2.2
+		local KING_BEETLE_DODGE_DIST_SQ = 18 * 18
+		local JUMP_COOLDOWN = 1.2
+
+		local function isPlayerDead()
+			local hum = sessionState.Humanoid
+			return not hum or hum.Health <= 0
+		end
+
+		local function stopMoving()
+			local hum = sessionState.Humanoid
+			if hum then
+				hum:Move(Vector3.zero, false)
+			end
+		end
+
+		local function clearBabyLovePrio()
+			if items.TaskPrioTokens then
+				items.TaskPrioTokens["Baby Love"] = nil
+			end
+		end
+
+		local function checkBabyLoveReady(bossLabel)
+			if not configState.baby_love then
+				clearBabyLovePrio()
+				return true
+			end
+
+			local startTick, stacks = gameBridge.GetBuffInfo("Baby Love")
+			if startTick or stacks then
+				clearBabyLovePrio()
+				return true
+			end
+
+			if configState.baby_love_farm and items.TaskPrioTokens then
+				items.TaskPrioTokens["Baby Love"] = true
+				local console = sessionState.Console
+				if console then
+					console.Status(true, "Farming Baby Love for", bossLabel)
+				end
+			else
+				clearBabyLovePrio()
+			end
+			return false
+		end
 
 		local function getMonsterPosition(monster)
 			if not monster or not monster.Parent then
@@ -61392,20 +61441,25 @@ do
 			end
 
 			local deadline = os.clock() + (maxWaitSec or 180)
-			local root = sessionState.Root
-			while sessionState.Active and os.clock() < deadline do
+			while sessionState.Active and not context.Cancelled and not isPlayerDead() and os.clock() < deadline do
 				local boss = resolveMonsterInstance(items[bossKey])
 				if not isMobAlive(boss) then
+					stopMoving()
 					return true
 				end
 				local bossPos = getMonsterPosition(boss)
+				local root = sessionState.Root
 				if bossPos and root then
-					-- Orbit at safe walking distance around boss
 					local angle = os.clock() * 1.4
 					local targetPos = bossPos + Vector3.new(math.cos(angle) * 14, 0, math.sin(angle) * 14)
 					movement.FarmParticle(targetPos, 4)
 				end
-				task.wait(0.2)
+				task.wait(0.1)
+			end
+
+			stopMoving()
+			if isPlayerDead() or context.Cancelled then
+				return false
 			end
 			return true
 		end
@@ -61427,7 +61481,73 @@ do
 			return nil, nil
 		end
 
-		local function runSpawnerByType(monsterTypeName, statusLabel, maxWaitSec)
+		local function fightKingBeetleInCircle(spawnerName, centerPos, maxWaitSec)
+			local deadline = os.clock() + (maxWaitSec or 60)
+			local lastJumpAt = 0
+			local lastReadyCheck = 0
+			local angle = 0
+
+			while sessionState.Active and not context.Cancelled and not isPlayerDead() and os.clock() < deadline do
+				local now = os.clock()
+				if now - lastReadyCheck >= 0.4 then
+					lastReadyCheck = now
+					local okStill, stillReady = pcall(gameBridge.IsMobReady, spawnerName)
+					if okStill and not stillReady then
+						stopMoving()
+						return true
+					end
+				end
+
+				local root = sessionState.Root
+				local hum = sessionState.Humanoid
+				local char = sessionState.Character
+				if not root or not hum or not char then
+					break
+				end
+
+				-- Smooth circular walking inside cave (zero glider/Tween/WalkSpeed)
+				angle += KING_BEETLE_ORBIT_SPEED * (1 / 60)
+				local targetPos = Vector3.new(
+					centerPos.X + math.cos(angle) * KING_BEETLE_ORBIT_RADIUS,
+					root.Position.Y,
+					centerPos.Z + math.sin(angle) * KING_BEETLE_ORBIT_RADIUS
+				)
+
+				local dx = targetPos.X - root.Position.X
+				local dz = targetPos.Z - root.Position.Z
+				local dist = math.sqrt(dx * dx + dz * dz)
+				if dist > 0.25 then
+					hum:Move(Vector3.new(dx / dist, 0, dz / dist), false)
+				end
+
+				-- Single grounded jump dodge only (never double-jump so glider never opens)
+				local kbPos = getMonsterPosition(items.KingBeetle)
+				if kbPos and now - lastJumpAt >= JUMP_COOLDOWN then
+					local kdx = kbPos.X - root.Position.X
+					local kdz = kbPos.Z - root.Position.Z
+					if (kdx * kdx + kdz * kdz) < KING_BEETLE_DODGE_DIST_SQ
+						and hum.FloorMaterial ~= Enum.Material.Air
+						and not walk.InAir(char, hum)
+					then
+						walk.Jump()
+						lastJumpAt = now
+					end
+				end
+
+				local dt = heartbeat:Wait()
+				if dt and dt > 0 and dt < 0.2 then
+					angle += KING_BEETLE_ORBIT_SPEED * (dt - 1 / 60)
+				end
+			end
+
+			stopMoving()
+			if isPlayerDead() or context.Cancelled then
+				return false
+			end
+			return true
+		end
+
+		local function runSpawnerByType(monsterTypeName, statusLabel, maxWaitSec, circleDodge)
 			local spawnerName, spawner = findSpawnerByMonsterType(monsterTypeName)
 			if not spawnerName or not spawner then
 				return true
@@ -61445,19 +61565,37 @@ do
 				return false
 			end
 
+			if isPlayerDead() or context.Cancelled then
+				stopMoving()
+				return false
+			end
+
+			if circleDodge then
+				return fightKingBeetleInCircle(spawnerName, part.Position, maxWaitSec)
+			end
+
 			local deadline = os.clock() + (maxWaitSec or 25)
-			while sessionState.Active and os.clock() < deadline do
+			while sessionState.Active and not context.Cancelled and not isPlayerDead() and os.clock() < deadline do
 				local okStill, stillReady = pcall(gameBridge.IsMobReady, spawnerName)
 				if okStill and not stillReady then
+					stopMoving()
 					return true
 				end
-				task.wait(0.5)
+				task.wait(0.25)
+			end
+
+			stopMoving()
+			if isPlayerDead() or context.Cancelled then
+				return false
 			end
 			return true
 		end
 
 		tasks.Add("crab", function()
 			if not configState.crab or os.clock() < (retryAt.crab or 0) then
+				return true
+			end
+			if not checkBabyLoveReady("Coconut Crab") then
 				return true
 			end
 			if not isMobAlive(items.CocoCrab) then
@@ -61468,7 +61606,7 @@ do
 			end
 			local ok = engageFieldBoss("CocoCrab", "Coconut Field", "Fighting Coconut Crab", 300)
 			if not ok then
-				retryAt.crab = os.clock() + 30
+				retryAt.crab = os.clock() + (if isPlayerDead() then 180 else 30)
 			end
 			return ok
 		end)
@@ -61477,9 +61615,12 @@ do
 			if not configState.king_beetle or os.clock() < (retryAt.king_beetle or 0) then
 				return true
 			end
-			local ok = runSpawnerByType("King Beetle", "Fighting King Beetle", 45)
+			if not checkBabyLoveReady("King Beetle") then
+				return true
+			end
+			local ok = runSpawnerByType("King Beetle", "Fighting King Beetle", 60, true)
 			if not ok then
-				retryAt.king_beetle = os.clock() + 30
+				retryAt.king_beetle = os.clock() + (if isPlayerDead() then 180 else 30)
 			end
 			return ok
 		end)
@@ -61488,9 +61629,12 @@ do
 			if not configState.tunnel_bear or os.clock() < (retryAt.tunnel_bear or 0) then
 				return true
 			end
-			local ok = runSpawnerByType("Tunnel Bear", "Fighting Tunnel Bear", 60)
+			if not checkBabyLoveReady("Tunnel Bear") then
+				return true
+			end
+			local ok = runSpawnerByType("Tunnel Bear", "Fighting Tunnel Bear", 60, false)
 			if not ok then
-				retryAt.tunnel_bear = os.clock() + 30
+				retryAt.tunnel_bear = os.clock() + (if isPlayerDead() then 180 else 30)
 			end
 			return ok
 		end)
@@ -61501,13 +61645,16 @@ do
 			end
 			local ok = engageFieldBoss("Mondo", "Mountain Top Field", "Fighting Mondo Chick", 240)
 			if not ok then
-				retryAt.mondo = os.clock() + 30
+				retryAt.mondo = os.clock() + (if isPlayerDead() then 180 else 30)
 			end
 			return ok
 		end)
 
 		tasks.Add("stump_snail", function()
 			if not configState.snail or os.clock() < (retryAt.stump_snail or 0) then
+				return true
+			end
+			if not checkBabyLoveReady("Stump Snail") then
 				return true
 			end
 			if not isMobAlive(items.StumpSnail) then
@@ -61518,7 +61665,7 @@ do
 			end
 			local ok = engageFieldBoss("StumpSnail", "Stump Field", "Training Stump Snail", 180)
 			if not ok then
-				retryAt.stump_snail = os.clock() + 30
+				retryAt.stump_snail = os.clock() + (if isPlayerDead() then 180 else 30)
 			end
 			return ok
 		end)
@@ -61563,6 +61710,18 @@ do
 		config.OnChange("vicious", function(enabled)
 			local hasVicious = resolveMonsterInstance(items.Vicious) ~= nil
 			tasks.Cancel("vicious", enabled == true and hasVicious, sessionState.Task1, "Cancelled", true)
+		end)
+
+		config.OnChange("baby_love", function(enabled)
+			if not enabled then
+				clearBabyLovePrio()
+			end
+		end)
+
+		config.OnChange("baby_love_farm", function(enabled)
+			if not enabled then
+				clearBabyLovePrio()
+			end
 		end)
 
 		return nil
