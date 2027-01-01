@@ -577,6 +577,143 @@ tasks.Add("tunnel_bear", function()
 	return true
 end)
 
+local MONDO_SAFE_DIST = 38
+local MONDO_JUMP_DIST = 20
+
+local function killMondoChick(maxWaitSec)
+	local console = sessionState.Console
+	if console then
+		console.Status(true, "Fighting Mondo Chick")
+	end
+
+	local fieldName = "Mountain Top Field"
+	if sessionState.FieldName ~= fieldName then
+		fields.Set(fieldName)
+	end
+
+	local root0 = sessionState.Root
+	if not root0 or fields.Find(root0.Position) ~= fieldName then
+		local fieldPos = sessionState.FieldPosition
+		if not fieldPos or not movement.Move(fieldPos, fieldName, nil, true) then
+			stopMoving()
+			return if isPlayerDead() then "died" elseif context.Cancelled then "cancelled" else "move_failed"
+		end
+	end
+
+	tasks.EnabledTasks.avoid_mondo = true
+
+	local fieldPos = sessionState.FieldPosition
+	local fieldSize = sessionState.FieldSize
+	local halfX = if fieldSize then math.max(12, fieldSize.X * 0.5 - 4) else 45
+	local halfZ = if fieldSize then math.max(12, fieldSize.Z * 0.5 - 4) else 45
+	local minX = if fieldPos then fieldPos.X - halfX else -math.huge
+	local maxX = if fieldPos then fieldPos.X + halfX else math.huge
+	local minZ = if fieldPos then fieldPos.Z - halfZ else -math.huge
+	local maxZ = if fieldPos then fieldPos.Z + halfZ else math.huge
+
+	local corners = if fieldPos
+		then {
+			Vector3.new(minX, fieldPos.Y, minZ),
+			Vector3.new(maxX, fieldPos.Y, minZ),
+			Vector3.new(minX, fieldPos.Y, maxZ),
+			Vector3.new(maxX, fieldPos.Y, maxZ),
+		}
+		else nil
+
+	local options = {
+		SkipMask = true,
+		SkipMats = true,
+		SkipConvert = true,
+		SkipSprinklers = true,
+		SkipAvoidMobs = true,
+		SkipStatus = true,
+	}
+
+	local deadline = os.clock() + (maxWaitSec or 240)
+	local lastJumpAt = 0
+
+	while sessionState.Active and configState.autofarm and not context.Cancelled and not isPlayerDead() and os.clock() < deadline do
+		local mondo = resolveMonsterInstance(items.Mondo)
+		if not isMobAlive(mondo) then
+			stopMoving()
+			return "killed"
+		end
+
+		local root = sessionState.Root
+		local hum = sessionState.Humanoid
+		local char = sessionState.Character
+		local mondoPos = getMonsterPosition(mondo)
+
+		if root and hum and char and mondoPos then
+			local rootPos = root.Position
+			local dx = rootPos.X - mondoPos.X
+			local dz = rootPos.Z - mondoPos.Z
+			local dist = math.sqrt(dx * dx + dz * dz)
+
+			if dist < MONDO_SAFE_DIST then
+				local fleeDir
+				if dist > 0.1 then
+					local awayX, awayZ = dx / dist, dz / dist
+					local testX = rootPos.X + awayX * 14
+					local testZ = rootPos.Z + awayZ * 14
+					if testX >= minX and testX <= maxX and testZ >= minZ and testZ <= maxZ then
+						fleeDir = Vector3.new(awayX, 0, awayZ)
+					end
+				end
+
+				-- Near a field edge/corner: steer toward the farthest Mountain Top corner from Mondo Chick
+				if not fleeDir and corners then
+					local bestCorner
+					local bestScore = -math.huge
+					for _, corner in corners do
+						local cdx = corner.X - mondoPos.X
+						local cdz = corner.Z - mondoPos.Z
+						local score = cdx * cdx + cdz * cdz
+						if score > bestScore then
+							bestScore = score
+							bestCorner = corner
+						end
+					end
+					if bestCorner then
+						local toCorner = Vector3.new(bestCorner.X - rootPos.X, 0, bestCorner.Z - rootPos.Z)
+						if toCorner.Magnitude > 0.5 then
+							fleeDir = toCorner.Unit
+						end
+					end
+				end
+
+				if fleeDir and fleeDir.Magnitude > 0.05 then
+					hum:Move(fleeDir.Unit, false)
+				end
+
+				local now = os.clock()
+				if dist < MONDO_JUMP_DIST and now - lastJumpAt >= JUMP_COOLDOWN
+					and hum.FloorMaterial ~= Enum.Material.Air
+					and not walk.InAir(char, hum)
+				then
+					walk.Jump()
+					lastJumpAt = now
+				end
+				preRender:Wait()
+			else
+				farm(options)
+				preRender:Wait()
+			end
+		else
+			preRender:Wait()
+		end
+	end
+
+	stopMoving()
+	if isPlayerDead() then
+		return "died"
+	end
+	if context.Cancelled then
+		return "cancelled"
+	end
+	return "timeout"
+end
+
 tasks.Add("mondo", function()
 	if not configState.mondo or not isMobAlive(items.Mondo) or os.clock() < (retryAt.mondo or 0) then
 		updateBabyLovePrio("mondo", false)
@@ -585,7 +722,7 @@ tasks.Add("mondo", function()
 	if not checkBabyLoveReady("mondo", "Mondo Chick", "mondo_baby_love") then
 		return true
 	end
-	local outcome = engageFieldBoss("Mondo", "Mountain Top Field", "Fighting Mondo Chick", 240)
+	local outcome = killMondoChick(240)
 	if outcome == "killed" then
 		if configState.mondo_loot then
 			return lootBoss("Mondo Chick", "Mountain Top Field", 4.0, 30)
