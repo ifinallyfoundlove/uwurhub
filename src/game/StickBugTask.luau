@@ -368,6 +368,49 @@ local function moveToStickBugNpc(platform)
 	return movementLib.WalkTo(hum, root, targetPos, 7, false)
 end
 
+local function dropOffStickBugMushroom(sbNpc)
+	local platform = sbNpc and sbNpc:FindFirstChild("Platform")
+	local root = sessionState.Root
+	local hum = sessionState.Humanoid
+	local char = sessionState.Character
+	if not platform or not platform:IsA("BasePart") or not root or not hum then
+		return
+	end
+
+	local pPos = platform.Position
+	local dx = root.Position.X - pPos.X
+	local dz = root.Position.Z - pPos.Z
+	if root.Position.Y < pPos.Y - 12 or (dx * dx + dz * dz) > 40 * 40 then
+		return
+	end
+
+	-- Walk off the front (+Z) edge of the giant mushroom cap down to ground NavNodes
+	local dropTarget = Vector3.new(pPos.X + 10, root.Position.Y, pPos.Z + 38)
+	local deadline = os.clock() + 6
+	while os.clock() < deadline and not isAborted() do
+		root = sessionState.Root
+		hum = sessionState.Humanoid
+		if not root or not hum then
+			break
+		end
+		if root.Position.Y < pPos.Y - 20 then
+			break
+		end
+		local d = Vector3.new(dropTarget.X - root.Position.X, 0, dropTarget.Z - root.Position.Z)
+		if d.Magnitude > 1 then
+			hum:Move(d.Unit, false)
+		end
+		preRender:Wait()
+	end
+
+	if hum then
+		hum:Move(Vector3.zero, false)
+	end
+	if char and hum then
+		movementLib.WaitUntilLanded(char, hum)
+	end
+end
+
 local function tryStartChallenge(mode, sbNpc)
 	lastSpawnAttempt = os.clock()
 	local platform = sbNpc:FindFirstChild("Platform")
@@ -548,6 +591,7 @@ local function tryStartChallenge(mode, sbNpc)
 	end
 
 	task.wait(0.6)
+	dropOffStickBugMushroom(sbNpc)
 	return (getActiveTargetField())
 end
 
@@ -694,6 +738,12 @@ tasks.Add("stick_bug", function()
 	if console then
 		console.Log("Stick Bug Challenge active — engaging")
 		console.Status(true, "Stick Bug Challenge")
+	end
+
+	-- Ensure we are off Stick Bug's giant mushroom so ground NavNodes are reachable
+	local npcsFolder = workspace:FindFirstChild("NPCs")
+	if npcsFolder then
+		dropOffStickBugMushroom(npcsFolder:FindFirstChild("Stick Bug"))
 	end
 
 	local prevFieldName = sessionState.FarmingFieldName or sessionState.FieldName
