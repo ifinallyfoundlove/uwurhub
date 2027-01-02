@@ -68638,7 +68638,7 @@ do
 		local autoMaterials = Modules.AutoMaterials()
 
 		local STICK_BUG_AVOID_RADIUS = 18
-		local NYMPH_AVOID_RADIUS = 11.5
+		local NYMPH_AVOID_RADIUS = 16
 		local FREE_ENTRY_COOLDOWN = 129600 -- 36 hours (from StickBugInit)
 		local TICKET_ENTRY_COST = 50
 
@@ -68791,7 +68791,7 @@ do
 					stickBugRoot = root
 				elseif string.find(name, "Totem", 1, true) then
 					table.insert(totems, { Model = mob, Root = root, Field = fields.Find(root.Position) })
-				elseif string.find(name, "Stick Nymph", 1, true) or string.find(name, "Festive Nymph", 1, true) then
+				elseif string.find(name, "Nymph", 1, true) then
 					table.insert(nymphs, { Model = mob, Root = root, Field = fields.Find(root.Position) })
 				end
 			end
@@ -69391,12 +69391,23 @@ do
 				end
 				collectRedHazardZones(rootPos, fieldPos, avoidZones, avoidMap)
 				for _, n in ipairs(nymphs) do
-					if n.Field == focusField and n.Root and n.Root.Parent then
-						local flatN = Vector3.new(n.Root.Position.X, rootPos.Y, n.Root.Position.Z)
-						table.insert(avoidZones, { Pos = flatN, Radius = NYMPH_AVOID_RADIUS })
-						avoidMap[flatN] = NYMPH_AVOID_RADIUS
-						if not focusPos and configState.stick_bug_nymphs then
-							focusPos = n.Root.Position
+					if n.Root and n.Root.Parent then
+						local nPos = n.Root.Position
+						local dxN = nPos.X - rootPos.X
+						local dzN = nPos.Z - rootPos.Z
+						if n.Field == focusField or (dxN * dxN + dzN * dzN <= 75 * 75 and math.abs(nPos.Y - rootPos.Y) <= 20) then
+							local vel = n.Root.AssemblyLinearVelocity
+							local predX = nPos.X + vel.X * 0.25
+							local predZ = nPos.Z + vel.Z * 0.25
+							local flatN = Vector3.new(nPos.X, rootPos.Y, nPos.Z)
+							local predN = Vector3.new(predX, rootPos.Y, predZ)
+							table.insert(avoidZones, { Pos = flatN, Radius = NYMPH_AVOID_RADIUS })
+							table.insert(avoidZones, { Pos = predN, Radius = NYMPH_AVOID_RADIUS })
+							avoidMap[flatN] = NYMPH_AVOID_RADIUS
+							avoidMap[predN] = NYMPH_AVOID_RADIUS
+							if not focusPos and configState.stick_bug_nymphs and n.Field == focusField then
+								focusPos = nPos
+							end
 						end
 					end
 				end
