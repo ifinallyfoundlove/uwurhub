@@ -137,7 +137,7 @@ local function readChallengeGui()
 	if not info or not info.Visible or not sb or not sb.Visible then
 		return false, nil, nil
 	end
-	if sb.Position.X.Scale >= 0.5 then
+	if sb.Position.X.Scale >= 0.95 then
 		return false, nil, nil
 	end
 	local targetLbl = sb:FindFirstChild("TargetValue")
@@ -803,7 +803,6 @@ tasks.Add("stick_bug", function()
 	local lastField = nil
 	local lastStickBugPos = nil
 	local lastStickBugField = nil
-	local lastBurrowDebugAt = 0
 	local wasFocusingTotem = false
 	local prevFieldNymphCount = 0
 	local lootBurstUntil = 0
@@ -902,34 +901,17 @@ tasks.Add("stick_bug", function()
 			lastStickBugField = fields.Find(stickBugRoot.Position) or targetField
 		end
 
-		-- Detect when Stick Bug is burrowed underground so we farm right over its spot instead of avoiding it
+		-- Detect when Stick Bug is burrowed underground (Head.Transparency >= 0.9 while HRP stays at its spot)
+		-- so we farm directly over its spot instead of avoiding it.
 		local groundY = if fieldPos then fieldPos.Y else (rootPos.Y - 3)
-		if os.clock() - lastBurrowDebugAt >= 2 then
-			lastBurrowDebugAt = os.clock()
-			local sbHead = if stickBug then stickBug:FindFirstChild("Head") else nil
-			local sbHum = if stickBug then stickBug:FindFirstChildOfClass("Humanoid") else nil
-			local headY = if sbHead and sbHead:IsA("BasePart") then string.format("%.1f", sbHead.Position.Y) else "nil"
-			local headTr = if sbHead and sbHead:IsA("BasePart") then string.format("%.1f", sbHead.Transparency) else "nil"
-			local hrpY = if stickBugRoot then string.format("%.1f", stickBugRoot.Position.Y) else "nil"
-			local animName = ""
-			if sbHum then
-				local okA, tracks = pcall(function()
-					return sbHum:GetPlayingAnimationTracks()
-				end)
-				if okA and type(tracks) == "table" and tracks[1] then
-					animName = tostring(tracks[1].Name)
-				end
-			end
-			if console then
-				console.Log(`[SB] g={string.format("%.0f", groundY)} hrp={hrpY} hd={headY} tr={headTr} a={animName}`)
-			end
-		end
+		local sbHead = if stickBug then stickBug:FindFirstChild("Head") else nil
+		local isHeadInvisible = sbHead and sbHead:IsA("BasePart") and sbHead.Transparency >= 0.9
 		local isFocusingTotem = modeLabel == "Stick Bug: Destroying Defense Totem"
 		local isBurrowed = false
 		local burrowPos = nil
 		if not isFocusingTotem then
 			if stickBugRoot and stickBugRoot.Parent then
-				if stickBugRoot.Position.Y < groundY + 1.0 or stickBugRoot.Position.Y < rootPos.Y - 3.0 then
+				if isHeadInvisible or stickBugRoot.Position.Y < groundY + 1.0 or stickBugRoot.Position.Y < rootPos.Y - 3.0 then
 					isBurrowed = true
 					burrowPos = stickBugRoot.Position
 				end
