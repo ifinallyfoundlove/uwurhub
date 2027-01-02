@@ -144,6 +144,65 @@ return function(defaultTitle)
 		local searchButton = createBarButton(titleBar, "Search", UDim2.new(1, -155, 0.1, 0))
 		searchButton.Activated:Connect(searchOverlay.Toggle)
 
+		local reexecuteButton = createBarButton(titleBar, "Re-Execute", UDim2.new(1, -236, 0.1, 0))
+		reexecuteButton.Size = UDim2.new(0, 76, 0.8, 0)
+
+		local isReexecuting = false
+		reexecuteButton.Activated:Connect(function()
+			if isReexecuting then
+				return
+			end
+			isReexecuting = true
+
+			local notify = state.Notify
+			if notify then
+				notify("uwurhub", "Downloading latest version...")
+			end
+
+			task.spawn(function()
+				local url = `https://raw.githubusercontent.com/ifinallyfoundlove/uwurhub/main/dist/script_readable.luau?t={os.time()}`
+				local source = nil
+
+				local reqFn = request or http_request
+				if reqFn then
+					local ok, res = pcall(reqFn, {
+						Url = url,
+						Method = "GET",
+						Headers = { ["Cache-Control"] = "no-cache" },
+					})
+					if ok and type(res) == "table" and (res.Success or res.StatusCode == 200) and type(res.Body) == "string" and #res.Body > 1000 then
+						source = res.Body
+					end
+				end
+
+				if not source then
+					local ok, body = pcall(game.HttpGet, game, url, true)
+					if ok and type(body) == "string" and #body > 1000 then
+						source = body
+					end
+				end
+
+				if not source then
+					isReexecuting = false
+					if notify then
+						notify("uwurhub", "Failed to download latest script from GitHub.", { Type = "error" })
+					end
+					return
+				end
+
+				local chunk, compileErr = loadstring(source)
+				if not chunk then
+					isReexecuting = false
+					if notify then
+						notify("uwurhub", `Compile error: {tostring(compileErr)}`, { Type = "error" })
+					end
+					return
+				end
+
+				task.spawn(chunk)
+			end)
+		end)
+
 		local searchItems = buildTabs(windowHandle, tabConfigs)
 		searchOverlay.SetItems(searchItems)
 	end
