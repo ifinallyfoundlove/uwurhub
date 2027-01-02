@@ -250,6 +250,14 @@ local function steerAirTo(targetPos, landRadius, timeout)
 	return not isAborted()
 end
 
+local function triggerSpringJump(hum)
+	local endHold = os.clock() + 0.12
+	while os.clock() < endHold and not isAborted() do
+		hum.Jump = true
+		preRender:Wait()
+	end
+end
+
 local function climbToToken(solidShoots, tokenPos)
 	local hum = sessionState.Humanoid
 	local root = sessionState.Root
@@ -267,9 +275,7 @@ local function climbToToken(solidShoots, tokenPos)
 		local tHoriz = math.sqrt(tdx * tdx + tdz * tdz)
 
 		if tokenPos.Y <= currentShoot.TopY + springReach and tHoriz <= 44 then
-			-- Center briefly on shoot then trigger spring jump
-			hum.Jump = true
-			task.wait(0.15)
+			triggerSpringJump(hum)
 			steerAirTo(tokenPos, 1.0, 2.6)
 			return true
 		end
@@ -300,8 +306,7 @@ local function climbToToken(solidShoots, tokenPos)
 		end
 
 		if bestNext then
-			hum.Jump = true
-			task.wait(0.15)
+			triggerSpringJump(hum)
 			steerAirTo(bestNext.Pos, math.max(1.2, bestNext.Radius * 0.45), 2.6)
 			return true
 		end

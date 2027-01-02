@@ -36,6 +36,13 @@ return ui.Tab("Farming", "rbxassetid://10723407389", {
 				Indent = true,
 				ShowIf = { Id = "anomaly_bamboo" },
 			}),
+			ui.Switch("Auto Sunflower Anomaly", "anomaly_sunflower", false, {
+				Tooltip = "Dodges red beams and farms inside the safe white beam during Sunflower Beams Anomaly",
+			}),
+			ui.Switch("Collect Sunflower Loot", "anomaly_sunflower_loot", true, {
+				Indent = true,
+				ShowIf = { Id = "anomaly_sunflower" },
+			}),
 		}, { Enabled_D = true }),
 
 		ui.Folder("Face Settings", {
