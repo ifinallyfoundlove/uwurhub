@@ -65659,13 +65659,59 @@ do
 			return placed
 		end
 
-		local function isComboDiscovered(cache, combo)
-			local hc = if type(cache) == "table" then cache.HiveCombos else nil
-			local disc = if type(hc) == "table" then hc.Discovered else nil
-			if type(disc) ~= "table" then
-				return false
+		local function getHiveShownComboNames()
+			local names = {}
+			local players = game:GetService("Players")
+			local localPlayer = players.LocalPlayer
+			local honeycombs = workspace:FindFirstChild("Honeycombs")
+			if not localPlayer or not honeycombs then
+				return names
 			end
-			return table.find(disc, combo.Id) ~= nil or table.find(disc, combo.Name) ~= nil
+			local ok, hcMod = pcall(function()
+				return require(game.ReplicatedStorage.HiveCombos)
+			end)
+			if not ok or not hcMod or type(hcMod.DecodeShown) ~= "function" then
+				return names
+			end
+			for _, hive in ipairs(honeycombs:GetChildren()) do
+				local okDec, userId, activeList, lockedList = pcall(hcMod.DecodeShown, hive:GetAttribute("HiveCombos"))
+				if okDec and userId == localPlayer.UserId then
+					if type(activeList) == "table" then
+						for _, entry in ipairs(activeList) do
+							if type(entry) == "table" and entry.Name then
+								names[entry.Name] = true
+							end
+						end
+					end
+					if type(lockedList) == "table" then
+						for _, entry in ipairs(lockedList) do
+							if type(entry) == "table" and entry.Name then
+								names[entry.Name] = true
+							end
+						end
+					end
+				end
+			end
+			return names
+		end
+
+		local function isComboDiscovered(cache, combo, shownNames)
+			local hc = if type(cache) == "table" then cache.HiveCombos else nil
+			if type(hc) == "table" then
+				for _, fieldName in ipairs({ "Discovered", "Rewarded", "Unopened" }) do
+					local list = hc[fieldName]
+					if type(list) == "table" then
+						if table.find(list, combo.Id) ~= nil or table.find(list, combo.Name) ~= nil then
+							return true
+						end
+					end
+				end
+			end
+			local shown = shownNames or getHiveShownComboNames()
+			if shown[combo.Id] or shown[combo.Name] then
+				return true
+			end
+			return false
 		end
 
 		local function canRollCell(cell, options)
@@ -65881,8 +65927,10 @@ do
 			local plainCount = 0
 			local giftedComboCount = 0
 
+			local shownNames = getHiveShownComboNames()
+
 			for _, combo in ipairs(COMBOS) do
-				if isComboDiscovered(cache, combo) then
+				if isComboDiscovered(cache, combo, shownNames) then
 					continue
 				end
 
@@ -66730,6 +66778,7 @@ do
 			local options = getOptions()
 			local unlockedThisRun = 0
 			local originalRolled = {} -- [cellKey] = { Col, Row, Bee }
+			local completedThisSession = {} -- [combo.Id] = true (prevents ever re-picking an already-completed combo)
 			local stopMessage
 
 			while not isAborted(requireAutofarm) do
@@ -66741,9 +66790,12 @@ do
 					break
 				end
 
-				-- Pick the first affordable plan
+				-- Pick the first affordable plan not already completed this session
 				local chosenPlan
 				for _, plan in ipairs(eval.Plans) do
+					if completedThisSession[plan.Combo.Id] then
+						continue
+					end
 					if plan.SwappersNeeded > eval.OwnedSwappers then
 						continue
 					end
@@ -66755,7 +66807,11 @@ do
 				end
 
 				if not chosenPlan then
-					stopMessage = `Need more Royal Jelly ({eval.OwnedRJ} owned) or Slot-Swappers ({eval.OwnedSwappers} owned). Unlocked {unlockedThisRun} combo(s).`
+					if unlockedThisRun > 0 then
+						stopMessage = nil
+					else
+						stopMessage = `Need more Royal Jelly ({eval.OwnedRJ} owned) or Slot-Swappers ({eval.OwnedSwappers} owned). Unlocked {unlockedThisRun} combo(s).`
+					end
 					break
 				end
 
@@ -66817,6 +66873,7 @@ do
 
 				-- Step 3: Wait briefly for server to register discovery
 				if not rollFailed then
+					completedThisSession[combo.Id] = true
 					local deadline = os.clock() + 2.0
 					while os.clock() < deadline and not isAborted(requireAutofarm) do
 						if solver.IsComboDiscovered(gameBridge.Cache(), combo) then

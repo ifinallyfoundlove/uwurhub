@@ -105,13 +105,59 @@ local function placeComboAt(combo, anchorCol, anchorRow)
 	return placed
 end
 
-local function isComboDiscovered(cache, combo)
-	local hc = if type(cache) == "table" then cache.HiveCombos else nil
-	local disc = if type(hc) == "table" then hc.Discovered else nil
-	if type(disc) ~= "table" then
-		return false
+local function getHiveShownComboNames()
+	local names = {}
+	local players = game:GetService("Players")
+	local localPlayer = players.LocalPlayer
+	local honeycombs = workspace:FindFirstChild("Honeycombs")
+	if not localPlayer or not honeycombs then
+		return names
 	end
-	return table.find(disc, combo.Id) ~= nil or table.find(disc, combo.Name) ~= nil
+	local ok, hcMod = pcall(function()
+		return require(game.ReplicatedStorage.HiveCombos)
+	end)
+	if not ok or not hcMod or type(hcMod.DecodeShown) ~= "function" then
+		return names
+	end
+	for _, hive in ipairs(honeycombs:GetChildren()) do
+		local okDec, userId, activeList, lockedList = pcall(hcMod.DecodeShown, hive:GetAttribute("HiveCombos"))
+		if okDec and userId == localPlayer.UserId then
+			if type(activeList) == "table" then
+				for _, entry in ipairs(activeList) do
+					if type(entry) == "table" and entry.Name then
+						names[entry.Name] = true
+					end
+				end
+			end
+			if type(lockedList) == "table" then
+				for _, entry in ipairs(lockedList) do
+					if type(entry) == "table" and entry.Name then
+						names[entry.Name] = true
+					end
+				end
+			end
+		end
+	end
+	return names
+end
+
+local function isComboDiscovered(cache, combo, shownNames)
+	local hc = if type(cache) == "table" then cache.HiveCombos else nil
+	if type(hc) == "table" then
+		for _, fieldName in ipairs({ "Discovered", "Rewarded", "Unopened" }) do
+			local list = hc[fieldName]
+			if type(list) == "table" then
+				if table.find(list, combo.Id) ~= nil or table.find(list, combo.Name) ~= nil then
+					return true
+				end
+			end
+		end
+	end
+	local shown = shownNames or getHiveShownComboNames()
+	if shown[combo.Id] or shown[combo.Name] then
+		return true
+	end
+	return false
 end
 
 local function canRollCell(cell, options)
@@ -327,8 +373,10 @@ local function evaluateAnchor(anchorCol, anchorRow, options)
 	local plainCount = 0
 	local giftedComboCount = 0
 
+	local shownNames = getHiveShownComboNames()
+
 	for _, combo in ipairs(COMBOS) do
-		if isComboDiscovered(cache, combo) then
+		if isComboDiscovered(cache, combo, shownNames) then
 			continue
 		end
 

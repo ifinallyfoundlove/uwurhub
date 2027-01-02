@@ -401,6 +401,7 @@ local function runHiveCombosInner(requireAutofarm)
 	local options = getOptions()
 	local unlockedThisRun = 0
 	local originalRolled = {} -- [cellKey] = { Col, Row, Bee }
+	local completedThisSession = {} -- [combo.Id] = true (prevents ever re-picking an already-completed combo)
 	local stopMessage
 
 	while not isAborted(requireAutofarm) do
@@ -412,9 +413,12 @@ local function runHiveCombosInner(requireAutofarm)
 			break
 		end
 
-		-- Pick the first affordable plan
+		-- Pick the first affordable plan not already completed this session
 		local chosenPlan
 		for _, plan in ipairs(eval.Plans) do
+			if completedThisSession[plan.Combo.Id] then
+				continue
+			end
 			if plan.SwappersNeeded > eval.OwnedSwappers then
 				continue
 			end
@@ -426,7 +430,11 @@ local function runHiveCombosInner(requireAutofarm)
 		end
 
 		if not chosenPlan then
-			stopMessage = `Need more Royal Jelly ({eval.OwnedRJ} owned) or Slot-Swappers ({eval.OwnedSwappers} owned). Unlocked {unlockedThisRun} combo(s).`
+			if unlockedThisRun > 0 then
+				stopMessage = nil
+			else
+				stopMessage = `Need more Royal Jelly ({eval.OwnedRJ} owned) or Slot-Swappers ({eval.OwnedSwappers} owned). Unlocked {unlockedThisRun} combo(s).`
+			end
 			break
 		end
 
@@ -488,6 +496,7 @@ local function runHiveCombosInner(requireAutofarm)
 
 		-- Step 3: Wait briefly for server to register discovery
 		if not rollFailed then
+			completedThisSession[combo.Id] = true
 			local deadline = os.clock() + 2.0
 			while os.clock() < deadline and not isAborted(requireAutofarm) do
 				if solver.IsComboDiscovered(gameBridge.Cache(), combo) then
