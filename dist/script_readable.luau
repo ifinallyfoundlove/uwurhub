@@ -68706,23 +68706,27 @@ do
 			return model:FindFirstChildWhichIsA("BasePart")
 		end
 
-		-- Fallback: read active Stick Bug challenge GUI if script was executed mid-challenge
+		-- Fallback: read active Stick Bug challenge GUI if script was executed mid-challenge.
+		-- Note: SBChallengeInfo starts with Visible=true off-screen (X.Scale=1) and placeholder text "(At the Pinapple Patch)".
 		local function readChallengeGui()
 			local pgui = localPlayer:FindFirstChildOfClass("PlayerGui")
 			local screen = if pgui then pgui:FindFirstChild("ScreenGui") else nil
 			local info = if screen then screen:FindFirstChild("ChallengeInfo") else nil
 			local sb = if info then info:FindFirstChild("SBChallengeInfo") else nil
-			if not sb or not sb.Visible then
+			if not info or not info.Visible or not sb or not sb.Visible then
+				return false, nil, nil
+			end
+			if sb.Position.X.Scale >= 0.5 then
 				return false, nil, nil
 			end
 			local targetLbl = sb:FindFirstChild("TargetValue")
 			if targetLbl and targetLbl:IsA("TextLabel") then
-				local lvlStr, fieldStr = string.match(targetLbl.Text, "Lvl%s+(%d+)%s+at%s+(.+)")
-				if fieldStr then
+				local lvlStr, fieldStr = string.match(targetLbl.Text, "^Lvl%s+(%d+)%s+at%s+(.+)$")
+				if fieldStr and fields.List()[fieldStr] then
 					return true, fieldStr, tonumber(lvlStr) or 1
 				end
 			end
-			return true, nil, nil
+			return false, nil, nil
 		end
 
 		-- Scan workspace.Monsters for Stick Bug, Defense Totems, and Stick/Festive Nymphs
