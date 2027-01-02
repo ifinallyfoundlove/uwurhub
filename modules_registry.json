@@ -2112,6 +2112,14 @@
     "summary": "Automatically discovers Hive Combos using Royal Jelly and/or Slot-Swappers with safe swap-back and restore."
   },
   {
+    "id": "bambooAnomalyTask",
+    "name": "BambooAnomalyTask",
+    "path": "src/game/BambooAnomalyTask.luau",
+    "category": "game",
+    "lines": 370,
+    "summary": "Automates the Bamboo Field Anomaly: grows bamboo shoots, spring-jumps up solid shoots to collect the floating token, and collects reward loot."
+  },
+  {
     "id": "dJ",
     "name": "ModuleBootstrap",
     "path": "src/misc/ModuleBootstrap.luau",

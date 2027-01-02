@@ -14,6 +14,7 @@ return {
 		"boosters",
 		"mondo",
 		"vicious",
+		"bamboo_anomaly",
 		"sprouts",
 		"puffshrooms",
 		"interrupt",

@@ -1035,6 +1035,7 @@ do
 				"boosters",
 				"mondo",
 				"vicious",
+				"bamboo_anomaly",
 				"sprouts",
 				"puffshrooms",
 				"interrupt",
@@ -11368,6 +11369,16 @@ do
 					}),
 					ui.Switch("Autofarm", "autofarm", false),
 				}, { Enabled = true }),
+
+				ui.Folder("Anomalies", {
+					ui.Switch("Auto Bamboo Anomaly", "anomaly_bamboo", false, {
+						Tooltip = "Grows Bamboo Shoots in Bamboo Field, spring-jumps up solid shoots to collect the floating token, and loots rewards",
+					}),
+					ui.Switch("Collect Bamboo Loot", "anomaly_bamboo_loot", true, {
+						Indent = true,
+						ShowIf = { Id = "anomaly_bamboo" },
+					}),
+				}, { Enabled_D = true }),
 
 				ui.Folder("Face Settings", {
 					ui.Switch("Face Balloons During Tidal Surge", "face_balloons", false),
@@ -66581,6 +66592,447 @@ do
 	end
 end
 
+-- [BambooAnomalyTask] src/game/BambooAnomalyTask.luau
+do
+	local function __mod()
+		-- @module BambooAnomalyTask: Automates the Bamboo Field Anomaly (grow bamboo shoots, spring-jump up shoots, collect floating token, and loot)
+		local tasks = Modules.TaskQueue()
+		local config = Modules.ConfigManager()
+		local configState = config.State
+
+		local sessionState = Modules.SessionState()
+		local context = sessionState.Context
+
+		local services = Modules.Services()
+		local runService = services.RunService
+		local replicatedStorage = services.ReplicatedStorage
+		local preRender = runService.PreRender
+
+		local fields = Modules.Fields()
+		local movement = Modules.MovementController()
+		local walk = Modules.Movement()
+		local farm = Modules.FarmRunner().Farm
+		local lootHelper = Modules.LootHelper()
+
+		local anomalyState = {
+			Active = false,
+			Status = "Locked", -- "Locked" | "Unlocked" | "Claimed"
+			TokenPos = nil,
+			Centre = nil,
+			EndTime = 0,
+			SpringHeight = 40,
+		}
+
+		-- Listen directly to BambooMinigameEvent for exact status & token coordinates
+		task.spawn(function()
+			local ok, eventsMod = pcall(function()
+				return require(replicatedStorage.Events)
+			end)
+			if not ok or not eventsMod or not eventsMod.ClientListen then
+				return
+			end
+			eventsMod.ClientListen("BambooMinigameEvent", function(payload)
+				if type(payload) ~= "table" then
+					return
+				end
+				if payload.Action == "Start" then
+					anomalyState.Active = true
+					anomalyState.Status = if type(payload.Status) == "string" then payload.Status else "Locked"
+					anomalyState.Centre = if typeof(payload.Centre) == "Vector3" then payload.Centre else nil
+					anomalyState.TokenPos = if typeof(payload.TokenPos) == "Vector3"
+						then payload.TokenPos
+						elseif anomalyState.Centre then anomalyState.Centre + Vector3.new(0, 31, 0)
+						else nil
+					anomalyState.EndTime = if type(payload.EndTime) == "number"
+						then payload.EndTime
+						elseif type(payload.TimeLeft) == "number" then workspace:GetServerTimeNow() + payload.TimeLeft
+						else workspace:GetServerTimeNow() + 180
+					if type(payload.Spring) == "table" and type(payload.Spring.Height) == "number" then
+						anomalyState.SpringHeight = payload.Spring.Height
+					else
+						anomalyState.SpringHeight = 40
+					end
+					if configState.anomaly_bamboo then
+						tasks.Cancel("bamboo_anomaly", true, sessionState.Task1, "Cancelled", true)
+					end
+				elseif payload.Action == "State" then
+					if type(payload.Status) == "string" then
+						anomalyState.Status = payload.Status
+					end
+				elseif payload.Action == "End" then
+					anomalyState.Active = false
+					anomalyState.Status = "Claimed"
+					anomalyState.TokenPos = nil
+				end
+			end)
+		end)
+
+		local function getBambooFolder()
+			local happenings = workspace:FindFirstChild("Happenings")
+			return if happenings then happenings:FindFirstChild("BambooMinigame") else nil
+		end
+
+		local function getTokenPart()
+			local particles = workspace:FindFirstChild("Particles")
+			local tok = if particles then particles:FindFirstChild("BambooMinigameToken") else nil
+			if not tok then
+				tok = workspace:FindFirstChild("BambooMinigameToken")
+			end
+			return if tok and tok:IsA("BasePart") then tok else nil
+		end
+
+		local function getLockPart()
+			local particles = workspace:FindFirstChild("Particles")
+			return if particles then particles:FindFirstChild("BambooMinigameLock") else nil
+		end
+
+		local function isAnomalyLive()
+			local folder = getBambooFolder()
+			if folder and #folder:GetChildren() > 0 then
+				return true
+			end
+			if anomalyState.Active and workspace:GetServerTimeNow() < anomalyState.EndTime then
+				return true
+			end
+			return false
+		end
+
+		local function isTokenUnlocked()
+			if anomalyState.Active then
+				return anomalyState.Status == "Unlocked"
+			end
+			local tok = getTokenPart()
+			if not tok then
+				return false
+			end
+			local lock = getLockPart()
+			if lock then
+				local gui = lock:FindFirstChild("Lock")
+				if gui and gui:IsA("BillboardGui") and gui.Size.X.Scale > 0.5 then
+					return false
+				end
+			end
+			return tok.Transparency < 0.25
+		end
+
+		local function isTokenClaimed()
+			if anomalyState.Active and anomalyState.Status == "Claimed" then
+				return true
+			end
+			return false
+		end
+
+		local function getTokenPosition()
+			local tok = getTokenPart()
+			if tok then
+				return tok.Position
+			end
+			return anomalyState.TokenPos
+		end
+
+		local function getShoots()
+			local folder = getBambooFolder()
+			if not folder then
+				return {}, {}
+			end
+			local ungrown = {}
+			local solid = {}
+
+			for _, model in ipairs(folder:GetChildren()) do
+				local platform = model:FindFirstChild("Platform")
+				local top = model:FindFirstChild("Top")
+				if not platform or not platform:IsA("BasePart") then
+					continue
+				end
+
+				local topY = platform.Position.Y + platform.Size.X * 0.5
+				local radius = platform.Size.Y * 0.5
+				local pos = Vector3.new(platform.Position.X, topY, platform.Position.Z)
+
+				local info = {
+					Model = model,
+					Platform = platform,
+					Top = top,
+					Pos = pos,
+					TopY = topY,
+					Radius = radius,
+					Solid = model:GetAttribute("Solid") == true,
+					Locked = model:GetAttribute("Locked") == true,
+					Need = tonumber(model:GetAttribute("Need")) or 0,
+					Meter = tonumber(model:GetAttribute("Meter")) or 0,
+				}
+
+				if info.Solid then
+					table.insert(solid, info)
+				end
+				if not info.Locked then
+					table.insert(ungrown, info)
+				end
+			end
+
+			table.sort(solid, function(a, b)
+				return a.TopY < b.TopY
+			end)
+
+			return ungrown, solid
+		end
+
+		local function findStandingShoot(rootPos, solidShoots)
+			for _, s in ipairs(solidShoots) do
+				local dx = rootPos.X - s.Pos.X
+				local dz = rootPos.Z - s.Pos.Z
+				local r = s.Radius + 1.8
+				if dx * dx + dz * dz <= r * r and rootPos.Y >= s.TopY + 0.5 and rootPos.Y <= s.TopY + 7.5 then
+					return s
+				end
+			end
+			return nil
+		end
+
+		local function isAborted()
+			return not sessionState.Active
+				or not configState.autofarm
+				or not configState.anomaly_bamboo
+				or context.Cancelled
+				or not sessionState.Humanoid
+				or sessionState.Humanoid.Health <= 0
+		end
+
+		local function stopCharacter()
+			local hum = sessionState.Humanoid
+			local root = sessionState.Root
+			if hum then
+				if root then
+					hum:MoveTo(root.Position)
+				end
+				hum:Move(Vector3.zero, false)
+			end
+		end
+
+		-- Steer horizontally in mid-air toward targetPos until landed or timeout
+		local function steerAirTo(targetPos, landRadius, timeout)
+			local hum = sessionState.Humanoid
+			local root = sessionState.Root
+			if not hum or not root then
+				return false
+			end
+
+			local startClock = os.clock()
+			local deadline = startClock + (timeout or 2.5)
+			local leftGround = false
+
+			while os.clock() < deadline and not isAborted() do
+				local pos = root.Position
+				local dx = targetPos.X - pos.X
+				local dz = targetPos.Z - pos.Z
+				local horizDist = math.sqrt(dx * dx + dz * dz)
+
+				if horizDist > (landRadius or 1.5) then
+					hum:Move(Vector3.new(dx, 0, dz).Unit, false)
+				else
+					hum:Move(Vector3.zero, false)
+				end
+
+				local inAir = walk.InAir(sessionState.Character, hum)
+				if inAir then
+					leftGround = true
+				elseif leftGround and os.clock() - startClock > 0.25 then
+					break
+				end
+
+				preRender:Wait()
+			end
+
+			hum:Move(Vector3.zero, false)
+			return not isAborted()
+		end
+
+		local function climbToToken(solidShoots, tokenPos)
+			local hum = sessionState.Humanoid
+			local root = sessionState.Root
+			if not hum or not root or #solidShoots == 0 or not tokenPos then
+				return false
+			end
+
+			local currentShoot = findStandingShoot(root.Position, solidShoots)
+			local springReach = math.max(24, (anomalyState.SpringHeight or 40) - 3)
+
+			if currentShoot then
+				-- Check if we can spring-jump directly to the floating token
+				local tdx = tokenPos.X - root.Position.X
+				local tdz = tokenPos.Z - root.Position.Z
+				local tHoriz = math.sqrt(tdx * tdx + tdz * tdz)
+
+				if tokenPos.Y <= currentShoot.TopY + springReach and tHoriz <= 44 then
+					-- Center briefly on shoot then trigger spring jump
+					hum.Jump = true
+					task.wait(0.15)
+					steerAirTo(tokenPos, 1.0, 2.6)
+					return true
+				end
+
+				-- Otherwise pick the highest/closest next solid shoot reachable by spring jump
+				local bestNext
+				local bestScore = -math.huge
+				for _, s in ipairs(solidShoots) do
+					if s == currentShoot then
+						continue
+					end
+					if s.TopY <= currentShoot.TopY + 1.5 or s.TopY > currentShoot.TopY + springReach then
+						continue
+					end
+					local sdx = s.Pos.X - currentShoot.Pos.X
+					local sdz = s.Pos.Z - currentShoot.Pos.Z
+					local sDist = math.sqrt(sdx * sdx + sdz * sdz)
+					if sDist > 42 then
+						continue
+					end
+
+					local toTokDist = (Vector3.new(s.Pos.X, 0, s.Pos.Z) - Vector3.new(tokenPos.X, 0, tokenPos.Z)).Magnitude
+					local score = s.TopY * 2.5 - toTokDist * 0.5
+					if score > bestScore then
+						bestScore = score
+						bestNext = s
+					end
+				end
+
+				if bestNext then
+					hum.Jump = true
+					task.wait(0.15)
+					steerAirTo(bestNext.Pos, math.max(1.2, bestNext.Radius * 0.45), 2.6)
+					return true
+				end
+			end
+
+			-- On the ground (or stuck): walk near the lowest reachable solid shoot and jump onto it
+			local firstShoot = solidShoots[1]
+			if not firstShoot then
+				return false
+			end
+
+			-- Walk to jump-off point just outside the shoot radius
+			local fromCenter = Vector3.new(root.Position.X - firstShoot.Pos.X, 0, root.Position.Z - firstShoot.Pos.Z)
+			local approachDir = if fromCenter.Magnitude > 0.1 then fromCenter.Unit else Vector3.new(1, 0, 0)
+			local approachPos = Vector3.new(
+				firstShoot.Pos.X + approachDir.X * (firstShoot.Radius + 4.5),
+				root.Position.Y,
+				firstShoot.Pos.Z + approachDir.Z * (firstShoot.Radius + 4.5)
+			)
+
+			movement.FarmParticle(approachPos, 3)
+			if isAborted() then
+				return false
+			end
+
+			-- Normal jump onto the lowest shoot
+			walk.Jump()
+			steerAirTo(firstShoot.Pos, math.max(1.2, firstShoot.Radius * 0.45), 1.6)
+			return true
+		end
+
+		tasks.Add("bamboo_anomaly", function()
+			if not configState.anomaly_bamboo or not isAnomalyLive() then
+				return true
+			end
+
+			local console = sessionState.Console
+			if console then
+				console.Log("Bamboo Anomaly detected — moving to Bamboo Field")
+				console.Status(true, "Bamboo Anomaly")
+			end
+
+			if sessionState.FieldName ~= "Bamboo Field" then
+				fields.Set("Bamboo Field", false)
+			end
+
+			local bambooPos = fields.Positions and fields.Positions["Bamboo Field"]
+			if bambooPos and sessionState.Root and (sessionState.Root.Position - bambooPos).Magnitude > 60 then
+				if not movement.Move(bambooPos, "Bamboo Field") then
+					return false
+				end
+			end
+
+			local claimedLoot = false
+
+			while isAnomalyLive() and not isAborted() do
+				if isTokenClaimed() then
+					claimedLoot = true
+					break
+				end
+
+				local ungrown, solid = getShoots()
+				local tokenPos = getTokenPosition()
+
+				if isTokenUnlocked() and #solid > 0 and tokenPos then
+					if console then
+						console.Status(true, "Bamboo Anomaly: Climbing shoots for token")
+					end
+					climbToToken(solid, tokenPos)
+					preRender:Wait()
+				else
+					-- Grow bamboo shoots by farming around the shoot closest to finishing (or nearest)
+					local targetShoot
+					if #ungrown > 0 then
+						local bestScore = -math.huge
+						local rootPos = sessionState.Root.Position
+						for _, s in ipairs(ungrown) do
+							local ratio = if s.Need > 0 then (s.Meter / s.Need) else 0
+							local dist = (Vector3.new(s.Pos.X, 0, s.Pos.Z) - Vector3.new(rootPos.X, 0, rootPos.Z)).Magnitude
+							local score = ratio * 100 - dist * 0.2
+							if score > bestScore then
+								bestScore = score
+								targetShoot = s
+							end
+						end
+					end
+
+					if console then
+						console.Status(true, `Bamboo Anomaly: Growing shoots ({#ungrown} left)`)
+					end
+
+					local farmOrigin = if targetShoot then targetShoot.Pos else (anomalyState.Centre or sessionState.FieldPosition)
+					local startFrame = sessionState.Frame
+					farm({
+						Origin = farmOrigin,
+						Range = 18,
+					})
+					if sessionState.Frame == startFrame then
+						preRender:Wait()
+					end
+				end
+			end
+
+			stopCharacter()
+
+			if (claimedLoot or not isAnomalyLive()) and configState.anomaly_bamboo_loot and not isAborted() then
+				if console then
+					console.Status(true, "Bamboo Anomaly: Collecting loot")
+				end
+				lootHelper.Collect("Bamboo Field", 2.5, 20)
+			end
+
+			return true
+		end)
+
+		local function syncBambooAnomaly(enabled)
+			tasks.Cancel("bamboo_anomaly", enabled == true, sessionState.Task1, "Cancelled", true)
+		end
+
+		syncBambooAnomaly(configState.anomaly_bamboo)
+		config.OnChange("anomaly_bamboo", syncBambooAnomaly)
+
+		return nil
+	end
+	Modules.BambooAnomalyTask = function()
+		local cached = Modules.cache.BambooAnomalyTask
+		if not cached then
+			cached = { value = __mod() }
+			Modules.cache.BambooAnomalyTask = cached
+		end
+		return cached.value
+	end
+end
+
 -- [ModuleBootstrap] src/misc/ModuleBootstrap.luau
 do
 	local function __mod()
@@ -66646,6 +67098,7 @@ do
 		Modules.MobsTask()
 		Modules.RbcTask()
 		Modules.HiveComboTask()
+		Modules.BambooAnomalyTask()
 		Modules.RemainingTasks()
 
 		return nil

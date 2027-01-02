@@ -28,6 +28,16 @@ return ui.Tab("Farming", "rbxassetid://10723407389", {
 			ui.Switch("Autofarm", "autofarm", false),
 		}, { Enabled = true }),
 
+		ui.Folder("Anomalies", {
+			ui.Switch("Auto Bamboo Anomaly", "anomaly_bamboo", false, {
+				Tooltip = "Grows Bamboo Shoots in Bamboo Field, spring-jumps up solid shoots to collect the floating token, and loots rewards",
+			}),
+			ui.Switch("Collect Bamboo Loot", "anomaly_bamboo_loot", true, {
+				Indent = true,
+				ShowIf = { Id = "anomaly_bamboo" },
+			}),
+		}, { Enabled_D = true }),
+
 		ui.Folder("Face Settings", {
 			ui.Switch("Face Balloons During Tidal Surge", "face_balloons", false),
 			ui.Switch("Face Golden Balloons During Tidal Surge", "face_gballoons", false),
