@@ -803,6 +803,7 @@ tasks.Add("stick_bug", function()
 	local lastField = nil
 	local lastStickBugPos = nil
 	local lastStickBugField = nil
+	local lastBurrowDebugAt = 0
 	local wasFocusingTotem = false
 	local prevFieldNymphCount = 0
 	local lootBurstUntil = 0
@@ -900,6 +901,31 @@ tasks.Add("stick_bug", function()
 
 		-- Detect when Stick Bug is burrowed underground so we farm right over its spot instead of avoiding it
 		local groundY = if fieldPos then fieldPos.Y else (rootPos.Y - 3)
+		if os.clock() - lastBurrowDebugAt >= 2 then
+			lastBurrowDebugAt = os.clock()
+			local sbHead = if stickBug then stickBug:FindFirstChild("Head") else nil
+			local sbHum = if stickBug then stickBug:FindFirstChildOfClass("Humanoid") else nil
+			local headY = if sbHead and sbHead:IsA("BasePart") then string.format("%.1f", sbHead.Position.Y) else "nil"
+			local headTr = if sbHead and sbHead:IsA("BasePart") then string.format("%.2f", sbHead.Transparency) else "nil"
+			local hrpY = if stickBugRoot then string.format("%.1f", stickBugRoot.Position.Y) else "nil"
+			local hipH = if sbHum then string.format("%.1f", sbHum.HipHeight) else "nil"
+			local nearParts = {}
+			local pFolder = workspace:FindFirstChild("Particles")
+			if pFolder and fieldPos then
+				for _, obj in ipairs(pFolder:GetChildren()) do
+					if obj:IsA("BasePart") then
+						local d = (Vector3.new(obj.Position.X - fieldPos.X, 0, obj.Position.Z - fieldPos.Z)).Magnitude
+						if d < 65 then
+							table.insert(nearParts, `{obj.Name}(Y={string.format("%.1f", obj.Position.Y)},sz={string.format("%.1f", math.max(obj.Size.X, obj.Size.Y, obj.Size.Z))})`)
+							if #nearParts >= 6 then
+								break
+							end
+						end
+					end
+				end
+			end
+			print(`[StickBug Burrow Debug] field={focusField} groundY={string.format("%.1f", groundY)} myY={string.format("%.1f", rootPos.Y)} | sb={if stickBug then stickBug.Name else "nil"} hrpY={hrpY} headY={headY} headTr={headTr} hip={hipH} | nearParticles=[{table.concat(nearParts, ", ")}]`)
+		end
 		local isFocusingTotem = modeLabel == "Stick Bug: Destroying Defense Totem"
 		local isBurrowed = false
 		local burrowPos = nil
