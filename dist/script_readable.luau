@@ -66367,10 +66367,70 @@ do
 			return true
 		end
 
+		local AUTO_JELLY_KEYS = {
+			"RollToBeeType",
+			"RollToBeeTypeIgnoreHigher",
+			"RollToBeeTypeStopRarity",
+			"RollToLegendary",
+			"RollToMythic",
+			"RollToGifted",
+			"RollToMutation",
+			"RollToRarity",
+		}
+
+		local function setPlayerSetting(statCache, key, value)
+			local cache = gameBridge.Cache()
+			if type(cache) == "table" and type(cache.Settings) == "table" then
+				cache.Settings[key] = value
+			end
+			pcall(function()
+				gameBridge.Event.PlayerSettingsEvent(key, value)
+			end)
+			if statCache then
+				pcall(function()
+					statCache:Set({ "Settings", key }, value)
+				end)
+			end
+		end
+
+		local function snapshotAutoJellySettings()
+			local saved = {}
+			local cache = gameBridge.Cache()
+			local settings = if type(cache) == "table" and type(cache.Settings) == "table" then cache.Settings else {}
+			for _, key in ipairs(AUTO_JELLY_KEYS) do
+				local v = settings[key]
+				saved[key] = if v == nil then false else v
+			end
+			return saved
+		end
+
+		local function restoreAutoJellySettings(statCache, saved)
+			if type(saved) ~= "table" then
+				return
+			end
+			for _, key in ipairs(AUTO_JELLY_KEYS) do
+				setPlayerSetting(statCache, key, saved[key])
+			end
+		end
+
+		local function configureAutoJellyForBee(statCache, targetBee)
+			setPlayerSetting(statCache, "RollToLegendary", false)
+			setPlayerSetting(statCache, "RollToMythic", false)
+			setPlayerSetting(statCache, "RollToGifted", false)
+			setPlayerSetting(statCache, "RollToMutation", false)
+			setPlayerSetting(statCache, "RollToRarity", false)
+			setPlayerSetting(statCache, "RollToBeeType", targetBee)
+			setPlayerSetting(statCache, "RollToBeeTypeIgnoreHigher", true)
+			setPlayerSetting(statCache, "RollToBeeTypeStopRarity", false)
+			task.wait(0.15)
+		end
+
 		local function rollCellToBee(statCache, col, row, targetBee, maxAttempts, requireAutofarm)
 			local console = sessionState.Console
 			local attempts = 0
-			local limit = maxAttempts or 1500
+			local limit = math.min(maxAttempts or 15, 25)
+
+			configureAutoJellyForBee(statCache, targetBee)
 
 			while attempts < limit and not isAborted(requireAutofarm) do
 				local cache = gameBridge.Cache()
@@ -66388,15 +66448,15 @@ do
 				end
 
 				attempts += 1
-				if console and attempts % 25 == 1 then
-					console.Status(true, `Hive Combos: Rolling ({col},{row}) -> {targetBee} ({attempts})`)
+				if console then
+					console.Status(true, `Hive Combos: Auto-Jelly ({col},{row}) -> {targetBee}`)
 				end
 
 				local ok, newEggCount, success, newHoneycomb, discoveredBees, eggUses = pcall(function()
 					return gameBridge.Event.ConstructHiveCellFromEgg(col, row, "RoyalJelly", 1, false, nil)
 				end)
 				if not ok or not success then
-					task.wait(0.25)
+					task.wait(0.35)
 					continue
 				end
 
@@ -66421,12 +66481,12 @@ do
 					local updatedCells = solver.ReadHiveCells(newHoneycomb)
 					local updated = updatedCells[solver.CellKey(col, row)]
 					if updated and updated.Type == targetBee then
-						task.wait(0.15)
+						task.wait(0.2)
 						return true
 					end
 				end
 
-				task.wait(0.12)
+				task.wait(0.35)
 			end
 
 			return false, if isAborted(requireAutofarm) then "aborted" else "limit"
@@ -66474,6 +66534,7 @@ do
 			end
 
 			local statCache = getClientStatCache()
+			local savedAutoJelly = snapshotAutoJellySettings()
 			local console = sessionState.Console
 			local options = getOptions()
 			local unlockedThisRun = 0
@@ -66603,6 +66664,7 @@ do
 				end
 			end
 
+			restoreAutoJellySettings(statCache, savedAutoJelly)
 			isRunning = false
 
 			if sessionState.Notify then
