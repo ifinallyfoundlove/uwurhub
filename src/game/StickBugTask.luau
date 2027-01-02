@@ -21,7 +21,7 @@ local farm = Modules.FarmRunner().Farm
 local lootHelper = Modules.LootHelper()
 local autoMaterials = Modules.AutoMaterials()
 
-local STICK_BUG_AVOID_RADIUS = 14
+local STICK_BUG_AVOID_RADIUS = 18
 local NYMPH_AVOID_RADIUS = 11.5
 local FREE_ENTRY_COOLDOWN = 129600 -- 36 hours (from StickBugInit)
 local TICKET_ENTRY_COST = 50
@@ -564,40 +564,85 @@ local function clampToField(pos, fieldPos, fieldSize, pad)
 end
 
 local function pickSafePoint(targetPos, avoidZones, rootPos, fieldPos, fieldSize)
-	local desiredRing = 18
 	local bestPos = nil
 	local bestScore = -math.huge
 
-	for step = 0, 11 do
-		local angle = step * (math.pi / 6)
-		local cand = clampToField(
-			Vector3.new(
-				targetPos.X + math.cos(angle) * desiredRing,
-				rootPos.Y,
-				targetPos.Z + math.sin(angle) * desiredRing
-			),
-			fieldPos,
-			fieldSize,
-			3
-		)
-		local minClear = math.huge
-		for _, z in ipairs(avoidZones) do
-			local dx = cand.X - z.Pos.X
-			local dz = cand.Z - z.Pos.Z
-			local c = math.sqrt(dx * dx + dz * dz) - z.Radius
-			if c < minClear then
-				minClear = c
+	-- Search multiple distances around target/field so large red AoE rings are always escaped cleanly
+	for _, ringRadius in ipairs({ 22, 32, 44 }) do
+		for step = 0, 15 do
+			local angle = step * (math.pi / 8)
+			local cand = clampToField(
+				Vector3.new(
+					targetPos.X + math.cos(angle) * ringRadius,
+					rootPos.Y,
+					targetPos.Z + math.sin(angle) * ringRadius
+				),
+				fieldPos,
+				fieldSize,
+				3
+			)
+			local minClear = math.huge
+			for _, z in ipairs(avoidZones) do
+				local dx = cand.X - z.Pos.X
+				local dz = cand.Z - z.Pos.Z
+				local c = math.sqrt(dx * dx + dz * dz) - z.Radius
+				if c < minClear then
+					minClear = c
+				end
 			end
-		end
-		local distToMe = (Vector3.new(cand.X - rootPos.X, 0, cand.Z - rootPos.Z)).Magnitude
-		local score = (if minClear >= 1 then 200 else minClear * 25) - distToMe * 0.4
-		if score > bestScore then
-			bestScore = score
-			bestPos = cand
+			local distToMe = (Vector3.new(cand.X - rootPos.X, 0, cand.Z - rootPos.Z)).Magnitude
+			local distToTarget = (Vector3.new(cand.X - targetPos.X, 0, cand.Z - targetPos.Z)).Magnitude
+			local score = (if minClear >= 1.5 then 400 else minClear * 40) - distToMe * 0.35 - distToTarget * 0.15
+			if score > bestScore then
+				bestScore = score
+				bestPos = cand
+			end
 		end
 	end
 
 	return bestPos or fieldPos or rootPos
+end
+
+-- Detect Stick Bug's red ground AoE warning rings/discs in workspace.Particles (e.g. RingPulse / server warning discs)
+local function collectRedHazardZones(rootPos, fieldPos, avoidZones, avoidMap)
+	local particles = workspace:FindFirstChild("Particles")
+	if not particles then
+		return
+	end
+	local refPos = fieldPos or rootPos
+	for _, obj in ipairs(particles:GetChildren()) do
+		if not obj:IsA("BasePart") then
+			continue
+		end
+		-- Ignore fully invisible parts
+		if obj.Transparency >= 0.98 then
+			continue
+		end
+		local c = obj.Color
+		if c.R < 0.65 or c.G > 0.35 or c.B > 0.35 then
+			continue
+		end
+		local sz = obj.Size
+		-- RingPulse cylinders are oriented with X=height, Y/Z=diameter; flat discs may use X/Z=diameter
+		local diameter = math.max(sz.X, sz.Y, sz.Z)
+		local radius = diameter * 0.5
+		if radius < 6 or radius > 60 then
+			continue
+		end
+		local p = obj.Position
+		if math.abs(p.Y - rootPos.Y) > 18 then
+			continue
+		end
+		local dxRef = p.X - refPos.X
+		local dzRef = p.Z - refPos.Z
+		if dxRef * dxRef + dzRef * dzRef > 95 * 95 then
+			continue
+		end
+		local flatPos = Vector3.new(p.X, rootPos.Y, p.Z)
+		local avoidR = radius + 4.5
+		table.insert(avoidZones, { Pos = flatPos, Radius = avoidR })
+		avoidMap[flatPos] = avoidR
+	end
 end
 
 local function isInDanger(pos, avoidZones)
@@ -720,7 +765,7 @@ tasks.Add("stick_bug", function()
 		local fieldPos = sessionState.FieldPosition
 		local fieldSize = sessionState.FieldSize
 
-		-- Build ground-projected avoid zones (Stick Bug + Stick/Festive Nymphs in current field)
+		-- Build ground-projected avoid zones (Stick Bug + Stick/Festive Nymphs + red AoE warning rings)
 		local avoidZones = {}
 		local avoidMap = {}
 		if stickBugRoot and stickBugRoot.Parent then
@@ -728,6 +773,7 @@ tasks.Add("stick_bug", function()
 			table.insert(avoidZones, { Pos = flatSB, Radius = STICK_BUG_AVOID_RADIUS })
 			avoidMap[flatSB] = STICK_BUG_AVOID_RADIUS
 		end
+		collectRedHazardZones(rootPos, fieldPos, avoidZones, avoidMap)
 		for _, n in ipairs(nymphs) do
 			if n.Field == focusField and n.Root and n.Root.Parent then
 				local flatN = Vector3.new(n.Root.Position.X, rootPos.Y, n.Root.Position.Z)
