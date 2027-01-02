@@ -54271,14 +54271,29 @@ do
 
 			local decorations = workspace:FindFirstChild("Decorations")
 			if decorations then
+				local sbNpc = workspace:FindFirstChild("NPCs") and workspace.NPCs:FindFirstChild("Stick Bug")
+				local sbPlatform = sbNpc and sbNpc:FindFirstChild("Platform")
+				local sbPos = if sbPlatform and sbPlatform:IsA("BasePart")
+					then sbPlatform.Position
+					else Vector3.new(-128.8, 46.4, 147.4)
+
 				local misc = decorations:FindFirstChild("Misc")
 				if misc then
 					for _, child in misc:GetChildren() do
-						if
+						if child.Name == "Mushroom" then
+							local pivotPos = if child:IsA("Model")
+								then child:GetPivot().Position
+								elseif child:IsA("BasePart") then child.Position
+								else nil
+							if pivotPos and (Vector3.new(pivotPos.X - sbPos.X, 0, pivotPos.Z - sbPos.Z)).Magnitude < 45 then
+								-- Preserve Stick Bug's giant mushroom platform
+								continue
+							end
+							child:Destroy()
+						elseif
 							string.find(child.Name, "Blue Flower", 1, true)
 							or child.Name == "Bamboo"
 							or child.Name == "Bush"
-							or child.Name == "Mushroom"
 						then
 							child:Destroy()
 						end
