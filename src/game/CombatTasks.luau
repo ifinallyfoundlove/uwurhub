@@ -447,18 +447,13 @@ end
 
 tasks.Add("crab", function()
 	if not configState.crab or os.clock() < (retryAt.crab or 0) then
-		updateBabyLovePrio("crab", false)
 		return true
 	end
 	if not isMobAlive(items.CocoCrab) then
 		local okReady, ready = pcall(gameBridge.IsMobReady, "CoconutCrab")
 		if not okReady or not ready then
-			updateBabyLovePrio("crab", false)
 			return true
 		end
-	end
-	if not checkBabyLoveReady("crab", "Coconut Crab", "crab_baby_love") then
-		return true
 	end
 	local outcome = engageFieldBoss("CocoCrab", "Coconut Field", "Fighting Coconut Crab", 300, "CoconutCrab")
 	if outcome == "killed" then
@@ -725,10 +720,6 @@ end
 
 tasks.Add("mondo", function()
 	if not configState.mondo or not isMobAlive(items.Mondo) or os.clock() < (retryAt.mondo or 0) then
-		updateBabyLovePrio("mondo", false)
-		return true
-	end
-	if not checkBabyLoveReady("mondo", "Mondo Chick", "mondo_baby_love") then
 		return true
 	end
 	local outcome = killMondoChick(240)
@@ -747,18 +738,13 @@ end)
 
 tasks.Add("stump_snail", function()
 	if not configState.snail or os.clock() < (retryAt.stump_snail or 0) then
-		updateBabyLovePrio("stump_snail", false)
 		return true
 	end
 	if not isMobAlive(items.StumpSnail) then
 		local okReady, ready = pcall(gameBridge.IsMobReady, "StumpSnail")
 		if not okReady or not ready then
-			updateBabyLovePrio("stump_snail", false)
 			return true
 		end
-	end
-	if not checkBabyLoveReady("stump_snail", "Stump Snail", "snail_baby_love") then
-		return true
 	end
 	local outcome = engageFieldBoss("StumpSnail", "Stump Field", "Training Stump Snail", 180, "StumpSnail")
 	if outcome == "killed" then
@@ -884,11 +870,11 @@ tasks.Add("vicious", function()
 end)
 
 local BOSS_TOGGLES = {
-	{ Config = "crab", Task = "crab", BabyLove = "crab_baby_love" },
+	{ Config = "crab", Task = "crab" },
 	{ Config = "king_beetle", Task = "king_beetle", BabyLove = "king_beetle_baby_love" },
 	{ Config = "tunnel_bear", Task = "tunnel_bear", BabyLove = "tunnel_bear_baby_love" },
-	{ Config = "mondo", Task = "mondo", BabyLove = "mondo_baby_love" },
-	{ Config = "snail", Task = "stump_snail", BabyLove = "snail_baby_love" },
+	{ Config = "mondo", Task = "mondo" },
+	{ Config = "snail", Task = "stump_snail" },
 }
 
 for _, entry in BOSS_TOGGLES do
@@ -897,18 +883,20 @@ for _, entry in BOSS_TOGGLES do
 		if entry.Task == "king_beetle" then
 			kingBeetleWaitBeesUntil = 0
 		end
-		if configState[entry.Config] ~= true then
+		if entry.BabyLove and configState[entry.Config] ~= true then
 			updateBabyLovePrio(entry.Task, false)
 		end
 		tasks.Cancel(entry.Task, configState[entry.Config] == true, sessionState.Task1, "Cancelled", true)
 	end
 	syncBoss()
 	config.OnChange(entry.Config, syncBoss)
-	config.OnChange(entry.BabyLove, function(enabled)
-		if not enabled then
-			updateBabyLovePrio(entry.Task, false)
-		end
-	end)
+	if entry.BabyLove then
+		config.OnChange(entry.BabyLove, function(enabled)
+			if not enabled then
+				updateBabyLovePrio(entry.Task, false)
+			end
+		end)
+	end
 end
 
 local function syncVicious()
