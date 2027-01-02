@@ -65171,6 +65171,10 @@ do
 			local waitTreats = extraOptions ~= nil and extraOptions.WaitTreats == true
 			local maxHeight = if extraOptions then extraOptions.MaxHeight else nil
 
+			if extraOptions and extraOptions.IgnoreTokenLink then
+				options.IgnoreTokenLink = true
+			end
+
 			if useRange then
 				options.Origin = origins[1]
 				options.Range = range
@@ -69482,7 +69486,10 @@ do
 						if console then
 							console.Status(true, `Stick Bug: Looting {lootLabel} ({currentField})`)
 						end
-						lootHelper(currentField, if wasFocusingTotem then 1.8 else 2.5, if wasFocusingTotem then 8 else 12, nil, { WaitTreats = true })
+						lootHelper(currentField, if wasFocusingTotem then 1.8 else 2.5, if wasFocusingTotem then 8 else 12, nil, {
+							WaitTreats = true,
+							IgnoreTokenLink = true,
+						})
 						if isAborted() then
 							break
 						end
@@ -69539,26 +69546,19 @@ do
 					local sbHead = if stickBug then stickBug:FindFirstChild("Head") else nil
 					local sbHum = if stickBug then stickBug:FindFirstChildOfClass("Humanoid") else nil
 					local headY = if sbHead and sbHead:IsA("BasePart") then string.format("%.1f", sbHead.Position.Y) else "nil"
-					local headTr = if sbHead and sbHead:IsA("BasePart") then string.format("%.2f", sbHead.Transparency) else "nil"
+					local headTr = if sbHead and sbHead:IsA("BasePart") then string.format("%.1f", sbHead.Transparency) else "nil"
 					local hrpY = if stickBugRoot then string.format("%.1f", stickBugRoot.Position.Y) else "nil"
-					local hipH = if sbHum then string.format("%.1f", sbHum.HipHeight) else "nil"
-					local nearParts = {}
-					local pFolder = workspace:FindFirstChild("Particles")
-					if pFolder and fieldPos then
-						for _, obj in ipairs(pFolder:GetChildren()) do
-							if obj:IsA("BasePart") then
-								local d = (Vector3.new(obj.Position.X - fieldPos.X, 0, obj.Position.Z - fieldPos.Z)).Magnitude
-								if d < 65 then
-									table.insert(nearParts, `{obj.Name}(Y={string.format("%.1f", obj.Position.Y)},sz={string.format("%.1f", math.max(obj.Size.X, obj.Size.Y, obj.Size.Z))})`)
-									if #nearParts >= 6 then
-										break
-									end
-								end
-							end
+					local animName = ""
+					if sbHum then
+						local okA, tracks = pcall(function()
+							return sbHum:GetPlayingAnimationTracks()
+						end)
+						if okA and type(tracks) == "table" and tracks[1] then
+							animName = tostring(tracks[1].Name)
 						end
 					end
 					if console then
-						console.Log(`[SB Debug] f={focusField} gY={string.format("%.1f", groundY)} myY={string.format("%.1f", rootPos.Y)} hrpY={hrpY} headY={headY} tr={headTr} hip={hipH} p=[{table.concat(nearParts, ",")}]`)
+						console.Log(`[SB] g={string.format("%.0f", groundY)} hrp={hrpY} hd={headY} tr={headTr} a={animName}`)
 					end
 				end
 				local isFocusingTotem = modeLabel == "Stick Bug: Destroying Defense Totem"
@@ -69661,6 +69661,7 @@ do
 						NoFarm = true,
 						LootOnly = true,
 						LootTreats = true,
+						IgnoreTokenLink = true,
 						IgnorePrioBuff = true,
 						SkipFlower = true,
 						SkipMask = true,
@@ -69712,7 +69713,10 @@ do
 				if console then
 					console.Status(true, `Stick Bug: Collecting final loot ({lastField})`)
 				end
-				lootHelper(lastField, 3.5, 22, nil, { WaitTreats = true })
+				lootHelper(lastField, 3.5, 22, nil, {
+					WaitTreats = true,
+					IgnoreTokenLink = true,
+				})
 			end
 
 			if prevFieldName and prevFieldName ~= currentField then

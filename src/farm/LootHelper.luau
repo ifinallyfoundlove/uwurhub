@@ -84,6 +84,10 @@ return function(fieldName, waitTime, timeLimit, origins, extraOptions)
 	local waitTreats = extraOptions ~= nil and extraOptions.WaitTreats == true
 	local maxHeight = if extraOptions then extraOptions.MaxHeight else nil
 
+	if extraOptions and extraOptions.IgnoreTokenLink then
+		options.IgnoreTokenLink = true
+	end
+
 	if useRange then
 		options.Origin = origins[1]
 		options.Range = range
