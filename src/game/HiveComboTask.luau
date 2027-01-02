@@ -368,19 +368,13 @@ local function restoreSwaps(statCache, appliedSwaps)
 	end
 end
 
-local function runHiveCombos(requireAutofarm)
-	if isRunning or not configState.hive_combos then
-		return true
-	end
-	isRunning = true
-
+local function runHiveCombosInner(requireAutofarm)
 	local anchorCol = tonumber(configState.hive_combos_col) or 1
 	local anchorRow = tonumber(configState.hive_combos_row) or 1
 	if anchorCol < 1 or anchorCol > 5 or anchorRow < 1 or anchorRow > 10 then
 		if sessionState.Notify then
 			sessionState.Notify("Hive Combos", "Please select a starting cell in the 5x10 Hive Grid first.", { Type = "warning" })
 		end
-		isRunning = false
 		config.Set("hive_combos", false)
 		return true
 	end
@@ -389,14 +383,12 @@ local function runHiveCombos(requireAutofarm)
 		if sessionState.Notify then
 			sessionState.Notify("Hive Combos", "Enable Use Royal Jelly and/or Use Slot-Swappers first.", { Type = "warning" })
 		end
-		isRunning = false
 		config.Set("hive_combos", false)
 		return true
 	end
 
 	if not ensureNearHive(requireAutofarm) then
 		setStatusLabel("Rolling for: Idle")
-		isRunning = false
 		if not requireAutofarm then
 			config.Set("hive_combos", false)
 		end
@@ -541,12 +533,11 @@ local function runHiveCombos(requireAutofarm)
 
 	restoreAutoJellySettings(statCache, savedAutoJelly)
 	setStatusLabel(if unlockedThisRun > 0 then `Rolling for: Idle (Unlocked {unlockedThisRun})` else "Rolling for: Idle")
-	isRunning = false
 
 	if sessionState.Notify then
 		if stopMessage then
 			sessionState.Notify("Hive Combos", stopMessage, { Type = "warning" })
-		else
+		elseif not isAborted(requireAutofarm) then
 			sessionState.Notify("Hive Combos", `Finished! Unlocked {unlockedThisRun} Hive Combo(s).`, { Type = "success" })
 		end
 	end
@@ -555,6 +546,38 @@ local function runHiveCombos(requireAutofarm)
 		config.Set("hive_combos", false)
 	end
 	return true
+end
+
+local function runHiveCombos(requireAutofarm)
+	if isRunning or not configState.hive_combos then
+		return true
+	end
+	isRunning = true
+
+	local prevIdentity = if getthreadidentity then getthreadidentity() else nil
+	local ok, result = xpcall(function()
+		return runHiveCombosInner(requireAutofarm)
+	end, function(err)
+		return debug.traceback(tostring(err), 2)
+	end)
+
+	if prevIdentity and setthreadidentity then
+		pcall(setthreadidentity, prevIdentity)
+	end
+	isRunning = false
+
+	if not ok then
+		setStatusLabel("Rolling for: Idle")
+		if sessionState.Console then
+			sessionState.Console.Error("Hive Combos", result)
+		end
+		if configState.hive_combos then
+			config.Set("hive_combos", false)
+		end
+		return false
+	end
+
+	return result
 end
 
 tasks.Add("hive_combos", function()
@@ -566,14 +589,32 @@ local function syncHiveCombos(enabled)
 
 	if enabled == true then
 		-- If Autofarm is OFF, run standalone so toggling Auto Unlock Hive Combos works immediately!
-		if not configState.autofarm and not isRunning then
-			threads.Cancel("hive_combos_standalone")
-			threads.Add("hive_combos_standalone", function()
-				runHiveCombos(false)
+		if not configState.autofarm then
+			threads.Cancel("hive_combos_starter")
+			threads.Add("hive_combos_starter", function()
+				-- Wait briefly for any previous run that is finishing its current RJ/swap call to exit cleanly
+				local deadline = os.clock() + 3.0
+				while isRunning and os.clock() < deadline do
+					if not configState.hive_combos then
+						return
+					end
+					task.wait(0.1)
+				end
+				if isRunning then
+					threads.Cancel("hive_combos_standalone")
+					isRunning = false
+				end
+				if configState.hive_combos and not configState.autofarm then
+					threads.Add("hive_combos_standalone", function()
+						runHiveCombos(false)
+					end)
+				end
 			end)
 		end
 	else
-		threads.Cancel("hive_combos_standalone")
+		threads.Cancel("hive_combos_starter")
+		-- Let the running loop abort gracefully via isAborted() so Auto-Jelly restores & isRunning resets cleanly
+		setStatusLabel(if isRunning then "Rolling for: Stopping..." else "Rolling for: Idle")
 	end
 end
 
