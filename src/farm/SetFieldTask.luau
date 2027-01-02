@@ -1,34 +1,45 @@
--- @module SetFieldTask: Sets the configured target field before farming, switching away if a field boss is alive
+-- @module SetFieldTask: Sets the configured target field before farming, temporarily avoiding field bosses until they are gone
 local tasks = Modules.TaskQueue()
-local config = Modules.ConfigManager()
-local state = config.State
+local state = Modules.ConfigManager().State
 local fields = Modules.Fields()
 local isMobReady = Modules.GameBridge().IsMobReady
 local botState = Modules.SessionState()
 
-tasks.Add("set_field", function()
-	local targetField = state.field
-	local console = botState.Console
+local lastReason
+local dismissNotice
 
-	local reason
-	if targetField == "Coconut Field" and isMobReady("CoconutCrab") then
-		targetField = "Spider Field"
-		reason = "Coconut Crab is alive"
-	elseif targetField == "Stump Field" and not state.snail and isMobReady("StumpSnail") then
-		targetField = "Pine Tree Forest"
-		reason = "Stump Snail is alive"
+local function avoidBoss(field)
+	if field == "Coconut Field" and isMobReady("CoconutCrab") then
+		return "Spider Field", "Coconut Crab is alive"
+	elseif field == "Stump Field" and not state.snail and isMobReady("StumpSnail") then
+		return "Pine Tree Forest", "Stump Snail is alive"
 	end
 
-	if reason then
-		local previous = state.field
-		config.Set("field", targetField, true)
+	return field, nil
+end
 
-		local notify = botState.Notify
-		if notify then
-			notify("Field switched", `Switched from {previous} to {targetField} because {reason}.`, { Persistent = true })
+tasks.Add("set_field", function()
+	local wanted = state.field
+	local targetField, reason = avoidBoss(wanted)
+	local console = botState.Console
+
+	if reason ~= lastReason then
+		lastReason = reason
+
+		if dismissNotice then
+			dismissNotice()
+			dismissNotice = nil
 		end
-		if console then
-			console.Log(`Switched from {previous} to {targetField} ({reason})`)
+
+		if reason then
+			local message = `Farming {targetField} instead of {wanted}: {reason}`
+			local notify = botState.Notify
+			if notify then
+				dismissNotice = notify("Field switched", message, { Persistent = true })
+			end
+			if console then
+				console.Log(message)
+			end
 		end
 	end
 
