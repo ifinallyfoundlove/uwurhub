@@ -160,26 +160,42 @@ return function(defaultTitle)
 			end
 
 			task.spawn(function()
-				local url = `https://raw.githubusercontent.com/ifinallyfoundlove/uwurhub/main/dist/script_readable.luau?t={os.time()}`
-				local source = nil
-
 				local reqFn = request or http_request
-				if reqFn then
-					local ok, res = pcall(reqFn, {
-						Url = url,
-						Method = "GET",
-						Headers = { ["Cache-Control"] = "no-cache" },
-					})
-					if ok and type(res) == "table" and (res.Success or res.StatusCode == 200) and type(res.Body) == "string" and #res.Body > 1000 then
-						source = res.Body
+				local function fetchUrl(targetUrl)
+					if reqFn then
+						local ok, res = pcall(reqFn, {
+							Url = targetUrl,
+							Method = "GET",
+							Headers = {
+								["Cache-Control"] = "no-cache",
+								["Accept"] = "application/vnd.github+json",
+							},
+						})
+						if ok and type(res) == "table" and (res.Success or res.StatusCode == 200) and type(res.Body) == "string" and #res.Body > 0 then
+							return res.Body
+						end
+					end
+					local ok, body = pcall(game.HttpGet, game, targetUrl, true)
+					if ok and type(body) == "string" and #body > 0 then
+						return body
+					end
+					return nil
+				end
+
+				-- Resolve latest commit SHA so raw.githubusercontent.com never serves a 5-min cached /main/ build
+				local ref = "main"
+				local commitJson = fetchUrl(`https://api.github.com/repos/ifinallyfoundlove/uwurhub/commits/main?t={os.time()}`)
+				if commitJson then
+					local sha = string.match(commitJson, '"sha"%s*:%s*"([0-9a-f]+)"')
+					if sha and #sha >= 7 then
+						ref = sha
 					end
 				end
 
-				if not source then
-					local ok, body = pcall(game.HttpGet, game, url, true)
-					if ok and type(body) == "string" and #body > 1000 then
-						source = body
-					end
+				local url = `https://raw.githubusercontent.com/ifinallyfoundlove/uwurhub/{ref}/dist/script_readable.luau?t={os.time()}`
+				local source = fetchUrl(url)
+				if not source or #source <= 1000 then
+					source = nil
 				end
 
 				if not source then
