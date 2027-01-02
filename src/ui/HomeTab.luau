@@ -10,6 +10,7 @@ return ui.Tab("Home", "rbxassetid://10723415903", {
 		ui.Label("Honey Per Hour: 0?", "honey_per_hour"),
 		ui.Label("Honey Last Hour: 0?", "honey_last_hour"),
 		ui.Button("Reset stats", "reset_stats"),
+		ui.Button("Re-Execute Latest", "reexecute_latest"),
 	}, { Enabled = true }),
 
 	ui.Folder("Credits", {
