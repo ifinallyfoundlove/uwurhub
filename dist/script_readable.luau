@@ -69015,7 +69015,6 @@ do
 					or sessionState.Humanoid.Health <= 0
 			end
 
-			print("[StickBug Debug] Reached mushroom, calling NPC button. mode=", mode, "spawn=", configState.stick_bug_spawn, "tickets=", configState.stick_bug_tickets)
 			pcall(gameBridge.Button, "NPCs", nil, localPlayer, sbNpc)
 
 			local pgui = localPlayer:FindFirstChildOfClass("PlayerGui")
@@ -69033,7 +69032,6 @@ do
 				task.wait(0.1)
 			end
 
-			print("[StickBug Debug] npcGui=", npcGui, "Visible=", npcGui and npcGui.Visible, "cancelled=", context.Cancelled, "dialogAborted=", isDialogAborted())
 			if not npcGui or not npcGui.Visible then
 				if console then
 					console.Warn("Stick Bug: NPC dialog did not open")
@@ -69050,14 +69048,24 @@ do
 			local deadline = os.clock() + 25
 			while npcGui.Visible and os.clock() < deadline and not isDialogAborted() do
 				-- Handle SafeSelectionText confirmation ("Pay 50 Tickets?")
+				-- NOTE: Do NOT use SecureCall here because SecureCall restores all upvalues after the call,
+				-- which reverts QuestionBox's v_u_5 = 1 answer back to 0!
 				if questionBox and questionBox.Visible then
+					task.wait(0.25) -- QuestionBox.Ask unlocks debounce (v_u_4 = false) after 0.2s
 					local box = questionBox:FindFirstChild("Box")
 					local yesBtn = if box then box:FindFirstChild("YesButton") else nil
-					local qText = if box and box:FindFirstChild("TextLabel") then box.TextLabel.Text else "?"
-					local yesConns = if yesBtn then #getconnections(yesBtn.MouseButton1Click) else -1
-					print("[StickBug Debug] QuestionBox visible! text=", qText, "yesBtn=", yesBtn, "conns=", yesConns)
 					if yesBtn then
-						clickGuiButton(yesBtn, npcController, false)
+						if firesignal then
+							pcall(firesignal, yesBtn.MouseButton1Click)
+						else
+							for _, conn in ipairs(getconnections(yesBtn.MouseButton1Click)) do
+								if conn.Fire then
+									pcall(conn.Fire, conn)
+								elseif conn.Function then
+									pcall(conn.Function)
+								end
+							end
+						end
 					end
 					task.wait(0.25)
 					continue
@@ -69081,10 +69089,8 @@ do
 					local hasPresentOption = false
 					local talkOption = nil
 					local nonPresentOption = nil
-					local optionDump = {}
 					for _, child in ipairs(optionFrame:GetChildren()) do
 						if child:IsA("TextButton") and child.Visible then
-							table.insert(optionDump, `{child.Name}="{child.Text}"`)
 							local lower = string.lower(child.Text)
 							if string.find(lower, "present", 1, true) then
 								hasPresentOption = true
@@ -69140,9 +69146,6 @@ do
 						end
 					end
 
-					local pickConns = if picked then #getconnections(picked.MouseButton1Click) else -1
-					print("[StickBug Debug] OptionFrame:", table.concat(optionDump, " | "), "=> picked=", picked and picked.Name, picked and picked.Text, "hasPresent=", hasPresentOption, "matchPaid=", matchPaid, "conns=", pickConns)
-
 					if picked and npcController then
 						lastOptionClick = os.clock()
 						-- Paid option calls QuestionBox.Ask synchronously, so spawn it to avoid deadlocking
@@ -69160,9 +69163,7 @@ do
 			end
 
 			task.wait(0.6)
-			local act, fld = getActiveTargetField()
-			print("[StickBug Debug] Dialog ended. npcVisible=", npcGui.Visible, "active=", act, "field=", fld)
-			return act
+			return (getActiveTargetField())
 		end
 
 		local function clampToField(pos, fieldPos, fieldSize, pad)
