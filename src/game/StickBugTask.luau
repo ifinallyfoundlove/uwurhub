@@ -901,23 +901,16 @@ tasks.Add("stick_bug", function()
 			lastStickBugField = fields.Find(stickBugRoot.Position) or targetField
 		end
 
-		-- Detect when Stick Bug is burrowed underground (Head.Transparency >= 0.9 while HRP stays at its spot)
-		-- so we farm directly over its spot instead of avoiding it.
+		-- Only treat Stick Bug as burrowed if its HRP actually sinks below the ground surface;
+		-- Stick Bug's default Head part is always Transparency=1, so never disable dodge based on Head.Transparency!
 		local groundY = if fieldPos then fieldPos.Y else (rootPos.Y - 3)
-		local sbHead = if stickBug then stickBug:FindFirstChild("Head") else nil
-		local isHeadInvisible = sbHead and sbHead:IsA("BasePart") and sbHead.Transparency >= 0.9
 		local isFocusingTotem = modeLabel == "Stick Bug: Destroying Defense Totem"
 		local isBurrowed = false
 		local burrowPos = nil
-		if not isFocusingTotem then
-			if stickBugRoot and stickBugRoot.Parent then
-				if isHeadInvisible or stickBugRoot.Position.Y < groundY + 1.0 or stickBugRoot.Position.Y < rootPos.Y - 3.0 then
-					isBurrowed = true
-					burrowPos = stickBugRoot.Position
-				end
-			elseif lastStickBugPos and lastStickBugField == focusField then
+		if not isFocusingTotem and stickBugRoot and stickBugRoot.Parent then
+			if stickBugRoot.Position.Y < groundY - 1.5 then
 				isBurrowed = true
-				burrowPos = lastStickBugPos
+				burrowPos = stickBugRoot.Position
 			end
 		end
 
