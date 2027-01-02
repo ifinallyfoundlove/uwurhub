@@ -1259,7 +1259,24 @@ do
 			end
 		end
 
+		local NO_PRIO_CORE_TASKS = {
+			convert = true,
+			mask = true,
+			move_to_field = true,
+			avoid_mondo = true,
+			avoid_snail = true,
+			avoid_vicious = true,
+			avoid_aphid = true,
+			avoid_mobs = true,
+			sprinklers = true,
+			precise_avoid = true,
+		}
+
 		local function cancelTask2(name)
+			if State.NoFarmPriority and not NO_PRIO_CORE_TASKS[name] then
+				return
+			end
+
 			local task2 = State.Task2
 			local taskPriority = priorities[name]
 
@@ -11419,6 +11436,9 @@ do
 
 				ui.Folder("Farm Settings", {
 					ui.Button("Farming Priorities", "farm_priorities_open"),
+					ui.Switch("No Farming Priority", "no_farm_priority", false, {
+						Tooltip = "Disables farming priority order and mid-task interrupts; cycles enabled farm tasks freely for simpler farming or testing",
+					}),
 					ui.Switch("Auto Gummy Star", "gummy_star", true),
 
 					ui.Switch("Farm Blooms", "blooms", false, { Settings = "blooms_open" }),
@@ -52978,22 +52998,80 @@ do
 			return nil
 		end
 
+		local noPrioCursor = 1
+
 		local function runFallbackTasks()
+			if not farmEngine.NoFarmPriority then
+				for _, taskObj in fallbackTasks do
+					if not canRunFarm() or context.Cancelled or context.Cancelled2 then
+						return false
+					end
+
+					if
+						enabledTasks[taskObj.Name]
+						and not (taskObj.SkipConditions and hasSkipCondition(taskObj.SkipConditions))
+					then
+						if not runTask(taskObj, true) or context.Cancelled or context.Cancelled2 then
+							return false
+						end
+					end
+				end
+
+				return true
+			end
+
+			local splitPriority = taskRegistry.Priorities.precise_maintain or 0
+			local rotating = {}
+
 			for _, taskObj in fallbackTasks do
+				if taskObj.Priority <= splitPriority then
+					if not canRunFarm() or context.Cancelled or context.Cancelled2 then
+						return false
+					end
+
+					if
+						enabledTasks[taskObj.Name]
+						and not (taskObj.SkipConditions and hasSkipCondition(taskObj.SkipConditions))
+					then
+						if not runTask(taskObj, true) or context.Cancelled or context.Cancelled2 then
+							return false
+						end
+					end
+				else
+					table.insert(rotating, taskObj)
+				end
+			end
+
+			local count = #rotating
+			if count == 0 then
+				return true
+			end
+
+			if noPrioCursor > count then
+				noPrioCursor = 1
+			end
+
+			for offset = 0, count - 1 do
 				if not canRunFarm() or context.Cancelled or context.Cancelled2 then
 					return false
 				end
+
+				local idx = ((noPrioCursor + offset - 1) % count) + 1
+				local taskObj = rotating[idx]
 
 				if
 					enabledTasks[taskObj.Name]
 					and not (taskObj.SkipConditions and hasSkipCondition(taskObj.SkipConditions))
 				then
-					if not runTask(taskObj, true) or context.Cancelled or context.Cancelled2 then
+					local ok = runTask(taskObj, true)
+					if not ok or context.Cancelled or context.Cancelled2 then
+						noPrioCursor = (idx % count) + 1
 						return false
 					end
 				end
 			end
 
+			noPrioCursor = (noPrioCursor % count) + 1
 			return true
 		end
 
@@ -61701,8 +61779,17 @@ do
 			end
 		end
 
+		local function updateNoFarmPriority(enabled)
+			gameState.NoFarmPriority = enabled == true
+			if gameState.Task2 then
+				gameState.Context.Cancelled2 = true
+			end
+		end
+
 		configManager.OnChange("farm_priorities", updateFarmPriorities)
+		configManager.OnChange("no_farm_priority", updateNoFarmPriority)
 		updateFarmPriorities(configManager.State.farm_priorities)
+		updateNoFarmPriority(configManager.State.no_farm_priority)
 
 		return nil
 	end

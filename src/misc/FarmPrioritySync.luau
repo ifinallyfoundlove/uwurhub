@@ -36,7 +36,16 @@ local function updateFarmPriorities(rawPriorities)
 	end
 end
 
+local function updateNoFarmPriority(enabled)
+	gameState.NoFarmPriority = enabled == true
+	if gameState.Task2 then
+		gameState.Context.Cancelled2 = true
+	end
+end
+
 configManager.OnChange("farm_priorities", updateFarmPriorities)
+configManager.OnChange("no_farm_priority", updateNoFarmPriority)
 updateFarmPriorities(configManager.State.farm_priorities)
+updateNoFarmPriority(configManager.State.no_farm_priority)
 
 return nil

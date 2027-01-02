@@ -101,6 +101,9 @@ return ui.Tab("Farming", "rbxassetid://10723407389", {
 
 		ui.Folder("Farm Settings", {
 			ui.Button("Farming Priorities", "farm_priorities_open"),
+			ui.Switch("No Farming Priority", "no_farm_priority", false, {
+				Tooltip = "Disables farming priority order and mid-task interrupts; cycles enabled farm tasks freely for simpler farming or testing",
+			}),
 			ui.Switch("Auto Gummy Star", "gummy_star", true),
 
 			ui.Switch("Farm Blooms", "blooms", false, { Settings = "blooms_open" }),

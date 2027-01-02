@@ -96,22 +96,80 @@ local function runTask(taskObj, isFallback)
 	return nil
 end
 
+local noPrioCursor = 1
+
 local function runFallbackTasks()
+	if not farmEngine.NoFarmPriority then
+		for _, taskObj in fallbackTasks do
+			if not canRunFarm() or context.Cancelled or context.Cancelled2 then
+				return false
+			end
+
+			if
+				enabledTasks[taskObj.Name]
+				and not (taskObj.SkipConditions and hasSkipCondition(taskObj.SkipConditions))
+			then
+				if not runTask(taskObj, true) or context.Cancelled or context.Cancelled2 then
+					return false
+				end
+			end
+		end
+
+		return true
+	end
+
+	local splitPriority = taskRegistry.Priorities.precise_maintain or 0
+	local rotating = {}
+
 	for _, taskObj in fallbackTasks do
+		if taskObj.Priority <= splitPriority then
+			if not canRunFarm() or context.Cancelled or context.Cancelled2 then
+				return false
+			end
+
+			if
+				enabledTasks[taskObj.Name]
+				and not (taskObj.SkipConditions and hasSkipCondition(taskObj.SkipConditions))
+			then
+				if not runTask(taskObj, true) or context.Cancelled or context.Cancelled2 then
+					return false
+				end
+			end
+		else
+			table.insert(rotating, taskObj)
+		end
+	end
+
+	local count = #rotating
+	if count == 0 then
+		return true
+	end
+
+	if noPrioCursor > count then
+		noPrioCursor = 1
+	end
+
+	for offset = 0, count - 1 do
 		if not canRunFarm() or context.Cancelled or context.Cancelled2 then
 			return false
 		end
+
+		local idx = ((noPrioCursor + offset - 1) % count) + 1
+		local taskObj = rotating[idx]
 
 		if
 			enabledTasks[taskObj.Name]
 			and not (taskObj.SkipConditions and hasSkipCondition(taskObj.SkipConditions))
 		then
-			if not runTask(taskObj, true) or context.Cancelled or context.Cancelled2 then
+			local ok = runTask(taskObj, true)
+			if not ok or context.Cancelled or context.Cancelled2 then
+				noPrioCursor = (idx % count) + 1
 				return false
 			end
 		end
 	end
 
+	noPrioCursor = (noPrioCursor % count) + 1
 	return true
 end
 

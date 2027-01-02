@@ -143,7 +143,24 @@ local function cancelTask1(name)
 	end
 end
 
+local NO_PRIO_CORE_TASKS = {
+	convert = true,
+	mask = true,
+	move_to_field = true,
+	avoid_mondo = true,
+	avoid_snail = true,
+	avoid_vicious = true,
+	avoid_aphid = true,
+	avoid_mobs = true,
+	sprinklers = true,
+	precise_avoid = true,
+}
+
 local function cancelTask2(name)
+	if State.NoFarmPriority and not NO_PRIO_CORE_TASKS[name] then
+		return
+	end
+
 	local task2 = State.Task2
 	local taskPriority = priorities[name]
 
