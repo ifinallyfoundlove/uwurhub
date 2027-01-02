@@ -69333,6 +69333,57 @@ do
 			end
 		end
 
+		local function launchToMountainTop(targetPos)
+			local redCannon = workspace.Toys:FindFirstChild("Red Cannon")
+			local rcPlatform = if redCannon then redCannon:FindFirstChild("Platform") else nil
+			if not rcPlatform or not rcPlatform:IsA("BasePart") then
+				return false
+			end
+			if not movement.Move(rcPlatform.Position, "Red Cannon") then
+				return false
+			end
+			if isAborted() then
+				return false
+			end
+			return redCannonTravel(targetPos, 2.25, 0)
+		end
+
+		local function moveToStickBugField(focusField, fPos, console)
+			local root = sessionState.Root
+			if not root or not fPos then
+				return false
+			end
+			if fields.Find(root.Position) == focusField then
+				return true
+			end
+			if console then
+				console.Status(true, `Stick Bug: Moving to {focusField}`)
+			end
+
+			if focusField == "Mountain Top Field" then
+				local curField = fields.Find(root.Position)
+				if curField == "Cactus Field" then
+					if launchToMountainTop(fPos) then
+						return true
+					end
+				else
+					-- From Pumpkin Patch (or elsewhere), try the normal path first; fall back to Red Cannon if stuck/below cliff
+					if movement.Move(fPos, focusField) then
+						local r = sessionState.Root
+						if r and (fields.Find(r.Position) == focusField or r.Position.Y >= fPos.Y - 10) then
+							return true
+						end
+					end
+					if not isAborted() and launchToMountainTop(fPos) then
+						return true
+					end
+					return false
+				end
+			end
+
+			return movement.Move(fPos, focusField)
+		end
+
 		tasks.Add("stick_bug", function()
 			if not configState.stick_bug then
 				return true
@@ -69412,12 +69463,15 @@ do
 					fields.Set(focusField, false)
 					currentField = focusField
 					lastField = focusField
-					local fPos = sessionState.FieldPosition
-					if fPos and sessionState.Root and (sessionState.Root.Position - fPos).Magnitude > 55 then
-						if console then
-							console.Status(true, `Stick Bug: Moving to {focusField}`)
-						end
-						if not movement.Move(fPos, focusField) then
+				end
+
+				local fPos = sessionState.FieldPosition
+				if fPos and sessionState.Root then
+					local curPlayerField = fields.Find(sessionState.Root.Position)
+					local distToField = (sessionState.Root.Position - fPos).Magnitude
+					local belowMountainTop = focusField == "Mountain Top Field" and sessionState.Root.Position.Y < fPos.Y - 12
+					if curPlayerField ~= focusField and (distToField > 55 or belowMountainTop) then
+						if not moveToStickBugField(focusField, fPos, console) then
 							task.wait(0.25)
 							continue
 						end
