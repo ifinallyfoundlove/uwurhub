@@ -87,6 +87,7 @@ return function(scrollBox, listLayout)
 	end
 
 	local function clearLogs()
+		ensureHighIdentity()
 		for _, label in activeLabels do
 			label.Parent = nil
 			table.insert(labelPool, label)
@@ -104,6 +105,7 @@ return function(scrollBox, listLayout)
 	end
 
 	local function copyLogs()
+		ensureHighIdentity()
 		local notify = notifications.Notify
 		local plainLines = table.create(#activeLabels)
 
@@ -128,6 +130,7 @@ return function(scrollBox, listLayout)
 	end
 
 	local function appendLines(lines, textColor)
+		ensureHighIdentity()
 		local autoScroll = shouldAutoScroll()
 		local nextOrder = if #activeLabels == 0 then 1 else activeLabels[#activeLabels].LayoutOrder + 1
 
@@ -196,6 +199,7 @@ return function(scrollBox, listLayout)
 	end
 
 	local function setStatus(ephemeral, ...)
+		ensureHighIdentity()
 		local statusText = joinArgs(...)
 		if statusLabel and lastStatusText == statusText then
 			shouldArchiveStatus = not ephemeral
