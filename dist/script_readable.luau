@@ -68639,6 +68639,7 @@ do
 
 		local STICK_BUG_AVOID_RADIUS = 18
 		local NYMPH_AVOID_RADIUS = 16
+		local TOTEM_AVOID_RADIUS = 13
 		local FREE_ENTRY_COOLDOWN = 129600 -- 36 hours (from StickBugInit)
 		local TICKET_ENTRY_COST = 50
 
@@ -69390,6 +69391,18 @@ do
 					avoidMap[flatSB] = STICK_BUG_AVOID_RADIUS
 				end
 				collectRedHazardZones(rootPos, fieldPos, avoidZones, avoidMap)
+				for _, t in ipairs(totems) do
+					if t.Root and t.Root.Parent then
+						local tPos = t.Root.Position
+						local dxT = tPos.X - rootPos.X
+						local dzT = tPos.Z - rootPos.Z
+						if t.Field == focusField or (dxT * dxT + dzT * dzT <= 75 * 75 and math.abs(tPos.Y - rootPos.Y) <= 20) then
+							local flatT = Vector3.new(tPos.X, rootPos.Y, tPos.Z)
+							table.insert(avoidZones, { Pos = flatT, Radius = TOTEM_AVOID_RADIUS })
+							avoidMap[flatT] = TOTEM_AVOID_RADIUS
+						end
+					end
+				end
 				for _, n in ipairs(nymphs) do
 					if n.Root and n.Root.Parent then
 						local nPos = n.Root.Position
