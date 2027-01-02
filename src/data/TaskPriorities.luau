@@ -16,6 +16,7 @@ return {
 		"vicious",
 		"bamboo_anomaly",
 		"sunflower_anomaly",
+		"rose_anomaly",
 		"sprouts",
 		"puffshrooms",
 		"interrupt",

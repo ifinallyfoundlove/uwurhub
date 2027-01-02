@@ -62,6 +62,7 @@ Modules.RbcTask()
 Modules.HiveComboTask()
 Modules.BambooAnomalyTask()
 Modules.SunflowerAnomalyTask()
+Modules.RoseBrambleTask()
 Modules.RemainingTasks()
 
 return nil

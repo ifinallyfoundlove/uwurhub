@@ -43,6 +43,17 @@ return ui.Tab("Farming", "rbxassetid://10723407389", {
 				Indent = true,
 				ShowIf = { Id = "anomaly_sunflower" },
 			}),
+			ui.Switch("Auto Rose Bramble Anomaly", "anomaly_rose", false, {
+				Tooltip = "Prioritizes Writhing/Tenacious/nearly-broken brambles in Rose Field, dodges thorn pulses and glowing AoE, and loots rewards",
+			}),
+			ui.Switch("Dodge Bramble Thorns & Pulses", "anomaly_rose_dodge", true, {
+				Indent = true,
+				ShowIf = { Id = "anomaly_rose" },
+			}),
+			ui.Switch("Collect Rose Loot", "anomaly_rose_loot", true, {
+				Indent = true,
+				ShowIf = { Id = "anomaly_rose" },
+			}),
 		}, { Enabled_D = true }),
 
 		ui.Folder("Face Settings", {

@@ -2128,6 +2128,14 @@
     "summary": "Automates the Sunflower Beams Anomaly: dodges red beams, farms inside the white good beam, and collects reward loot."
   },
   {
+    "id": "roseBrambleTask",
+    "name": "RoseBrambleTask",
+    "path": "src/game/RoseBrambleTask.luau",
+    "category": "game",
+    "lines": 335,
+    "summary": "Automates the Rose Field Bramble Anomaly: prioritizes Writhing/Tenacious/nearly-broken brambles, dodges thorn pulses and glowing AoE, and collects loot."
+  },
+  {
     "id": "dJ",
     "name": "ModuleBootstrap",
     "path": "src/misc/ModuleBootstrap.luau",
