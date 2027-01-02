@@ -19,8 +19,9 @@ local lootHelper = Modules.LootHelper()
 local bushShapeCache = setmetatable({}, { __mode = "k" })
 local pulseUntilByIndex = {}
 local globalPulseUntil = 0
+local activeWaves = {} -- [id] = { From, Dir, Dist, Speed, Start }
 
--- Listen to BrambleAnomalyEvent for immediate start wake-up and ThornPulse windows
+-- Listen to BrambleAnomalyEvent for immediate start wake-up, ThornPulse windows, and moving Wave projectiles
 task.spawn(function()
 	local ok, eventsMod = pcall(function()
 		return require(replicatedStorage.Events)
@@ -34,18 +35,43 @@ task.spawn(function()
 		end
 		if payload.Action == "Start" and configState.anomaly_rose then
 			table.clear(pulseUntilByIndex)
+			table.clear(activeWaves)
 			globalPulseUntil = 0
 			tasks.Cancel("rose_anomaly", true, sessionState.Task1, "Cancelled", true)
 		elseif payload.Action == "ThornPulse" then
-			local untilClock = os.clock() + 1.5
+			local startServer = tonumber(payload.Start) or workspace:GetServerTimeNow()
+			local dur = (tonumber(payload.Warn) or 0.5)
+				+ (tonumber(payload.Out) or 0.1)
+				+ (tonumber(payload.Hold) or 0.2)
+				+ (tonumber(payload.Back) or 0.1)
+				+ (tonumber(payload.Travel) or 0.2)
+				+ 0.25
+			local endServer = startServer + dur
 			local idx = tonumber(payload.Bramble) or tonumber(payload.Index)
 			if idx then
-				pulseUntilByIndex[idx] = untilClock
+				pulseUntilByIndex[idx] = endServer
 			else
-				globalPulseUntil = untilClock
+				globalPulseUntil = endServer
 			end
-		elseif payload.Action == "End" then
+		elseif payload.Action == "Wave" then
+			if typeof(payload.From) == "Vector3" and typeof(payload.To) == "Vector3" then
+				local delta = payload.To - payload.From
+				local dist = delta.Magnitude
+				local speed = tonumber(payload.Speed) or 28
+				if dist > 0.5 and speed > 0 then
+					local id = payload.ID or os.clock()
+					activeWaves[id] = {
+						From = payload.From,
+						Dir = delta.Unit,
+						Dist = dist,
+						Speed = speed,
+						Start = tonumber(payload.Start) or workspace:GetServerTimeNow(),
+					}
+				end
+			end
+		elseif payload.Action == "End" or payload.Action == "EndShow" then
 			table.clear(pulseUntilByIndex)
+			table.clear(activeWaves)
 			globalPulseUntil = 0
 		end
 	end)
@@ -133,9 +159,8 @@ local function getBushShape(model)
 	return shape
 end
 
-local function scanBrambles(folder)
+local function scanBrambles(folder, rootY)
 	local nowServer = workspace:GetServerTimeNow()
-	local nowClock = os.clock()
 
 	local pulseAt = folder:GetAttribute("PulseAt")
 	local pulseSpan = folder:GetAttribute("PulseSpan")
@@ -146,13 +171,26 @@ local function scanBrambles(folder)
 			nearGlobalPulse = true
 		end
 	end
-	if nowClock < globalPulseUntil then
+	if nowServer < globalPulseUntil then
 		nearGlobalPulse = true
 	end
 
 	local bushes = {}
 	local dangerZones = {}
 	local avoidMap = {}
+
+	-- Track active moving Writhing vine waves (stuns on hit)
+	for id, wave in pairs(activeWaves) do
+		local traveled = math.max(0, nowServer - wave.Start) * wave.Speed
+		if traveled >= wave.Dist + 6 then
+			activeWaves[id] = nil
+		else
+			local wPos = wave.From + wave.Dir * math.min(traveled, wave.Dist)
+			local flatWave = Vector3.new(wPos.X, rootY, wPos.Z)
+			table.insert(dangerZones, { Pos = flatWave, Radius = 10.5 })
+			avoidMap[flatWave] = 10.5
+		end
+	end
 
 	for _, child in ipairs(folder:GetChildren()) do
 		if not child:IsA("Model") or child:GetAttribute("State") ~= "Up" then
@@ -165,7 +203,7 @@ local function scanBrambles(folder)
 
 		local shape = getBushShape(child)
 		local idx = tonumber(string.match(child.Name, "%d+$"))
-		local bushPulsing = nearGlobalPulse or (idx ~= nil and pulseUntilByIndex[idx] ~= nil and nowClock < pulseUntilByIndex[idx])
+		local bushPulsing = nearGlobalPulse or (idx ~= nil and pulseUntilByIndex[idx] ~= nil and nowServer < pulseUntilByIndex[idx])
 		local writhing = child:GetAttribute("Writhing") == true
 		local tenacious = child:GetAttribute("Tenacious") == true
 		local glowAt = child:GetAttribute("GlowAt")
@@ -176,23 +214,26 @@ local function scanBrambles(folder)
 			and nowServer >= glowAt
 			and nowServer < glowAt + glowSec + 0.35
 
-		-- Always keep slight clearance from bush center/points; expand during pulse or glowing writhing AoE
+		-- Project all avoid points onto rootY so 3D PathAvoidanceCheck never misses due to vertical offset
 		local pointRadius = if bushPulsing then 6.0 else 4.2
 		for _, pt in ipairs(shape.Points) do
-			table.insert(dangerZones, { Pos = pt, Radius = pointRadius })
-			avoidMap[pt] = pointRadius
+			local flatPt = Vector3.new(pt.X, rootY, pt.Z)
+			table.insert(dangerZones, { Pos = flatPt, Radius = pointRadius })
+			avoidMap[flatPt] = pointRadius
 		end
 
 		if bushPulsing then
 			for _, tip in ipairs(shape.Tips) do
-				table.insert(dangerZones, { Pos = tip, Radius = 6.5 })
-				avoidMap[tip] = 6.5
+				local flatTip = Vector3.new(tip.X, rootY, tip.Z)
+				table.insert(dangerZones, { Pos = flatTip, Radius = 6.5 })
+				avoidMap[flatTip] = 6.5
 			end
 		end
 
 		if isGlowing then
-			table.insert(dangerZones, { Pos = top.Position, Radius = 16.5 })
-			avoidMap[top] = 16.5
+			local flatTop = Vector3.new(top.Position.X, rootY, top.Position.Z)
+			table.insert(dangerZones, { Pos = flatTop, Radius = 16.5 })
+			avoidMap[flatTop] = 16.5
 		end
 
 		table.insert(bushes, {
@@ -298,7 +339,7 @@ end
 
 tasks.Add("rose_anomaly", function()
 	local folder = getBrambleFolder()
-	if not configState.anomaly_rose or not folder then
+	if not configState.anomaly_rose or not folder or not fields.List()["Rose Field"] then
 		return true
 	end
 
@@ -308,13 +349,15 @@ tasks.Add("rose_anomaly", function()
 		console.Status(true, "Rose Bramble Anomaly")
 	end
 
-	if sessionState.FieldName ~= "Rose Field" then
-		fields.Set("Rose Field", false)
-	end
+	local prevFieldName = sessionState.FarmingFieldName or sessionState.FieldName
+	fields.Set("Rose Field", false)
 
-	local rosePos = fields.Positions and fields.Positions["Rose Field"]
+	local rosePos = sessionState.FieldPosition
 	if rosePos and sessionState.Root and (sessionState.Root.Position - rosePos).Magnitude > 60 then
 		if not movement.Move(rosePos, "Rose Field") then
+			if prevFieldName and prevFieldName ~= "Rose Field" then
+				fields.Set(prevFieldName, false)
+			end
 			return false
 		end
 	end
@@ -335,7 +378,7 @@ tasks.Add("rose_anomaly", function()
 		end
 
 		local rootPos = root.Position
-		local bushes, dangerZones, avoidMap = scanBrambles(folder)
+		local bushes, dangerZones, avoidMap = scanBrambles(folder, rootPos.Y)
 		local targetBush = pickPriorityBush(bushes, rootPos)
 
 		if configState.anomaly_rose_dodge and isInDanger(rootPos, dangerZones) then
@@ -385,7 +428,11 @@ tasks.Add("rose_anomaly", function()
 		if console then
 			console.Status(true, "Rose Bramble: Collecting loot")
 		end
-		lootHelper.Collect("Rose Field", 2.5, 22)
+		lootHelper("Rose Field", 2.5, 22)
+	end
+
+	if prevFieldName and prevFieldName ~= "Rose Field" then
+		fields.Set(prevFieldName, false)
 	end
 
 	return true

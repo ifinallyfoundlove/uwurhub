@@ -67021,12 +67021,19 @@ do
 			return ungrown, solid
 		end
 
-		local function findStandingShoot(rootPos, solidShoots)
+		local function findStandingShoot(rootPos, hum, solidShoots)
+			if not hum or hum.FloorMaterial == Enum.Material.Air then
+				return nil
+			end
+			local state = hum:GetState()
+			if state == Enum.HumanoidStateType.Jumping or state == Enum.HumanoidStateType.Freefall then
+				return nil
+			end
 			for _, s in ipairs(solidShoots) do
 				local dx = rootPos.X - s.Pos.X
 				local dz = rootPos.Z - s.Pos.Z
-				local r = s.Radius + 1.8
-				if dx * dx + dz * dz <= r * r and rootPos.Y >= s.TopY + 0.5 and rootPos.Y <= s.TopY + 7.5 then
+				local r = s.Radius + 1.5
+				if dx * dx + dz * dz <= r * r and rootPos.Y > s.TopY + 0.5 and rootPos.Y < s.TopY + 7.5 then
 					return s
 				end
 			end
@@ -67091,10 +67098,16 @@ do
 			return not isAborted()
 		end
 
-		local function triggerSpringJump(hum)
-			local endHold = os.clock() + 0.12
-			while os.clock() < endHold and not isAborted() do
+		local function triggerSpringJump(hum, root)
+			-- Hold still during the ~0.09s bamboo squash phase while holding Jump until spring launches upward
+			hum:Move(Vector3.zero, false)
+			local deadline = os.clock() + 0.45
+			while os.clock() < deadline and not isAborted() do
 				hum.Jump = true
+				hum:Move(Vector3.zero, false)
+				if root and root.AssemblyLinearVelocity.Y > 20 then
+					break
+				end
 				preRender:Wait()
 			end
 		end
@@ -67106,7 +67119,7 @@ do
 				return false
 			end
 
-			local currentShoot = findStandingShoot(root.Position, solidShoots)
+			local currentShoot = findStandingShoot(root.Position, hum, solidShoots)
 			local springReach = math.max(24, (anomalyState.SpringHeight or 40) - 3)
 
 			if currentShoot then
@@ -67116,7 +67129,7 @@ do
 				local tHoriz = math.sqrt(tdx * tdx + tdz * tdz)
 
 				if tokenPos.Y <= currentShoot.TopY + springReach and tHoriz <= 44 then
-					triggerSpringJump(hum)
+					triggerSpringJump(hum, root)
 					steerAirTo(tokenPos, 1.0, 2.6)
 					return true
 				end
@@ -67147,7 +67160,7 @@ do
 				end
 
 				if bestNext then
-					triggerSpringJump(hum)
+					triggerSpringJump(hum, root)
 					steerAirTo(bestNext.Pos, math.max(1.2, bestNext.Radius * 0.45), 2.6)
 					return true
 				end
@@ -67180,7 +67193,7 @@ do
 		end
 
 		tasks.Add("bamboo_anomaly", function()
-			if not configState.anomaly_bamboo or not isAnomalyLive() then
+			if not configState.anomaly_bamboo or not isAnomalyLive() or not fields.List()["Bamboo Field"] then
 				return true
 			end
 
@@ -67190,13 +67203,15 @@ do
 				console.Status(true, "Bamboo Anomaly")
 			end
 
-			if sessionState.FieldName ~= "Bamboo Field" then
-				fields.Set("Bamboo Field", false)
-			end
+			local prevFieldName = sessionState.FarmingFieldName or sessionState.FieldName
+			fields.Set("Bamboo Field", false)
 
-			local bambooPos = fields.Positions and fields.Positions["Bamboo Field"]
+			local bambooPos = sessionState.FieldPosition
 			if bambooPos and sessionState.Root and (sessionState.Root.Position - bambooPos).Magnitude > 60 then
 				if not movement.Move(bambooPos, "Bamboo Field") then
+					if prevFieldName and prevFieldName ~= "Bamboo Field" then
+						fields.Set(prevFieldName, false)
+					end
 					return false
 				end
 			end
@@ -67257,7 +67272,11 @@ do
 				if console then
 					console.Status(true, "Bamboo Anomaly: Collecting loot")
 				end
-				lootHelper.Collect("Bamboo Field", 2.5, 20)
+				lootHelper("Bamboo Field", 2.5, 20)
+			end
+
+			if prevFieldName and prevFieldName ~= "Bamboo Field" then
+				fields.Set(prevFieldName, false)
 			end
 
 			return true
@@ -67358,11 +67377,12 @@ do
 			)
 		end
 
-		local function readBeams(folder)
+		local function readBeams(folder, rootY)
 			local goodIndex = tonumber(folder:GetAttribute("Good")) or 1
 			local goodBeam = nil
 			local badBeams = {}
 			local avoidMap = {}
+			local nowServer = workspace:GetServerTimeNow()
 
 			for i = 1, 8 do
 				local beam = folder:FindFirstChild("Beam" .. i)
@@ -67370,29 +67390,49 @@ do
 					continue
 				end
 				local centre = beam:FindFirstChild("Centre")
-				if not centre or not centre:IsA("BasePart") then
+				local posAttr = beam:GetAttribute("Pos")
+				local pos
+				if typeof(posAttr) == "Vector3" then
+					pos = posAttr
+					local vel = beam:GetAttribute("Vel")
+					local at = beam:GetAttribute("At")
+					if typeof(vel) == "Vector3" and type(at) == "number" then
+						local dt = math.clamp(nowServer - at, 0, 0.3)
+						pos = pos + vel * dt
+					end
+				elseif centre and centre:IsA("BasePart") then
+					pos = centre.Position
+				else
 					continue
 				end
-				local radius = tonumber(beam:GetAttribute("Radius")) or 13.5
+
+				-- Exact ground circle radius from SunflowerBeamsAnomalyListener: CircleRadius(13.5) * clamp(Radius / CircleBase(12), 0.1, 4)
+				local rawRadius = tonumber(beam:GetAttribute("Radius")) or 12
+				local radius = math.clamp(rawRadius / 12, 0.1, 4) * 13.5
 				local isOn = beam:GetAttribute("On") == true
 				local isDark = beam:GetAttribute("Dark") == true
 
 				if i == goodIndex then
 					goodBeam = {
 						Index = i,
-						Pos = centre.Position,
+						Pos = pos,
 						Radius = radius,
 						On = isOn,
 						Dark = isDark,
 					}
 				elseif isOn and not isDark then
-					local dangerRadius = radius + RED_BEAM_MARGIN
-					local entry = {
-						Pos = centre.Position,
+					local extraMargin = 0
+					local pulseAt = beam:GetAttribute("PulseAt")
+					if beam:GetAttribute("Big") == true or (type(pulseAt) == "number" and pulseAt > 0 and pulseAt - nowServer <= 2.5) then
+						extraMargin = 2.5
+					end
+					local dangerRadius = radius + RED_BEAM_MARGIN + extraMargin
+					local flatPos = Vector3.new(pos.X, rootY, pos.Z)
+					table.insert(badBeams, {
+						Pos = flatPos,
 						Radius = dangerRadius,
-					}
-					table.insert(badBeams, entry)
-					avoidMap[centre] = dangerRadius
+					})
+					avoidMap[flatPos] = dangerRadius
 				end
 			end
 
@@ -67480,7 +67520,7 @@ do
 
 		tasks.Add("sunflower_anomaly", function()
 			local folder = getSunflowerFolder()
-			if not configState.anomaly_sunflower or not folder then
+			if not configState.anomaly_sunflower or not folder or not fields.List()["Sunflower Field"] then
 				return true
 			end
 
@@ -67490,13 +67530,15 @@ do
 				console.Status(true, "Sunflower Anomaly")
 			end
 
-			if sessionState.FieldName ~= "Sunflower Field" then
-				fields.Set("Sunflower Field", false)
-			end
+			local prevFieldName = sessionState.FarmingFieldName or sessionState.FieldName
+			fields.Set("Sunflower Field", false)
 
-			local sunflowerPos = fields.Positions and fields.Positions["Sunflower Field"]
+			local sunflowerPos = sessionState.FieldPosition
 			if sunflowerPos and sessionState.Root and (sessionState.Root.Position - sunflowerPos).Magnitude > 60 then
 				if not movement.Move(sunflowerPos, "Sunflower Field") then
+					if prevFieldName and prevFieldName ~= "Sunflower Field" then
+						fields.Set(prevFieldName, false)
+					end
 					return false
 				end
 			end
@@ -67517,7 +67559,7 @@ do
 				end
 
 				local rootPos = root.Position
-				local goodBeam, badBeams, avoidMap = readBeams(folder)
+				local goodBeam, badBeams, avoidMap = readBeams(folder, rootPos.Y)
 				local inDanger = isPointInBadBeam(rootPos, badBeams)
 				local safePos = pickSafeTarget(goodBeam, badBeams, rootPos, fieldPos, fieldSize)
 
@@ -67569,7 +67611,11 @@ do
 				if console then
 					console.Status(true, "Sunflower Anomaly: Collecting loot")
 				end
-				lootHelper.Collect("Sunflower Field", 2.5, 20)
+				lootHelper("Sunflower Field", 2.5, 20)
+			end
+
+			if prevFieldName and prevFieldName ~= "Sunflower Field" then
+				fields.Set(prevFieldName, false)
 			end
 
 			return true
@@ -67618,8 +67664,9 @@ do
 		local bushShapeCache = setmetatable({}, { __mode = "k" })
 		local pulseUntilByIndex = {}
 		local globalPulseUntil = 0
+		local activeWaves = {} -- [id] = { From, Dir, Dist, Speed, Start }
 
-		-- Listen to BrambleAnomalyEvent for immediate start wake-up and ThornPulse windows
+		-- Listen to BrambleAnomalyEvent for immediate start wake-up, ThornPulse windows, and moving Wave projectiles
 		task.spawn(function()
 			local ok, eventsMod = pcall(function()
 				return require(replicatedStorage.Events)
@@ -67633,18 +67680,43 @@ do
 				end
 				if payload.Action == "Start" and configState.anomaly_rose then
 					table.clear(pulseUntilByIndex)
+					table.clear(activeWaves)
 					globalPulseUntil = 0
 					tasks.Cancel("rose_anomaly", true, sessionState.Task1, "Cancelled", true)
 				elseif payload.Action == "ThornPulse" then
-					local untilClock = os.clock() + 1.5
+					local startServer = tonumber(payload.Start) or workspace:GetServerTimeNow()
+					local dur = (tonumber(payload.Warn) or 0.5)
+						+ (tonumber(payload.Out) or 0.1)
+						+ (tonumber(payload.Hold) or 0.2)
+						+ (tonumber(payload.Back) or 0.1)
+						+ (tonumber(payload.Travel) or 0.2)
+						+ 0.25
+					local endServer = startServer + dur
 					local idx = tonumber(payload.Bramble) or tonumber(payload.Index)
 					if idx then
-						pulseUntilByIndex[idx] = untilClock
+						pulseUntilByIndex[idx] = endServer
 					else
-						globalPulseUntil = untilClock
+						globalPulseUntil = endServer
 					end
-				elseif payload.Action == "End" then
+				elseif payload.Action == "Wave" then
+					if typeof(payload.From) == "Vector3" and typeof(payload.To) == "Vector3" then
+						local delta = payload.To - payload.From
+						local dist = delta.Magnitude
+						local speed = tonumber(payload.Speed) or 28
+						if dist > 0.5 and speed > 0 then
+							local id = payload.ID or os.clock()
+							activeWaves[id] = {
+								From = payload.From,
+								Dir = delta.Unit,
+								Dist = dist,
+								Speed = speed,
+								Start = tonumber(payload.Start) or workspace:GetServerTimeNow(),
+							}
+						end
+					end
+				elseif payload.Action == "End" or payload.Action == "EndShow" then
 					table.clear(pulseUntilByIndex)
+					table.clear(activeWaves)
 					globalPulseUntil = 0
 				end
 			end)
@@ -67732,9 +67804,8 @@ do
 			return shape
 		end
 
-		local function scanBrambles(folder)
+		local function scanBrambles(folder, rootY)
 			local nowServer = workspace:GetServerTimeNow()
-			local nowClock = os.clock()
 
 			local pulseAt = folder:GetAttribute("PulseAt")
 			local pulseSpan = folder:GetAttribute("PulseSpan")
@@ -67745,13 +67816,26 @@ do
 					nearGlobalPulse = true
 				end
 			end
-			if nowClock < globalPulseUntil then
+			if nowServer < globalPulseUntil then
 				nearGlobalPulse = true
 			end
 
 			local bushes = {}
 			local dangerZones = {}
 			local avoidMap = {}
+
+			-- Track active moving Writhing vine waves (stuns on hit)
+			for id, wave in pairs(activeWaves) do
+				local traveled = math.max(0, nowServer - wave.Start) * wave.Speed
+				if traveled >= wave.Dist + 6 then
+					activeWaves[id] = nil
+				else
+					local wPos = wave.From + wave.Dir * math.min(traveled, wave.Dist)
+					local flatWave = Vector3.new(wPos.X, rootY, wPos.Z)
+					table.insert(dangerZones, { Pos = flatWave, Radius = 10.5 })
+					avoidMap[flatWave] = 10.5
+				end
+			end
 
 			for _, child in ipairs(folder:GetChildren()) do
 				if not child:IsA("Model") or child:GetAttribute("State") ~= "Up" then
@@ -67764,7 +67848,7 @@ do
 
 				local shape = getBushShape(child)
 				local idx = tonumber(string.match(child.Name, "%d+$"))
-				local bushPulsing = nearGlobalPulse or (idx ~= nil and pulseUntilByIndex[idx] ~= nil and nowClock < pulseUntilByIndex[idx])
+				local bushPulsing = nearGlobalPulse or (idx ~= nil and pulseUntilByIndex[idx] ~= nil and nowServer < pulseUntilByIndex[idx])
 				local writhing = child:GetAttribute("Writhing") == true
 				local tenacious = child:GetAttribute("Tenacious") == true
 				local glowAt = child:GetAttribute("GlowAt")
@@ -67775,23 +67859,26 @@ do
 					and nowServer >= glowAt
 					and nowServer < glowAt + glowSec + 0.35
 
-				-- Always keep slight clearance from bush center/points; expand during pulse or glowing writhing AoE
+				-- Project all avoid points onto rootY so 3D PathAvoidanceCheck never misses due to vertical offset
 				local pointRadius = if bushPulsing then 6.0 else 4.2
 				for _, pt in ipairs(shape.Points) do
-					table.insert(dangerZones, { Pos = pt, Radius = pointRadius })
-					avoidMap[pt] = pointRadius
+					local flatPt = Vector3.new(pt.X, rootY, pt.Z)
+					table.insert(dangerZones, { Pos = flatPt, Radius = pointRadius })
+					avoidMap[flatPt] = pointRadius
 				end
 
 				if bushPulsing then
 					for _, tip in ipairs(shape.Tips) do
-						table.insert(dangerZones, { Pos = tip, Radius = 6.5 })
-						avoidMap[tip] = 6.5
+						local flatTip = Vector3.new(tip.X, rootY, tip.Z)
+						table.insert(dangerZones, { Pos = flatTip, Radius = 6.5 })
+						avoidMap[flatTip] = 6.5
 					end
 				end
 
 				if isGlowing then
-					table.insert(dangerZones, { Pos = top.Position, Radius = 16.5 })
-					avoidMap[top] = 16.5
+					local flatTop = Vector3.new(top.Position.X, rootY, top.Position.Z)
+					table.insert(dangerZones, { Pos = flatTop, Radius = 16.5 })
+					avoidMap[flatTop] = 16.5
 				end
 
 				table.insert(bushes, {
@@ -67897,7 +67984,7 @@ do
 
 		tasks.Add("rose_anomaly", function()
 			local folder = getBrambleFolder()
-			if not configState.anomaly_rose or not folder then
+			if not configState.anomaly_rose or not folder or not fields.List()["Rose Field"] then
 				return true
 			end
 
@@ -67907,13 +67994,15 @@ do
 				console.Status(true, "Rose Bramble Anomaly")
 			end
 
-			if sessionState.FieldName ~= "Rose Field" then
-				fields.Set("Rose Field", false)
-			end
+			local prevFieldName = sessionState.FarmingFieldName or sessionState.FieldName
+			fields.Set("Rose Field", false)
 
-			local rosePos = fields.Positions and fields.Positions["Rose Field"]
+			local rosePos = sessionState.FieldPosition
 			if rosePos and sessionState.Root and (sessionState.Root.Position - rosePos).Magnitude > 60 then
 				if not movement.Move(rosePos, "Rose Field") then
+					if prevFieldName and prevFieldName ~= "Rose Field" then
+						fields.Set(prevFieldName, false)
+					end
 					return false
 				end
 			end
@@ -67934,7 +68023,7 @@ do
 				end
 
 				local rootPos = root.Position
-				local bushes, dangerZones, avoidMap = scanBrambles(folder)
+				local bushes, dangerZones, avoidMap = scanBrambles(folder, rootPos.Y)
 				local targetBush = pickPriorityBush(bushes, rootPos)
 
 				if configState.anomaly_rose_dodge and isInDanger(rootPos, dangerZones) then
@@ -67984,7 +68073,11 @@ do
 				if console then
 					console.Status(true, "Rose Bramble: Collecting loot")
 				end
-				lootHelper.Collect("Rose Field", 2.5, 22)
+				lootHelper("Rose Field", 2.5, 22)
+			end
+
+			if prevFieldName and prevFieldName ~= "Rose Field" then
+				fields.Set(prevFieldName, false)
 			end
 
 			return true

@@ -71,11 +71,12 @@ local function clampToField(pos, fieldPos, fieldSize, pad)
 	)
 end
 
-local function readBeams(folder)
+local function readBeams(folder, rootY)
 	local goodIndex = tonumber(folder:GetAttribute("Good")) or 1
 	local goodBeam = nil
 	local badBeams = {}
 	local avoidMap = {}
+	local nowServer = workspace:GetServerTimeNow()
 
 	for i = 1, 8 do
 		local beam = folder:FindFirstChild("Beam" .. i)
@@ -83,29 +84,49 @@ local function readBeams(folder)
 			continue
 		end
 		local centre = beam:FindFirstChild("Centre")
-		if not centre or not centre:IsA("BasePart") then
+		local posAttr = beam:GetAttribute("Pos")
+		local pos
+		if typeof(posAttr) == "Vector3" then
+			pos = posAttr
+			local vel = beam:GetAttribute("Vel")
+			local at = beam:GetAttribute("At")
+			if typeof(vel) == "Vector3" and type(at) == "number" then
+				local dt = math.clamp(nowServer - at, 0, 0.3)
+				pos = pos + vel * dt
+			end
+		elseif centre and centre:IsA("BasePart") then
+			pos = centre.Position
+		else
 			continue
 		end
-		local radius = tonumber(beam:GetAttribute("Radius")) or 13.5
+
+		-- Exact ground circle radius from SunflowerBeamsAnomalyListener: CircleRadius(13.5) * clamp(Radius / CircleBase(12), 0.1, 4)
+		local rawRadius = tonumber(beam:GetAttribute("Radius")) or 12
+		local radius = math.clamp(rawRadius / 12, 0.1, 4) * 13.5
 		local isOn = beam:GetAttribute("On") == true
 		local isDark = beam:GetAttribute("Dark") == true
 
 		if i == goodIndex then
 			goodBeam = {
 				Index = i,
-				Pos = centre.Position,
+				Pos = pos,
 				Radius = radius,
 				On = isOn,
 				Dark = isDark,
 			}
 		elseif isOn and not isDark then
-			local dangerRadius = radius + RED_BEAM_MARGIN
-			local entry = {
-				Pos = centre.Position,
+			local extraMargin = 0
+			local pulseAt = beam:GetAttribute("PulseAt")
+			if beam:GetAttribute("Big") == true or (type(pulseAt) == "number" and pulseAt > 0 and pulseAt - nowServer <= 2.5) then
+				extraMargin = 2.5
+			end
+			local dangerRadius = radius + RED_BEAM_MARGIN + extraMargin
+			local flatPos = Vector3.new(pos.X, rootY, pos.Z)
+			table.insert(badBeams, {
+				Pos = flatPos,
 				Radius = dangerRadius,
-			}
-			table.insert(badBeams, entry)
-			avoidMap[centre] = dangerRadius
+			})
+			avoidMap[flatPos] = dangerRadius
 		end
 	end
 
@@ -193,7 +214,7 @@ end
 
 tasks.Add("sunflower_anomaly", function()
 	local folder = getSunflowerFolder()
-	if not configState.anomaly_sunflower or not folder then
+	if not configState.anomaly_sunflower or not folder or not fields.List()["Sunflower Field"] then
 		return true
 	end
 
@@ -203,13 +224,15 @@ tasks.Add("sunflower_anomaly", function()
 		console.Status(true, "Sunflower Anomaly")
 	end
 
-	if sessionState.FieldName ~= "Sunflower Field" then
-		fields.Set("Sunflower Field", false)
-	end
+	local prevFieldName = sessionState.FarmingFieldName or sessionState.FieldName
+	fields.Set("Sunflower Field", false)
 
-	local sunflowerPos = fields.Positions and fields.Positions["Sunflower Field"]
+	local sunflowerPos = sessionState.FieldPosition
 	if sunflowerPos and sessionState.Root and (sessionState.Root.Position - sunflowerPos).Magnitude > 60 then
 		if not movement.Move(sunflowerPos, "Sunflower Field") then
+			if prevFieldName and prevFieldName ~= "Sunflower Field" then
+				fields.Set(prevFieldName, false)
+			end
 			return false
 		end
 	end
@@ -230,7 +253,7 @@ tasks.Add("sunflower_anomaly", function()
 		end
 
 		local rootPos = root.Position
-		local goodBeam, badBeams, avoidMap = readBeams(folder)
+		local goodBeam, badBeams, avoidMap = readBeams(folder, rootPos.Y)
 		local inDanger = isPointInBadBeam(rootPos, badBeams)
 		local safePos = pickSafeTarget(goodBeam, badBeams, rootPos, fieldPos, fieldSize)
 
@@ -282,7 +305,11 @@ tasks.Add("sunflower_anomaly", function()
 		if console then
 			console.Status(true, "Sunflower Anomaly: Collecting loot")
 		end
-		lootHelper.Collect("Sunflower Field", 2.5, 20)
+		lootHelper("Sunflower Field", 2.5, 20)
+	end
+
+	if prevFieldName and prevFieldName ~= "Sunflower Field" then
+		fields.Set(prevFieldName, false)
 	end
 
 	return true

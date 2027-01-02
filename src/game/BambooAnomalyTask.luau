@@ -180,12 +180,19 @@ local function getShoots()
 	return ungrown, solid
 end
 
-local function findStandingShoot(rootPos, solidShoots)
+local function findStandingShoot(rootPos, hum, solidShoots)
+	if not hum or hum.FloorMaterial == Enum.Material.Air then
+		return nil
+	end
+	local state = hum:GetState()
+	if state == Enum.HumanoidStateType.Jumping or state == Enum.HumanoidStateType.Freefall then
+		return nil
+	end
 	for _, s in ipairs(solidShoots) do
 		local dx = rootPos.X - s.Pos.X
 		local dz = rootPos.Z - s.Pos.Z
-		local r = s.Radius + 1.8
-		if dx * dx + dz * dz <= r * r and rootPos.Y >= s.TopY + 0.5 and rootPos.Y <= s.TopY + 7.5 then
+		local r = s.Radius + 1.5
+		if dx * dx + dz * dz <= r * r and rootPos.Y > s.TopY + 0.5 and rootPos.Y < s.TopY + 7.5 then
 			return s
 		end
 	end
@@ -250,10 +257,16 @@ local function steerAirTo(targetPos, landRadius, timeout)
 	return not isAborted()
 end
 
-local function triggerSpringJump(hum)
-	local endHold = os.clock() + 0.12
-	while os.clock() < endHold and not isAborted() do
+local function triggerSpringJump(hum, root)
+	-- Hold still during the ~0.09s bamboo squash phase while holding Jump until spring launches upward
+	hum:Move(Vector3.zero, false)
+	local deadline = os.clock() + 0.45
+	while os.clock() < deadline and not isAborted() do
 		hum.Jump = true
+		hum:Move(Vector3.zero, false)
+		if root and root.AssemblyLinearVelocity.Y > 20 then
+			break
+		end
 		preRender:Wait()
 	end
 end
@@ -265,7 +278,7 @@ local function climbToToken(solidShoots, tokenPos)
 		return false
 	end
 
-	local currentShoot = findStandingShoot(root.Position, solidShoots)
+	local currentShoot = findStandingShoot(root.Position, hum, solidShoots)
 	local springReach = math.max(24, (anomalyState.SpringHeight or 40) - 3)
 
 	if currentShoot then
@@ -275,7 +288,7 @@ local function climbToToken(solidShoots, tokenPos)
 		local tHoriz = math.sqrt(tdx * tdx + tdz * tdz)
 
 		if tokenPos.Y <= currentShoot.TopY + springReach and tHoriz <= 44 then
-			triggerSpringJump(hum)
+			triggerSpringJump(hum, root)
 			steerAirTo(tokenPos, 1.0, 2.6)
 			return true
 		end
@@ -306,7 +319,7 @@ local function climbToToken(solidShoots, tokenPos)
 		end
 
 		if bestNext then
-			triggerSpringJump(hum)
+			triggerSpringJump(hum, root)
 			steerAirTo(bestNext.Pos, math.max(1.2, bestNext.Radius * 0.45), 2.6)
 			return true
 		end
@@ -339,7 +352,7 @@ local function climbToToken(solidShoots, tokenPos)
 end
 
 tasks.Add("bamboo_anomaly", function()
-	if not configState.anomaly_bamboo or not isAnomalyLive() then
+	if not configState.anomaly_bamboo or not isAnomalyLive() or not fields.List()["Bamboo Field"] then
 		return true
 	end
 
@@ -349,13 +362,15 @@ tasks.Add("bamboo_anomaly", function()
 		console.Status(true, "Bamboo Anomaly")
 	end
 
-	if sessionState.FieldName ~= "Bamboo Field" then
-		fields.Set("Bamboo Field", false)
-	end
+	local prevFieldName = sessionState.FarmingFieldName or sessionState.FieldName
+	fields.Set("Bamboo Field", false)
 
-	local bambooPos = fields.Positions and fields.Positions["Bamboo Field"]
+	local bambooPos = sessionState.FieldPosition
 	if bambooPos and sessionState.Root and (sessionState.Root.Position - bambooPos).Magnitude > 60 then
 		if not movement.Move(bambooPos, "Bamboo Field") then
+			if prevFieldName and prevFieldName ~= "Bamboo Field" then
+				fields.Set(prevFieldName, false)
+			end
 			return false
 		end
 	end
@@ -416,7 +431,11 @@ tasks.Add("bamboo_anomaly", function()
 		if console then
 			console.Status(true, "Bamboo Anomaly: Collecting loot")
 		end
-		lootHelper.Collect("Bamboo Field", 2.5, 20)
+		lootHelper("Bamboo Field", 2.5, 20)
+	end
+
+	if prevFieldName and prevFieldName ~= "Bamboo Field" then
+		fields.Set(prevFieldName, false)
 	end
 
 	return true
