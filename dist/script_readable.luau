@@ -52628,6 +52628,9 @@ do
 						secondaryBucket = fieldData.Sticker
 					elseif priorityTextureMap[icon] then
 						primaryBucket = fieldData.PriorityToken
+						if eggTextures[icon] then
+							secondaryBucket = fieldData.ItemToken
+						end
 					else
 						local buffName = buffIconToName[icon]
 						local tokenName = iconToTokenName[icon]
@@ -61679,44 +61682,53 @@ do
 				if taskArgs.LootOnly then fieldData.ItemToken else fieldData.Token,
 			}
 
-			if taskArgs.LootTreats or configState.honey_tokens then
+			local fallbackTreats = taskArgs.LootOnly and taskArgs.LootTreats == true
+			if not fallbackTreats and (taskArgs.LootTreats or configState.honey_tokens) then
 				table.insert(tokenGroups, fieldData.TreatToken)
 			end
 
 			local maxHeight = taskArgs.MaxHeight or 6
 
-			for _, tokenGroup in tokenGroups do
-				for tokenId, tokenEntry in tokenGroup do
-					local tokenPos = if typeof(tokenEntry) == "Vector3" then tokenEntry else tokenEntry.Pos
+			local function scanGroups(groups)
+				for _, tokenGroup in groups do
+					for tokenId, tokenEntry in tokenGroup do
+						local tokenPos = if typeof(tokenEntry) == "Vector3" then tokenEntry else tokenEntry.Pos
 
-					if not taskArgs.IgnoreHeight and math.abs(tokenPos.Y - rootPos.Y) > maxHeight then
-						continue
-					end
-
-					local dx = tokenPos.X - rootPos.X
-					local dz = tokenPos.Z - rootPos.Z
-					local distSq = dx * dx + dz * dz
-
-					if
-						bestDistSq and distSq >= bestDistSq
-						or not isWithinRange(tokenPos, taskArgs.Origin, taskArgs.Range)
-						or taskArgs.Avoid and shouldAvoid(taskArgs.Avoid, rootPos, tokenPos)
-					then
-						continue
-					end
-
-					if ignoreOverlap or isInOverlapZone(tokenPos) then
-						local tokenInfo = tokensIdMap[tokenId]
-						if tokenInfo and tokenInfo.End - now - 0.5 < math.sqrt(distSq) / walkSpeed then
+						if not taskArgs.IgnoreHeight and math.abs(tokenPos.Y - rootPos.Y) > maxHeight then
 							continue
 						end
 
-						bestGroup = tokenGroup
-						bestTokenId = tokenId
-						bestTokenPos = tokenPos
-						bestDistSq = distSq
+						local dx = tokenPos.X - rootPos.X
+						local dz = tokenPos.Z - rootPos.Z
+						local distSq = dx * dx + dz * dz
+
+						if
+							bestDistSq and distSq >= bestDistSq
+							or not isWithinRange(tokenPos, taskArgs.Origin, taskArgs.Range)
+							or taskArgs.Avoid and shouldAvoid(taskArgs.Avoid, rootPos, tokenPos)
+						then
+							continue
+						end
+
+						if ignoreOverlap or isInOverlapZone(tokenPos) then
+							local tokenInfo = tokensIdMap[tokenId]
+							if tokenInfo and tokenInfo.End - now - 0.5 < math.sqrt(distSq) / walkSpeed then
+								continue
+							end
+
+							bestGroup = tokenGroup
+							bestTokenId = tokenId
+							bestTokenPos = tokenPos
+							bestDistSq = distSq
+						end
 					end
 				end
+			end
+
+			scanGroups(tokenGroups)
+			-- In LootOnly mode, always collect all ItemTokens strictly before falling back to Treat/Honey tokens
+			if fallbackTreats and not bestTokenPos then
+				scanGroups({ fieldData.TreatToken })
 			end
 
 			if taskArgs.IgnorePrio or taskArgs.IgnorePrioBuff or taskArgs.IgnoreTokenLink then
@@ -65173,6 +65185,9 @@ do
 
 			if extraOptions and extraOptions.IgnoreTokenLink then
 				options.IgnoreTokenLink = true
+			end
+			if extraOptions and extraOptions.LootTreats ~= nil then
+				options.LootTreats = extraOptions.LootTreats
 			end
 
 			if useRange then
@@ -69515,7 +69530,8 @@ do
 							console.Status(true, `Stick Bug: Looting {lootLabel} ({currentField})`)
 						end
 						lootHelper(currentField, if wasFocusingTotem then 1.8 else 2.5, if wasFocusingTotem then 8 else 12, nil, {
-							WaitTreats = true,
+							WaitTreats = false,
+							LootTreats = false,
 							IgnoreTokenLink = true,
 						})
 						if isAborted() then
@@ -69659,13 +69675,13 @@ do
 					continue
 				end
 
-				-- Prioritize Token Link + loot tokens right after Stick Bug, Totem, or Stick Nymph kill
+				-- Prioritize Sticker + ItemToken drops ONLY right after Stick Bug, Totem, or Stick Nymph kill
+				-- (ignores Honey/Treat tokens, bee ability tokens, and Token Link)
 				local fieldBucket = trackedItems.Field[focusField]
 				local fieldHasDrops = fieldBucket
 					and (
 						next(fieldBucket.Sticker) ~= nil
 						or next(fieldBucket.ItemToken) ~= nil
-						or next(fieldBucket.TreatToken) ~= nil
 					)
 				local hasStickLoot = configState.stick_bug_loot and not stickBugRoot and not isBurrowed and not isFocusingTotem and fieldHasDrops
 				local hasKillBurstLoot = os.clock() < lootBurstUntil and fieldHasDrops
@@ -69679,7 +69695,7 @@ do
 					farm({
 						NoFarm = true,
 						LootOnly = true,
-						LootTreats = true,
+						LootTreats = false,
 						IgnoreTokenLink = true,
 						IgnorePrioBuff = true,
 						SkipFlower = true,
@@ -69733,7 +69749,8 @@ do
 					console.Status(true, `Stick Bug: Collecting final loot ({lastField})`)
 				end
 				lootHelper(lastField, 3.5, 22, nil, {
-					WaitTreats = true,
+					WaitTreats = false,
+					LootTreats = false,
 					IgnoreTokenLink = true,
 				})
 			end

@@ -878,7 +878,8 @@ tasks.Add("stick_bug", function()
 					console.Status(true, `Stick Bug: Looting {lootLabel} ({currentField})`)
 				end
 				lootHelper(currentField, if wasFocusingTotem then 1.8 else 2.5, if wasFocusingTotem then 8 else 12, nil, {
-					WaitTreats = true,
+					WaitTreats = false,
+					LootTreats = false,
 					IgnoreTokenLink = true,
 				})
 				if isAborted() then
@@ -1022,13 +1023,13 @@ tasks.Add("stick_bug", function()
 			continue
 		end
 
-		-- Prioritize Token Link + loot tokens right after Stick Bug, Totem, or Stick Nymph kill
+		-- Prioritize Sticker + ItemToken drops ONLY right after Stick Bug, Totem, or Stick Nymph kill
+		-- (ignores Honey/Treat tokens, bee ability tokens, and Token Link)
 		local fieldBucket = trackedItems.Field[focusField]
 		local fieldHasDrops = fieldBucket
 			and (
 				next(fieldBucket.Sticker) ~= nil
 				or next(fieldBucket.ItemToken) ~= nil
-				or next(fieldBucket.TreatToken) ~= nil
 			)
 		local hasStickLoot = configState.stick_bug_loot and not stickBugRoot and not isBurrowed and not isFocusingTotem and fieldHasDrops
 		local hasKillBurstLoot = os.clock() < lootBurstUntil and fieldHasDrops
@@ -1042,7 +1043,7 @@ tasks.Add("stick_bug", function()
 			farm({
 				NoFarm = true,
 				LootOnly = true,
-				LootTreats = true,
+				LootTreats = false,
 				IgnoreTokenLink = true,
 				IgnorePrioBuff = true,
 				SkipFlower = true,
@@ -1096,7 +1097,8 @@ tasks.Add("stick_bug", function()
 			console.Status(true, `Stick Bug: Collecting final loot ({lastField})`)
 		end
 		lootHelper(lastField, 3.5, 22, nil, {
-			WaitTreats = true,
+			WaitTreats = false,
+			LootTreats = false,
 			IgnoreTokenLink = true,
 		})
 	end

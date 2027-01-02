@@ -87,6 +87,9 @@ return function(fieldName, waitTime, timeLimit, origins, extraOptions)
 	if extraOptions and extraOptions.IgnoreTokenLink then
 		options.IgnoreTokenLink = true
 	end
+	if extraOptions and extraOptions.LootTreats ~= nil then
+		options.LootTreats = extraOptions.LootTreats
+	end
 
 	if useRange then
 		options.Origin = origins[1]

@@ -31,44 +31,53 @@ local function findBestToken(
 		if taskArgs.LootOnly then fieldData.ItemToken else fieldData.Token,
 	}
 
-	if taskArgs.LootTreats or configState.honey_tokens then
+	local fallbackTreats = taskArgs.LootOnly and taskArgs.LootTreats == true
+	if not fallbackTreats and (taskArgs.LootTreats or configState.honey_tokens) then
 		table.insert(tokenGroups, fieldData.TreatToken)
 	end
 
 	local maxHeight = taskArgs.MaxHeight or 6
 
-	for _, tokenGroup in tokenGroups do
-		for tokenId, tokenEntry in tokenGroup do
-			local tokenPos = if typeof(tokenEntry) == "Vector3" then tokenEntry else tokenEntry.Pos
+	local function scanGroups(groups)
+		for _, tokenGroup in groups do
+			for tokenId, tokenEntry in tokenGroup do
+				local tokenPos = if typeof(tokenEntry) == "Vector3" then tokenEntry else tokenEntry.Pos
 
-			if not taskArgs.IgnoreHeight and math.abs(tokenPos.Y - rootPos.Y) > maxHeight then
-				continue
-			end
-
-			local dx = tokenPos.X - rootPos.X
-			local dz = tokenPos.Z - rootPos.Z
-			local distSq = dx * dx + dz * dz
-
-			if
-				bestDistSq and distSq >= bestDistSq
-				or not isWithinRange(tokenPos, taskArgs.Origin, taskArgs.Range)
-				or taskArgs.Avoid and shouldAvoid(taskArgs.Avoid, rootPos, tokenPos)
-			then
-				continue
-			end
-
-			if ignoreOverlap or isInOverlapZone(tokenPos) then
-				local tokenInfo = tokensIdMap[tokenId]
-				if tokenInfo and tokenInfo.End - now - 0.5 < math.sqrt(distSq) / walkSpeed then
+				if not taskArgs.IgnoreHeight and math.abs(tokenPos.Y - rootPos.Y) > maxHeight then
 					continue
 				end
 
-				bestGroup = tokenGroup
-				bestTokenId = tokenId
-				bestTokenPos = tokenPos
-				bestDistSq = distSq
+				local dx = tokenPos.X - rootPos.X
+				local dz = tokenPos.Z - rootPos.Z
+				local distSq = dx * dx + dz * dz
+
+				if
+					bestDistSq and distSq >= bestDistSq
+					or not isWithinRange(tokenPos, taskArgs.Origin, taskArgs.Range)
+					or taskArgs.Avoid and shouldAvoid(taskArgs.Avoid, rootPos, tokenPos)
+				then
+					continue
+				end
+
+				if ignoreOverlap or isInOverlapZone(tokenPos) then
+					local tokenInfo = tokensIdMap[tokenId]
+					if tokenInfo and tokenInfo.End - now - 0.5 < math.sqrt(distSq) / walkSpeed then
+						continue
+					end
+
+					bestGroup = tokenGroup
+					bestTokenId = tokenId
+					bestTokenPos = tokenPos
+					bestDistSq = distSq
+				end
 			end
 		end
+	end
+
+	scanGroups(tokenGroups)
+	-- In LootOnly mode, always collect all ItemTokens strictly before falling back to Treat/Honey tokens
+	if fallbackTreats and not bestTokenPos then
+		scanGroups({ fieldData.TreatToken })
 	end
 
 	if taskArgs.IgnorePrio or taskArgs.IgnorePrioBuff or taskArgs.IgnoreTokenLink then

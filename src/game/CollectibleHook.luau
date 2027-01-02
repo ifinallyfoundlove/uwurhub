@@ -80,6 +80,9 @@ local function onCollectibleEvent(eventType, payload)
 				secondaryBucket = fieldData.Sticker
 			elseif priorityTextureMap[icon] then
 				primaryBucket = fieldData.PriorityToken
+				if eggTextures[icon] then
+					secondaryBucket = fieldData.ItemToken
+				end
 			else
 				local buffName = buffIconToName[icon]
 				local tokenName = iconToTokenName[icon]
