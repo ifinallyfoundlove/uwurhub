@@ -11,6 +11,7 @@ local createTab = Modules.UiTab()
 local createSection = Modules.Folder()
 
 local uiTheme = Modules.UiTheme()
+local uiVisibility = Modules.VisibilityController()
 local searchComponents = Modules.SearchComponents()
 
 local MAX_RESULTS = 50
@@ -128,10 +129,10 @@ return function(window)
 
 				if displayedItems[slotIndex] ~= item then
 					displayedItems[slotIndex] = item
-					resultButton.Visible = true
 					resultButton.Path.Text = item.Path
 					resultButton.Title.Text = item.Title
 				end
+				uiVisibility.SetVisible(resultButton, true, false)
 
 				local settingId = item.ID
 				local settingValue = if settingId then configValues[settingId] else nil
@@ -171,9 +172,11 @@ return function(window)
 		end
 
 		for slotIndex = visibleCount + 1, previousVisibleCount do
-			resultButtons[slotIndex].Visible = false
+			uiVisibility.SetVisible(resultButtons[slotIndex], false, false)
 			displayedItems[slotIndex] = nil
 		end
+
+		searchSection.RefreshHeight()
 	end
 
 	local function closeSearch()

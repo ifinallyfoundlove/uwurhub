@@ -8294,6 +8294,7 @@ do
 				headerButton.BackgroundColor3 = theme.FolderColor
 				headerButton.BorderSizePixel = 0
 				headerButton.ClipsDescendants = true
+				headerButton.Text = ""
 				headerButton.Size = UDim2.new(1, 0, 0, 23)
 				addCorner(headerButton, 4)
 				headerButton.Parent = rootFrame
@@ -8499,6 +8500,7 @@ do
 				SetLayout = setLayout,
 				SetOpen = setOpen,
 				SetChildHeight = setChildHeight,
+				RefreshHeight = scheduleResize,
 			}
 
 			if tab then
@@ -14423,6 +14425,7 @@ do
 		local createSection = Modules.Folder()
 
 		local uiTheme = Modules.UiTheme()
+		local uiVisibility = Modules.VisibilityController()
 		local searchComponents = Modules.SearchComponents()
 
 		local MAX_RESULTS = 50
@@ -14540,10 +14543,10 @@ do
 
 						if displayedItems[slotIndex] ~= item then
 							displayedItems[slotIndex] = item
-							resultButton.Visible = true
 							resultButton.Path.Text = item.Path
 							resultButton.Title.Text = item.Title
 						end
+						uiVisibility.SetVisible(resultButton, true, false)
 
 						local settingId = item.ID
 						local settingValue = if settingId then configValues[settingId] else nil
@@ -14583,9 +14586,11 @@ do
 				end
 
 				for slotIndex = visibleCount + 1, previousVisibleCount do
-					resultButtons[slotIndex].Visible = false
+					uiVisibility.SetVisible(resultButtons[slotIndex], false, false)
 					displayedItems[slotIndex] = nil
 				end
+
+				searchSection.RefreshHeight()
 			end
 
 			local function closeSearch()

@@ -28,6 +28,7 @@ local function createFolderTemplate()
 		headerButton.BackgroundColor3 = theme.FolderColor
 		headerButton.BorderSizePixel = 0
 		headerButton.ClipsDescendants = true
+		headerButton.Text = ""
 		headerButton.Size = UDim2.new(1, 0, 0, 23)
 		addCorner(headerButton, 4)
 		headerButton.Parent = rootFrame
@@ -233,6 +234,7 @@ return function(
 		SetLayout = setLayout,
 		SetOpen = setOpen,
 		SetChildHeight = setChildHeight,
+		RefreshHeight = scheduleResize,
 	}
 
 	if tab then
