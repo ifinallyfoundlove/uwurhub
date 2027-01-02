@@ -69557,7 +69557,9 @@ do
 							end
 						end
 					end
-					print(`[StickBug Burrow Debug] field={focusField} groundY={string.format("%.1f", groundY)} myY={string.format("%.1f", rootPos.Y)} | sb={if stickBug then stickBug.Name else "nil"} hrpY={hrpY} headY={headY} headTr={headTr} hip={hipH} | nearParticles=[{table.concat(nearParts, ", ")}]`)
+					if console then
+						console.Log(`[SB Debug] f={focusField} gY={string.format("%.1f", groundY)} myY={string.format("%.1f", rootPos.Y)} hrpY={hrpY} headY={headY} tr={headTr} hip={hipH} p=[{table.concat(nearParts, ",")}]`)
+					end
 				end
 				local isFocusingTotem = modeLabel == "Stick Bug: Destroying Defense Totem"
 				local isBurrowed = false
