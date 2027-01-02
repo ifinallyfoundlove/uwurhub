@@ -69033,7 +69033,7 @@ do
 
 			local lastOptionClick = 0
 			local optionWaitDone = false
-			local deadline = os.clock() + 15
+			local deadline = os.clock() + 25
 			while npcGui.Visible and os.clock() < deadline and not isAborted() do
 				-- Handle SafeSelectionText confirmation ("Pay 50 Tickets?")
 				if questionBox and questionBox.Visible then
@@ -69059,35 +69059,57 @@ do
 					end
 					local picked = nil
 					local matchPaid = false
-					-- Always prefer free entry if visible, enabled, and not showing a cooldown timer "(HH:MM:SS)"
+
+					-- Check if the Present prompt ("Give Present" / "Talk to Stick Bug") is shown first
+					local hasPresentOption = false
+					local talkOption = nil
+					local nonPresentOption = nil
 					for _, child in ipairs(optionFrame:GetChildren()) do
 						if child:IsA("TextButton") and child.Visible then
 							local lower = string.lower(child.Text)
-							if configState.stick_bug_spawn and string.find(lower, "free", 1, true) and not string.find(lower, "(", 1, true) then
-								picked = child
-								break
+							if string.find(lower, "present", 1, true) then
+								hasPresentOption = true
+							elseif string.find(lower, "talk", 1, true) then
+								talkOption = child
+							elseif not string.find(lower, "cancel", 1, true) then
+								nonPresentOption = nonPresentOption or child
 							end
 						end
 					end
-					-- Fallback to 50 Tickets whenever ticket start is enabled (even if free check thought free was ready)
-					if not picked and configState.stick_bug_tickets then
+
+					if hasPresentOption then
+						picked = talkOption or nonPresentOption
+					else
+						-- Always prefer free entry if visible, enabled, and not showing a cooldown timer "(HH:MM:SS)"
 						for _, child in ipairs(optionFrame:GetChildren()) do
 							if child:IsA("TextButton") and child.Visible then
 								local lower = string.lower(child.Text)
-								if string.find(lower, "ticket", 1, true) then
+								if configState.stick_bug_spawn and string.find(lower, "free", 1, true) and not string.find(lower, "(", 1, true) then
 									picked = child
-									matchPaid = true
 									break
 								end
 							end
 						end
-					end
-					-- Otherwise cancel cleanly
-					if not picked then
-						for _, child in ipairs(optionFrame:GetChildren()) do
-							if child:IsA("TextButton") and child.Visible and string.find(string.lower(child.Text), "cancel", 1, true) then
-								picked = child
-								break
+						-- Fallback to 50 Tickets whenever ticket start is enabled (even if free check thought free was ready)
+						if not picked and configState.stick_bug_tickets then
+							for _, child in ipairs(optionFrame:GetChildren()) do
+								if child:IsA("TextButton") and child.Visible then
+									local lower = string.lower(child.Text)
+									if string.find(lower, "ticket", 1, true) then
+										picked = child
+										matchPaid = true
+										break
+									end
+								end
+							end
+						end
+						-- Otherwise cancel cleanly
+						if not picked then
+							for _, child in ipairs(optionFrame:GetChildren()) do
+								if child:IsA("TextButton") and child.Visible and string.find(string.lower(child.Text), "cancel", 1, true) then
+									picked = child
+									break
+								end
 							end
 						end
 					end
