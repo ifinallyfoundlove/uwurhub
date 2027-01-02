@@ -1,5 +1,6 @@
 -- @module HiveComboTask: Automatically discovers Hive Combos using Royal Jelly and/or Slot-Swappers with safe swap-back & restore
 local tasks = Modules.TaskQueue()
+local threads = Modules.ThreadManager()
 local config = Modules.ConfigManager()
 local configState = config.State
 
@@ -15,12 +16,7 @@ local movement = Modules.MovementController()
 local solver = Modules.HiveComboSolver()
 local comboData = Modules.HiveComboData()
 
-local function getEventsModule()
-	local ok, mod = pcall(function()
-		return require(replicatedStorage.Events)
-	end)
-	return if ok then mod else nil
-end
+local isRunning = false
 
 local function getClientStatCache()
 	local ok, mod = pcall(function()
@@ -39,19 +35,26 @@ local function getOptions()
 	}
 end
 
-local function isAborted()
-	return not sessionState.Active
-		or not configState.autofarm
-		or not configState.hive_combos
-		or context.Cancelled
-		or not sessionState.Humanoid
-		or sessionState.Humanoid.Health <= 0
+local function isAborted(requireAutofarm)
+	if not sessionState.Active or not configState.hive_combos then
+		return true
+	end
+	if requireAutofarm and (not configState.autofarm or context.Cancelled) then
+		return true
+	end
+	if not sessionState.Humanoid or sessionState.Humanoid.Health <= 0 then
+		return true
+	end
+	return false
 end
 
-local function ensureNearHive()
+local function ensureNearHive(requireAutofarm)
 	local hiveObj = localPlayer:FindFirstChild("Honeycomb")
 	local hive = if hiveObj and hiveObj:IsA("ObjectValue") then hiveObj.Value else nil
 	if not hive then
+		if sessionState.Notify then
+			sessionState.Notify("Hive Combos", "Please claim a hive first.", { Type = "warning" })
+		end
 		return false
 	end
 
@@ -75,7 +78,7 @@ local function ensureNearHive()
 		end
 	end
 
-	return not isAborted()
+	return not isAborted(requireAutofarm)
 end
 
 local function tryBuyRoyalJelly(amount)
@@ -97,12 +100,12 @@ local function tryBuyRoyalJelly(amount)
 	return type(cache) == "table" and type(cache.Eggs) == "table" and (cache.Eggs.RoyalJelly or 0) > 0
 end
 
-local function swapSlots(eventsMod, statCache, x1, y1, x2, y2)
+local function swapSlots(statCache, x1, y1, x2, y2)
 	local ok, swapped, countOrReason, newHoneycomb, eggUses = pcall(function()
-		return eventsMod.ClientCall("SwapHiveSlots", x1, y1, x2, y2)
+		return gameBridge.Event.SwapHiveSlots(x1, y1, x2, y2)
 	end)
 	if not ok or swapped ~= true then
-		return false, tostring(countOrReason)
+		return false, tostring(countOrReason or swapped)
 	end
 	if statCache then
 		pcall(function()
@@ -121,12 +124,12 @@ local function swapSlots(eventsMod, statCache, x1, y1, x2, y2)
 	return true
 end
 
-local function rollCellToBee(eventsMod, statCache, col, row, targetBee, maxAttempts)
+local function rollCellToBee(statCache, col, row, targetBee, maxAttempts, requireAutofarm)
 	local console = sessionState.Console
 	local attempts = 0
 	local limit = maxAttempts or 1500
 
-	while attempts < limit and not isAborted() do
+	while attempts < limit and not isAborted(requireAutofarm) do
 		local cache = gameBridge.Cache()
 		local cells = if type(cache) == "table" then solver.ReadHiveCells(cache.Honeycomb) else {}
 		local current = cells[solver.CellKey(col, row)]
@@ -147,7 +150,7 @@ local function rollCellToBee(eventsMod, statCache, col, row, targetBee, maxAttem
 		end
 
 		local ok, newEggCount, success, newHoneycomb, discoveredBees, eggUses = pcall(function()
-			return eventsMod.ClientCall("ConstructHiveCellFromEgg", col, row, "RoyalJelly", 1, false, nil)
+			return gameBridge.Event.ConstructHiveCellFromEgg(col, row, "RoyalJelly", 1, false, nil)
 		end)
 		if not ok or not success then
 			task.wait(0.25)
@@ -183,49 +186,63 @@ local function rollCellToBee(eventsMod, statCache, col, row, targetBee, maxAttem
 		task.wait(0.12)
 	end
 
-	return false, if isAborted() then "aborted" else "limit"
+	return false, if isAborted(requireAutofarm) then "aborted" else "limit"
 end
 
-local function restoreSwaps(eventsMod, statCache, appliedSwaps)
+local function restoreSwaps(statCache, appliedSwaps)
 	for i = #appliedSwaps, 1, -1 do
 		local s = appliedSwaps[i]
-		swapSlots(eventsMod, statCache, s.ToCol, s.ToRow, s.FromCol, s.FromRow)
+		swapSlots(statCache, s.ToCol, s.ToRow, s.FromCol, s.FromRow)
 	end
 end
 
-tasks.Add("hive_combos", function()
-	if not configState.hive_combos then
+local function runHiveCombos(requireAutofarm)
+	if isRunning or not configState.hive_combos then
 		return true
 	end
+	isRunning = true
 
-	local anchorCol = tonumber(configState.hive_combos_col) or 0
-	local anchorRow = tonumber(configState.hive_combos_row) or 0
+	local anchorCol = tonumber(configState.hive_combos_col) or 1
+	local anchorRow = tonumber(configState.hive_combos_row) or 1
 	if anchorCol < 1 or anchorCol > 5 or anchorRow < 1 or anchorRow > 10 then
 		if sessionState.Notify then
 			sessionState.Notify("Hive Combos", "Please select a starting cell in the 5x10 Hive Grid first.", { Type = "warning" })
 		end
+		isRunning = false
 		config.Set("hive_combos", false)
 		return true
 	end
 
-	if not ensureNearHive() then
+	if not configState.hive_combos_rj and not configState.hive_combos_swapper then
+		if sessionState.Notify then
+			sessionState.Notify("Hive Combos", "Enable Use Royal Jelly and/or Use Slot-Swappers first.", { Type = "warning" })
+		end
+		isRunning = false
+		config.Set("hive_combos", false)
+		return true
+	end
+
+	if not ensureNearHive(requireAutofarm) then
+		isRunning = false
+		if not requireAutofarm then
+			config.Set("hive_combos", false)
+		end
 		return false
 	end
 
-	local eventsMod = getEventsModule()
 	local statCache = getClientStatCache()
-	if not eventsMod then
-		return false
-	end
-
 	local console = sessionState.Console
 	local options = getOptions()
 	local unlockedThisRun = 0
 	local originalRolled = {} -- [cellKey] = { Col, Row, Bee }
+	local stopMessage
 
-	while not isAborted() do
+	while not isAborted(requireAutofarm) do
 		local eval = solver.EvaluateAnchor(anchorCol, anchorRow, options)
 		if not eval or #eval.Plans == 0 then
+			if unlockedThisRun == 0 then
+				stopMessage = `No unlockable combos at anchor ({anchorCol}, {anchorRow}). Pick another cell in the 5x10 Hive Grid or adjust methods.`
+			end
 			break
 		end
 
@@ -243,13 +260,7 @@ tasks.Add("hive_combos", function()
 		end
 
 		if not chosenPlan then
-			if sessionState.Notify then
-				sessionState.Notify(
-					"Hive Combos",
-					`Stopped: need more Royal Jelly or Slot-Swappers (unlocked {unlockedThisRun} combos).`,
-					{ Type = "warning" }
-				)
-			end
+			stopMessage = `Need more Royal Jelly ({eval.OwnedRJ} owned) or Slot-Swappers ({eval.OwnedSwappers} owned). Unlocked {unlockedThisRun} combo(s).`
 			break
 		end
 
@@ -263,24 +274,25 @@ tasks.Add("hive_combos", function()
 		local appliedSwaps = {}
 		local swapFailed = false
 		for _, s in ipairs(chosenPlan.Swaps) do
-			if isAborted() then
+			if isAborted(requireAutofarm) then
 				swapFailed = true
 				break
 			end
-			local okSwap, reason = swapSlots(eventsMod, statCache, s.FromCol, s.FromRow, s.ToCol, s.ToRow)
+			local okSwap, reason = swapSlots(statCache, s.FromCol, s.FromRow, s.ToCol, s.ToRow)
 			if okSwap then
 				table.insert(appliedSwaps, s)
 			else
 				if console then
 					console.Warn(`Hive Combos: Swap failed ({reason}), restoring swaps`)
 				end
+				stopMessage = `Slot-Swapper failed ({reason}). Restored swapped bees.`
 				swapFailed = true
 				break
 			end
 		end
 
 		if swapFailed then
-			restoreSwaps(eventsMod, statCache, appliedSwaps)
+			restoreSwaps(statCache, appliedSwaps)
 			break
 		end
 
@@ -297,7 +309,7 @@ tasks.Add("hive_combos", function()
 			end
 
 			local maxCap = if comboData.BeeRarity[r.TargetBee] == "Legendary" then 1500 else 400
-			local okRoll, why = rollCellToBee(eventsMod, statCache, r.Col, r.Row, r.TargetBee, maxCap)
+			local okRoll, why = rollCellToBee(statCache, r.Col, r.Row, r.TargetBee, maxCap, requireAutofarm)
 			if not okRoll then
 				rollFailed = true
 				failReason = why
@@ -308,7 +320,7 @@ tasks.Add("hive_combos", function()
 		-- Step 3: Wait briefly for server to register discovery
 		if not rollFailed then
 			local deadline = os.clock() + 2.0
-			while os.clock() < deadline and not isAborted() do
+			while os.clock() < deadline and not isAborted(requireAutofarm) do
 				if solver.IsComboDiscovered(gameBridge.Cache(), combo) then
 					break
 				end
@@ -322,12 +334,12 @@ tasks.Add("hive_combos", function()
 
 		-- Step 4: Always restore swapped bees back to original slots
 		if #appliedSwaps > 0 then
-			restoreSwaps(eventsMod, statCache, appliedSwaps)
+			restoreSwaps(statCache, appliedSwaps)
 		end
 
 		if rollFailed then
-			if failReason == "no_rj" and sessionState.Notify then
-				sessionState.Notify("Hive Combos", `Out of Royal Jelly after unlocking {unlockedThisRun} combos.`, { Type = "warning" })
+			if failReason == "no_rj" then
+				stopMessage = `Out of Royal Jelly after unlocking {unlockedThisRun} combo(s).`
 			end
 			break
 		end
@@ -336,27 +348,52 @@ tasks.Add("hive_combos", function()
 	end
 
 	-- Optional: Restore rolled working cells back to their original bees
-	if configState.hive_combos_restore and next(originalRolled) ~= nil and not isAborted() then
+	if configState.hive_combos_restore and next(originalRolled) ~= nil and not isAborted(requireAutofarm) then
 		if console then
 			console.Log("Hive Combos: Restoring rolled bees...")
 		end
 		for _, orig in pairs(originalRolled) do
-			if isAborted() then
+			if isAborted(requireAutofarm) then
 				break
 			end
-			rollCellToBee(eventsMod, statCache, orig.Col, orig.Row, orig.Bee, 1500)
+			rollCellToBee(statCache, orig.Col, orig.Row, orig.Bee, 1500, requireAutofarm)
 		end
 	end
 
+	isRunning = false
+
 	if sessionState.Notify then
-		sessionState.Notify("Hive Combos", `Finished! Unlocked {unlockedThisRun} Hive Combo(s).`, { Type = "success" })
+		if stopMessage then
+			sessionState.Notify("Hive Combos", stopMessage, { Type = "warning" })
+		else
+			sessionState.Notify("Hive Combos", `Finished! Unlocked {unlockedThisRun} Hive Combo(s).`, { Type = "success" })
+		end
 	end
-	config.Set("hive_combos", false)
+
+	if configState.hive_combos then
+		config.Set("hive_combos", false)
+	end
 	return true
+end
+
+tasks.Add("hive_combos", function()
+	return runHiveCombos(true)
 end)
 
 local function syncHiveCombos(enabled)
 	tasks.Cancel("hive_combos", enabled == true, sessionState.Task1, "Cancelled", true)
+
+	if enabled == true then
+		-- If Autofarm is OFF, run standalone so toggling Auto Unlock Hive Combos works immediately!
+		if not configState.autofarm and not isRunning then
+			threads.Cancel("hive_combos_standalone")
+			threads.Add("hive_combos_standalone", function()
+				runHiveCombos(false)
+			end)
+		end
+	else
+		threads.Cancel("hive_combos_standalone")
+	end
 end
 
 syncHiveCombos(configState.hive_combos)
