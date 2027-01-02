@@ -20,6 +20,7 @@ return {
 		"rose_anomaly",
 		"sprouts",
 		"puffshrooms",
+		"fireflies",
 		"interrupt",
 		"mobs",
 		"planters",

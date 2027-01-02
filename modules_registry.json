@@ -2144,6 +2144,14 @@
     "summary": "Automates Stick Bug Challenge: field hopping via StickBugEvent/GUI, Defense Totem priority, Stick Nymph & Stick Bug dodging, Stingers/Star Saw, looting, and optional free start."
   },
   {
+    "id": "firefliesTask",
+    "name": "FirefliesTask",
+    "path": "src/game/FirefliesTask.luau",
+    "category": "game",
+    "lines": 250,
+    "summary": "Automatically chases Fireflies at night in accessible fields and collects Moon Charms and sticker loot."
+  },
+  {
     "id": "dJ",
     "name": "ModuleBootstrap",
     "path": "src/misc/ModuleBootstrap.luau",

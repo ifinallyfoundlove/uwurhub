@@ -56,6 +56,23 @@ return ui.Tab("Farming", "rbxassetid://10723407389", {
 			}),
 		}, { Enabled_D = true }),
 
+		ui.Folder("Fireflies", {
+			ui.Switch("Chase Fireflies", "fireflies", false, {
+				Tooltip = "Automatically chases Fireflies at night for Moon Charms, Sparkles, and stickers",
+			}),
+			ui.Switch("Collect Firefly Loot", "fireflies_loot", true, {
+				Indent = true,
+				ShowIf = { Id = "fireflies" },
+			}),
+			ui.Dropdown(
+				"Allowed Fields",
+				"fireflies_fields_bl",
+				fieldsData.AllFields,
+				nil,
+				{ Field = true, Multiple = true, Blacklist = true, Indent = true, ShowIf = { Id = "fireflies" } }
+			),
+		}, { Enabled_D = true }),
+
 		ui.Folder("Face Settings", {
 			ui.Switch("Face Balloons During Tidal Surge", "face_balloons", false),
 			ui.Switch("Face Golden Balloons During Tidal Surge", "face_gballoons", false),
