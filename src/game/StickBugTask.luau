@@ -14,6 +14,7 @@ local preRender = runService.PreRender
 
 local gameBridge = Modules.GameBridge()
 local fields = Modules.Fields()
+local trackedItems = Modules.TrackedItemsStore().Items
 local movement = Modules.MovementController()
 local movementLib = Modules.Movement()
 local redCannonTravel = Modules.RedCannonTravel()
@@ -832,12 +833,12 @@ tasks.Add("stick_bug", function()
 			continue
 		end
 
-		-- If Stick Bug hopped to a new field, briefly collect drops from the previous field first
+		-- If Stick Bug hopped to a new field (just died on currentField), prioritize Token Link + Stick Bug loot first
 		if currentField and focusField ~= currentField and configState.stick_bug_loot then
 			if console then
 				console.Status(true, `Stick Bug: Looting {currentField}`)
 			end
-			lootHelper(currentField, 1.8, 7)
+			lootHelper(currentField, 2.5, 12, nil, { WaitTreats = true })
 			if isAborted() then
 				break
 			end
@@ -949,6 +950,42 @@ tasks.Add("stick_bug", function()
 			continue
 		end
 
+		-- If Stick Bug just died/despawned in this field and dropped loot, immediately prioritize Token Link + loot tokens
+		local fieldBucket = trackedItems.Field[focusField]
+		local hasStickLoot = configState.stick_bug_loot
+			and not stickBugRoot
+			and not isFocusingTotem
+			and fieldBucket
+			and (
+				next(fieldBucket.Sticker) ~= nil
+				or next(fieldBucket.ItemToken) ~= nil
+				or next(fieldBucket.TreatToken) ~= nil
+			)
+
+		if hasStickLoot then
+			if console then
+				console.Status(true, `Stick Bug: Collecting drops at {focusField}`)
+			end
+			local startFrame = sessionState.Frame
+			farm({
+				NoFarm = true,
+				LootOnly = true,
+				LootTreats = true,
+				IgnorePrioBuff = true,
+				SkipFlower = true,
+				SkipMask = true,
+				SkipMats = true,
+				SkipConvert = true,
+				SkipStatus = true,
+				Avoid = if next(avoidMap) ~= nil then avoidMap else nil,
+				AvoidMobs = true,
+			})
+			if sessionState.Frame == startFrame then
+				preRender:Wait()
+			end
+			continue
+		end
+
 		if isBurrowed and burrowPos then
 			modeLabel = `Stick Bug (Burrowed)`
 		end
@@ -985,7 +1022,7 @@ tasks.Add("stick_bug", function()
 		if console then
 			console.Status(true, `Stick Bug: Collecting final loot ({lastField})`)
 		end
-		lootHelper(lastField, 2.5, 18)
+		lootHelper(lastField, 3.5, 22, nil, { WaitTreats = true })
 	end
 
 	if prevFieldName and prevFieldName ~= currentField then
