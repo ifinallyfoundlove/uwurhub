@@ -12,7 +12,6 @@ local privateKeys = {
 	private_server_link = true,
 	webhook_url = true,
 	webhook_graph_url = true,
-	dashboard_key = true,
 	stacker_discard = true,
 	discard_stickers = true,
 }

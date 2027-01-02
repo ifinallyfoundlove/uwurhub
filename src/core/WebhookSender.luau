@@ -673,10 +673,6 @@ local function sendStickerFoundAlert(stickerName, gainedAmount, totalCount)
 	)
 end
 
-onChange("dashboard_copy", function()
-	notifyUser("Dashboard", "External dashboard is disabled in isolated uwurhub mode.")
-end)
-
 onChange("webhook_test", function()
 	task.spawn(function()
 		local ok, err = sendStatusReport(true)

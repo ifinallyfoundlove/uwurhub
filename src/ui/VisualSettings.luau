@@ -18,10 +18,7 @@ local gameClient = Modules.GameBridge()
 local secureCall = gameClient.SecureCall
 local localBeesScript = Modules.Services().ReplicatedStorage.LocalBees
 
-local webSocket = Modules.WebSocketStub()
 local setFlyingEntityHooks = Modules.FlyingEntityHooks()
-
-onConfigChange("enable_websocket", webSocket.Connect)
 
 onConfigChange("color", function(hexColor)
 	if type(hexColor) == "string" then

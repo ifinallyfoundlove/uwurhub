@@ -20,10 +20,6 @@ return ui.Tab("Settings", theme.SettingsIcon, {
 		ui.Switch("Anonymous Mode", "anonymous", false, {
 			Tooltip = "This hides names at hives and alerts (client side)",
 		}),
-		ui.Switch("Enable Websocket", "enable_websocket", false, {
-			Confirm = "This will disable graphs and live field updates when following other uwurhub players.",
-			ConfirmOn = "Disable",
-		}),
 		ui.Button("Open Changelogs", "changelogs_open"),
 	}, { Enabled_D = true }),
 

@@ -703,7 +703,6 @@ do
 			private_server_link = true,
 			webhook_url = true,
 			webhook_graph_url = true,
-			dashboard_key = true,
 			stacker_discard = true,
 			discard_stickers = true,
 		}
@@ -5094,10 +5093,6 @@ do
 			)
 		end
 
-		onChange("dashboard_copy", function()
-			notifyUser("Dashboard", "External dashboard is disabled in isolated uwurhub mode.")
-		end)
-
 		onChange("webhook_test", function()
 			task.spawn(function()
 				local ok, err = sendStatusReport(true)
@@ -5718,10 +5713,7 @@ do
 		local secureCall = gameClient.SecureCall
 		local localBeesScript = Modules.Services().ReplicatedStorage.LocalBees
 
-		local webSocket = Modules.WebSocketStub()
 		local setFlyingEntityHooks = Modules.FlyingEntityHooks()
-
-		onConfigChange("enable_websocket", webSocket.Connect)
 
 		onConfigChange("color", function(hexColor)
 			if type(hexColor) == "string" then
@@ -11386,9 +11378,7 @@ do
 				}, { Enabled_D = true }),
 
 				ui.Folder("Follow Player", {
-					ui.Label"This will not work if both are true:",
-					ui.Label"- Hide other players is enabled",
-					ui.Label"- Websocket is disabled",
+					ui.Label"This will not work if Hide other players is enabled",
 
 					ui.Dropdown("Follow Player", "follow", nil, "None", { Start = "None", Values = getOtherPlayerNames }),
 					ui.Dropdown(
@@ -12635,12 +12625,6 @@ do
 				ui.TextBox("Webhook URL", "webhook_graph_url", ""),
 				ui.Button("Send Test (Graph)", "webhook_graph_test"),
 			}),
-
-			ui.Folder("Dashboard", {
-				ui.Switch("Enable Dashboard", "dashboard", false),
-				ui.TextBox("API Key", "dashboard_key", ""),
-				ui.Button("Copy Link", "dashboard_copy"),
-			}),
 		})
 	end
 	Modules.WebhookTab = function()
@@ -12677,10 +12661,6 @@ do
 			ui.Folder("Settings", {
 				ui.Switch("Anonymous Mode", "anonymous", false, {
 					Tooltip = "This hides names at hives and alerts (client side)",
-				}),
-				ui.Switch("Enable Websocket", "enable_websocket", false, {
-					Confirm = "This will disable graphs and live field updates when following other uwurhub players.",
-					ConfirmOn = "Disable",
 				}),
 				ui.Button("Open Changelogs", "changelogs_open"),
 			}, { Enabled_D = true }),
@@ -12811,7 +12791,7 @@ do
 
 			ui.Folder("Import & Export", {
 				ui.Label("Not saved/imported:"),
-				ui.Label("- Webhook URL, Dashboard API key"),
+				ui.Label("- Webhook URL"),
 				ui.Label("- Sticker discard and bq discard"),
 				ui.Button("Export config to clipboard", "config_export"),
 				ui.Label("This will replace your loaded config"),
@@ -51243,10 +51223,9 @@ do
 			if
 				errorMessage ~= "DisconnectClientRequest"
 				and runtime.Active
-				and (
-					state.webhook and state.webhook_disconnect and state.webhook_url ~= ""
-					or state.dashboard and state.dashboard_key ~= ""
-				)
+				and state.webhook
+				and state.webhook_disconnect
+				and state.webhook_url ~= ""
 			then
 				task.spawn(function()
 					if state.webhook and state.webhook_disconnect and state.webhook_url ~= "" then

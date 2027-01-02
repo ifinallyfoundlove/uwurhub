@@ -196,10 +196,9 @@ local function onDisconnectMessage(errorMessage)
 	if
 		errorMessage ~= "DisconnectClientRequest"
 		and runtime.Active
-		and (
-			state.webhook and state.webhook_disconnect and state.webhook_url ~= ""
-			or state.dashboard and state.dashboard_key ~= ""
-		)
+		and state.webhook
+		and state.webhook_disconnect
+		and state.webhook_url ~= ""
 	then
 		task.spawn(function()
 			if state.webhook and state.webhook_disconnect and state.webhook_url ~= "" then

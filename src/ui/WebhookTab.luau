@@ -57,10 +57,4 @@ return ui.Tab("Webhook", "rbxassetid://10723426722", {
 		ui.TextBox("Webhook URL", "webhook_graph_url", ""),
 		ui.Button("Send Test (Graph)", "webhook_graph_test"),
 	}),
-
-	ui.Folder("Dashboard", {
-		ui.Switch("Enable Dashboard", "dashboard", false),
-		ui.TextBox("API Key", "dashboard_key", ""),
-		ui.Button("Copy Link", "dashboard_copy"),
-	}),
 })

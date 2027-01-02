@@ -60,9 +60,7 @@ return ui.Tab("Farming", "rbxassetid://10723407389", {
 		}, { Enabled_D = true }),
 
 		ui.Folder("Follow Player", {
-			ui.Label"This will not work if both are true:",
-			ui.Label"- Hide other players is enabled",
-			ui.Label"- Websocket is disabled",
+			ui.Label"This will not work if Hide other players is enabled",
 
 			ui.Dropdown("Follow Player", "follow", nil, "None", { Start = "None", Values = getOtherPlayerNames }),
 			ui.Dropdown(
