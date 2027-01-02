@@ -69007,6 +69007,14 @@ do
 				return false
 			end
 
+			local function isDialogAborted()
+				return not sessionState.Active
+					or not configState.autofarm
+					or not configState.stick_bug
+					or not sessionState.Humanoid
+					or sessionState.Humanoid.Health <= 0
+			end
+
 			print("[StickBug Debug] Reached mushroom, calling NPC button. mode=", mode, "spawn=", configState.stick_bug_spawn, "tickets=", configState.stick_bug_tickets)
 			pcall(gameBridge.Button, "NPCs", nil, localPlayer, sbNpc)
 
@@ -69021,11 +69029,11 @@ do
 				and pgui.Camera.Controllers:FindFirstChild("NPC")
 
 			local waitOpen = os.clock() + 4
-			while npcGui and not npcGui.Visible and os.clock() < waitOpen and not isAborted() do
+			while npcGui and not npcGui.Visible and os.clock() < waitOpen and not isDialogAborted() do
 				task.wait(0.1)
 			end
 
-			print("[StickBug Debug] npcGui=", npcGui, "Visible=", npcGui and npcGui.Visible, "npcController=", npcController)
+			print("[StickBug Debug] npcGui=", npcGui, "Visible=", npcGui and npcGui.Visible, "cancelled=", context.Cancelled, "dialogAborted=", isDialogAborted())
 			if not npcGui or not npcGui.Visible then
 				if console then
 					console.Warn("Stick Bug: NPC dialog did not open")
@@ -69033,10 +69041,14 @@ do
 				return false
 			end
 
+			-- Clear any transient context.Cancelled from background trackers while we finish the NPC dialog,
+			-- otherwise exiting mid-dialog hands the open dialog to MenuTaskHandler which clicks Cancel.
+			context.Cancelled = nil
+
 			local lastOptionClick = 0
 			local optionWaitDone = false
 			local deadline = os.clock() + 25
-			while npcGui.Visible and os.clock() < deadline and not isAborted() do
+			while npcGui.Visible and os.clock() < deadline and not isDialogAborted() do
 				-- Handle SafeSelectionText confirmation ("Pay 50 Tickets?")
 				if questionBox and questionBox.Visible then
 					local box = questionBox:FindFirstChild("Box")
@@ -69087,22 +69099,25 @@ do
 					if hasPresentOption then
 						picked = talkOption or nonPresentOption
 					else
-						-- Always prefer free entry if visible, enabled, and not showing a cooldown timer "(HH:MM:SS)"
-						for _, child in ipairs(optionFrame:GetChildren()) do
-							if child:IsA("TextButton") and child.Visible then
-								local lower = string.lower(child.Text)
-								if configState.stick_bug_spawn and string.find(lower, "free", 1, true) and not string.find(lower, "(", 1, true) then
-									picked = child
-									break
-								end
+						local opt1 = optionFrame:FindFirstChild("Option1")
+						local opt2 = optionFrame:FindFirstChild("Option2")
+						local opt3 = optionFrame:FindFirstChild("Option3")
+
+						-- 1) Free entry (Option1 or button with "free" and no cooldown timer "(HH:MM:SS)")
+						if configState.stick_bug_spawn and opt1 and opt1:IsA("TextButton") and opt1.Visible then
+							local lower1 = string.lower(opt1.Text)
+							if string.find(lower1, "free", 1, true) and not string.find(lower1, "(", 1, true) then
+								picked = opt1
 							end
 						end
-						-- Fallback to 50 Tickets whenever ticket start is enabled (even if free check thought free was ready)
+						-- 2) 50 Tickets (Option2 or button with "ticket")
 						if not picked and configState.stick_bug_tickets then
-							for _, child in ipairs(optionFrame:GetChildren()) do
-								if child:IsA("TextButton") and child.Visible then
-									local lower = string.lower(child.Text)
-									if string.find(lower, "ticket", 1, true) then
+							if opt2 and opt2:IsA("TextButton") and opt2.Visible and string.find(string.lower(opt2.Text), "ticket", 1, true) then
+								picked = opt2
+								matchPaid = true
+							else
+								for _, child in ipairs(optionFrame:GetChildren()) do
+									if child:IsA("TextButton") and child.Visible and string.find(string.lower(child.Text), "ticket", 1, true) then
 										picked = child
 										matchPaid = true
 										break
@@ -69110,12 +69125,16 @@ do
 								end
 							end
 						end
-						-- Otherwise cancel cleanly
+						-- 3) Cancel (Option3)
 						if not picked then
-							for _, child in ipairs(optionFrame:GetChildren()) do
-								if child:IsA("TextButton") and child.Visible and string.find(string.lower(child.Text), "cancel", 1, true) then
-									picked = child
-									break
+							if opt3 and opt3:IsA("TextButton") and opt3.Visible then
+								picked = opt3
+							else
+								for _, child in ipairs(optionFrame:GetChildren()) do
+									if child:IsA("TextButton") and child.Visible and string.find(string.lower(child.Text), "cancel", 1, true) then
+										picked = child
+										break
+									end
 								end
 							end
 						end
