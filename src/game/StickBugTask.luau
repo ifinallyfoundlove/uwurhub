@@ -185,6 +185,20 @@ local function scanStickEntities()
 	return stickBug, stickBugRoot, totems, nymphs
 end
 
+-- Find Stick Bug's underground PollenHealthBar in workspace.Particles (spawned when Stick Bug burrows and teleports to Y=1000)
+local function findPollenHealthBar()
+	local particles = workspace:FindFirstChild("Particles")
+	if not particles then
+		return nil, nil
+	end
+	for _, obj in ipairs(particles:GetChildren()) do
+		if obj.Name == "PollenHealthBar" and obj:IsA("BasePart") then
+			return obj, fields.Find(obj.Position)
+		end
+	end
+	return nil, nil
+end
+
 local function getActiveTargetField()
 	local guiActive, guiField, guiLvl = readChallengeGui()
 	if guiActive then
@@ -197,11 +211,22 @@ local function getActiveTargetField()
 		end
 	end
 
+	local pollenBar, barField = findPollenHealthBar()
+	if pollenBar and barField then
+		challengeState.Active = true
+		challengeState.TargetField = barField
+		return true, barField
+	end
+
 	local stickBug, stickBugRoot = scanStickEntities()
 	if stickBugRoot then
 		local mobField = fields.Find(stickBugRoot.Position)
 		if mobField then
 			return true, mobField
+		end
+		-- Stick Bug teleports to (0, 1000, 0) while burrowed; keep challenge active!
+		if stickBugRoot.Position.Y > 500 then
+			return true, challengeState.TargetField
 		end
 	end
 
@@ -815,11 +840,15 @@ tasks.Add("stick_bug", function()
 		end
 
 		local stickBug, stickBugRoot, totems, nymphs = scanStickEntities()
+		local pollenBar, pollenBarField = findPollenHealthBar()
 
 		-- Priority 1: Accessible Defense Totems (Stick Bug takes reduced damage while totems are up)
-		local focusField = targetField
-		local focusPos = if stickBugRoot then stickBugRoot.Position else nil
-		local modeLabel = `Stick Bug (Lvl {challengeState.Level})`
+		local focusField = pollenBarField or targetField
+		local focusPos = if pollenBar
+			then pollenBar.Position
+			elseif stickBugRoot and stickBugRoot.Position.Y < 500 then stickBugRoot.Position
+			else nil
+		local modeLabel = if pollenBar then `Stick Bug (Burrowed Lvl {challengeState.Level})` else `Stick Bug (Lvl {challengeState.Level})`
 
 		if configState.stick_bug_totems and #totems > 0 then
 			for _, t in ipairs(totems) do
@@ -896,33 +925,48 @@ tasks.Add("stick_bug", function()
 		local fieldPos = sessionState.FieldPosition
 		local fieldSize = sessionState.FieldSize
 
-		if stickBugRoot and stickBugRoot.Parent then
+		if stickBugRoot and stickBugRoot.Parent and stickBugRoot.Position.Y < 500 then
 			lastStickBugPos = stickBugRoot.Position
 			lastStickBugField = fields.Find(stickBugRoot.Position) or targetField
 		end
 
-		-- Only treat Stick Bug as burrowed if its HRP actually sinks below the ground surface;
-		-- Stick Bug's default Head part is always Transparency=1, so never disable dodge based on Head.Transparency!
-		local groundY = if fieldPos then fieldPos.Y else (rootPos.Y - 3)
+		-- When Stick Bug burrows underground, the Stick Bug model teleports to (0, 1000, 0)
+		-- and workspace.Particles.PollenHealthBar marks the exact spot to farm!
 		local isFocusingTotem = modeLabel == "Stick Bug: Destroying Defense Totem"
 		local isBurrowed = false
 		local burrowPos = nil
-		if not isFocusingTotem and stickBugRoot and stickBugRoot.Parent then
-			if stickBugRoot.Position.Y < groundY - 1.5 then
-				isBurrowed = true
-				burrowPos = stickBugRoot.Position
-			end
+		if not isFocusingTotem and pollenBar and pollenBar.Parent then
+			isBurrowed = true
+			burrowPos = pollenBar.Position
 		end
 
-		-- Build ground-projected avoid zones (Stick Bug when above ground + Totems + Nymphs + red AoE warning rings)
+		-- Build ground-projected avoid zones (Stick Bug when above ground + Totems + Nymphs + red AoE rings + Spinners)
 		local avoidZones = {}
 		local avoidMap = {}
-		if stickBugRoot and stickBugRoot.Parent and not isBurrowed then
+		if stickBugRoot and stickBugRoot.Parent and stickBugRoot.Position.Y < 500 and not isBurrowed then
 			local flatSB = Vector3.new(stickBugRoot.Position.X, rootPos.Y, stickBugRoot.Position.Z)
 			table.insert(avoidZones, { Pos = flatSB, Radius = STICK_BUG_AVOID_RADIUS })
 			avoidMap[flatSB] = STICK_BUG_AVOID_RADIUS
 		end
 		collectRedHazardZones(rootPos, fieldPos, avoidZones, avoidMap)
+		-- Jump over Stick Bug's spinning laser bars (workspace.Particles.Spinner) if one sweeps close
+		local particlesFolder = workspace:FindFirstChild("Particles")
+		if particlesFolder then
+			for _, obj in ipairs(particlesFolder:GetChildren()) do
+				if obj.Name == "Spinner" and obj:IsA("Model") then
+					local bar = obj:FindFirstChild("Part")
+					if bar and bar:IsA("BasePart") then
+						local localOffset = bar.CFrame:PointToObjectSpace(rootPos)
+						local halfLen = bar.Size.Z * 0.5 + 2
+						if math.abs(localOffset.Z) <= halfLen and math.abs(localOffset.X) <= 5.5 and math.abs(rootPos.Y - bar.Position.Y) <= 5 then
+							if hum.FloorMaterial ~= Enum.Material.Air then
+								hum.Jump = true
+							end
+						end
+					end
+				end
+			end
+		end
 		for _, t in ipairs(totems) do
 			if t.Root and t.Root.Parent then
 				local tPos = t.Root.Position
@@ -986,7 +1030,7 @@ tasks.Add("stick_bug", function()
 				or next(fieldBucket.ItemToken) ~= nil
 				or next(fieldBucket.TreatToken) ~= nil
 			)
-		local hasStickLoot = configState.stick_bug_loot and not stickBugRoot and not isFocusingTotem and fieldHasDrops
+		local hasStickLoot = configState.stick_bug_loot and not stickBugRoot and not isBurrowed and not isFocusingTotem and fieldHasDrops
 		local hasKillBurstLoot = os.clock() < lootBurstUntil and fieldHasDrops
 
 		if hasStickLoot or hasKillBurstLoot then
@@ -1027,7 +1071,7 @@ tasks.Add("stick_bug", function()
 		local farmRange = 22
 		if isBurrowed and burrowPos then
 			farmOrigin = clampToField(Vector3.new(burrowPos.X, rootPos.Y, burrowPos.Z), fieldPos, fieldSize, 2)
-			farmRange = 14
+			farmRange = 10
 		elseif focusPos then
 			farmOrigin = pickSafePoint(focusPos, avoidZones, rootPos, fieldPos, fieldSize)
 		else
