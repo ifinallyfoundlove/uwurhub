@@ -159,6 +159,8 @@ local function getShoots()
 			Pos = pos,
 			TopY = topY,
 			Radius = radius,
+			ShootID = tonumber(model:GetAttribute("ShootID")) or 0,
+			Column = tonumber(model:GetAttribute("Column")) or 0,
 			Solid = model:GetAttribute("Solid") == true,
 			Locked = model:GetAttribute("Locked") == true,
 			Need = tonumber(model:GetAttribute("Need")) or 0,
@@ -173,30 +175,38 @@ local function getShoots()
 		end
 	end
 
+	-- Sort strictly by ascending height (Tier 1 -> Tier 2 -> ... -> Top Tier)
 	table.sort(solid, function(a, b)
-		return a.TopY < b.TopY
+		if math.abs(a.TopY - b.TopY) > 0.5 then
+			return a.TopY < b.TopY
+		end
+		return a.ShootID < b.ShootID
 	end)
+
+	for i, s in ipairs(solid) do
+		s.Tier = i
+	end
 
 	return ungrown, solid
 end
 
 local function findStandingShoot(rootPos, hum, solidShoots)
 	if not hum or hum.FloorMaterial == Enum.Material.Air then
-		return nil
+		return nil, nil
 	end
 	local state = hum:GetState()
 	if state == Enum.HumanoidStateType.Jumping or state == Enum.HumanoidStateType.Freefall then
-		return nil
+		return nil, nil
 	end
-	for _, s in ipairs(solidShoots) do
+	for idx, s in ipairs(solidShoots) do
 		local dx = rootPos.X - s.Pos.X
 		local dz = rootPos.Z - s.Pos.Z
 		local r = s.Radius + 1.5
 		if dx * dx + dz * dz <= r * r and rootPos.Y > s.TopY + 0.5 and rootPos.Y < s.TopY + 7.5 then
-			return s
+			return s, idx
 		end
 	end
-	return nil
+	return nil, nil
 end
 
 local function isAborted()
@@ -278,57 +288,61 @@ local function climbToToken(solidShoots, tokenPos)
 		return false
 	end
 
-	local currentShoot = findStandingShoot(root.Position, hum, solidShoots)
+	local currentShoot, currentIdx = findStandingShoot(root.Position, hum, solidShoots)
 	local springReach = math.max(24, (anomalyState.SpringHeight or 40) - 3)
+	local console = sessionState.Console
 
-	if currentShoot then
-		-- Check if we can spring-jump directly to the floating token
+	if currentShoot and currentIdx then
 		local tdx = tokenPos.X - root.Position.X
 		local tdz = tokenPos.Z - root.Position.Z
 		local tHoriz = math.sqrt(tdx * tdx + tdz * tdz)
 
-		if tokenPos.Y <= currentShoot.TopY + springReach and tHoriz <= 44 then
+		-- Only jump straight for the token from the top tier (or second-to-top if token is right above/next to us)
+		local isTopTier = currentIdx >= #solidShoots
+		local tokenCloseAtTop = currentIdx >= #solidShoots - 1
+			and tokenPos.Y <= currentShoot.TopY + springReach
+			and tHoriz <= 22
+
+		if isTopTier or tokenCloseAtTop then
+			if console then
+				console.Status(true, `Bamboo Anomaly: Tier {currentIdx}/{#solidShoots} -> Token`)
+			end
 			triggerSpringJump(hum, root)
-			steerAirTo(tokenPos, 1.0, 2.6)
+			steerAirTo(tokenPos, 0.8, 2.8)
 			return true
 		end
 
-		-- Otherwise pick the highest/closest next solid shoot reachable by spring jump
-		local bestNext
-		local bestScore = -math.huge
-		for _, s in ipairs(solidShoots) do
-			if s == currentShoot then
-				continue
-			end
-			if s.TopY <= currentShoot.TopY + 1.5 or s.TopY > currentShoot.TopY + springReach then
-				continue
-			end
-			local sdx = s.Pos.X - currentShoot.Pos.X
-			local sdz = s.Pos.Z - currentShoot.Pos.Z
-			local sDist = math.sqrt(sdx * sdx + sdz * sdz)
-			if sDist > 42 then
-				continue
-			end
-
-			local toTokDist = (Vector3.new(s.Pos.X, 0, s.Pos.Z) - Vector3.new(tokenPos.X, 0, tokenPos.Z)).Magnitude
-			local score = s.TopY * 2.5 - toTokDist * 0.5
-			if score > bestScore then
-				bestScore = score
-				bestNext = s
+		-- Strictly climb tier-by-tier: pick the very next tier shoot immediately above currentShoot (never skip tiers!)
+		local nextShoot
+		for i = currentIdx + 1, #solidShoots do
+			local cand = solidShoots[i]
+			if cand.TopY > currentShoot.TopY + 1.0 then
+				nextShoot = cand
+				break
 			end
 		end
+		if not nextShoot then
+			nextShoot = solidShoots[currentIdx + 1]
+		end
 
-		if bestNext then
+		if nextShoot then
+			if console then
+				console.Status(true, `Bamboo Anomaly: Tier {currentIdx} -> Tier {nextShoot.Tier}/{#solidShoots}`)
+			end
 			triggerSpringJump(hum, root)
-			steerAirTo(bestNext.Pos, math.max(1.2, bestNext.Radius * 0.45), 2.6)
+			steerAirTo(nextShoot.Pos, math.max(0.9, nextShoot.Radius * 0.35), 2.8)
 			return true
 		end
 	end
 
-	-- On the ground (or stuck): walk near the lowest reachable solid shoot and jump onto it
+	-- On the ground: walk near Tier 1 (lowest solid shoot) and jump onto it
 	local firstShoot = solidShoots[1]
 	if not firstShoot then
 		return false
+	end
+
+	if console then
+		console.Status(true, `Bamboo Anomaly: Climbing onto Tier 1/{#solidShoots}`)
 	end
 
 	-- Walk to jump-off point just outside the shoot radius
@@ -386,10 +400,7 @@ tasks.Add("bamboo_anomaly", function()
 		local ungrown, solid = getShoots()
 		local tokenPos = getTokenPosition()
 
-		if isTokenUnlocked() and #solid > 0 and tokenPos then
-			if console then
-				console.Status(true, "Bamboo Anomaly: Climbing shoots for token")
-			end
+		if (isTokenUnlocked() or #ungrown == 0) and #solid > 0 and tokenPos then
 			climbToToken(solid, tokenPos)
 			preRender:Wait()
 		else
