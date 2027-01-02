@@ -14,6 +14,7 @@ return {
 		"boosters",
 		"mondo",
 		"vicious",
+		"stick_bug",
 		"bamboo_anomaly",
 		"sunflower_anomaly",
 		"rose_anomaly",

@@ -96,6 +96,18 @@ return ui.Tab("Combat", "rbxassetid://10734975692", {
 		ui.Switch("Auto Oil", "crab_oil", false, { Indent = true }),
 	}),
 
+	ui.Folder("Stick Bug", {
+		ui.Switch("Auto Kill Stick Bug", "stick_bug", false),
+		ui.Switch("Collect Loot", "stick_bug_loot", true, { Indent = true, ShowIf = { Id = "stick_bug" } }),
+		ui.Switch("Kill Defense Totems", "stick_bug_totems", true, { Indent = true, ShowIf = { Id = "stick_bug" } }),
+		ui.Switch("Kill Stick Nymphs", "stick_bug_nymphs", true, { Indent = true, ShowIf = { Id = "stick_bug" } }),
+		ui.Switch("Auto Start Free Challenge", "stick_bug_spawn", false, {
+			Indent = true,
+			ShowIf = { Id = "stick_bug" },
+			Tooltip = "Talks to Stick Bug NPC when free entry cooldown (36h) is ready",
+		}),
+	}, { Right = true }),
+
 	ui.Folder("Mondo Chick", {
 		ui.Switch("Auto Kill Mondo Chick", "mondo", false),
 		ui.Switch("Collect Mondo Chick Loot", "mondo_loot", false, { Indent = true, ShowIf = { Id = "mondo" } }),

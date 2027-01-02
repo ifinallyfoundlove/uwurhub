@@ -2136,6 +2136,14 @@
     "summary": "Automates the Rose Field Bramble Anomaly: prioritizes Writhing/Tenacious/nearly-broken brambles, dodges thorn pulses and glowing AoE, and collects loot."
   },
   {
+    "id": "stickBugTask",
+    "name": "StickBugTask",
+    "path": "src/game/StickBugTask.luau",
+    "category": "game",
+    "lines": 415,
+    "summary": "Automates Stick Bug Challenge: field hopping via StickBugEvent/GUI, Defense Totem priority, Stick Nymph & Stick Bug dodging, Stingers/Star Saw, looting, and optional free start."
+  },
+  {
     "id": "dJ",
     "name": "ModuleBootstrap",
     "path": "src/misc/ModuleBootstrap.luau",
