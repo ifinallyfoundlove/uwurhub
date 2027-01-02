@@ -111,6 +111,11 @@ return ui.Tab("Combat", "rbxassetid://10734975692", {
 			ShowIf = { Id = "stick_bug" },
 			Tooltip = "Talks to Stick Bug NPC when free entry cooldown (36h) is ready",
 		}),
+		ui.Switch("Auto Start With Tickets (50)", "stick_bug_tickets", false, {
+			Indent = true,
+			ShowIf = { Id = "stick_bug" },
+			Tooltip = "Spends 50 Tickets at Stick Bug NPC when free entry is on cooldown",
+		}),
 	}, { Right = true }),
 
 	ui.Folder("Mondo Chick", {

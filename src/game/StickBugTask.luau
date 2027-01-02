@@ -22,6 +22,16 @@ local autoMaterials = Modules.AutoMaterials()
 local STICK_BUG_AVOID_RADIUS = 14
 local NYMPH_AVOID_RADIUS = 11.5
 local FREE_ENTRY_COOLDOWN = 129600 -- 36 hours (from StickBugInit)
+local TICKET_ENTRY_COST = 50
+
+local okOsTime, osTimeModule = pcall(function()
+	return require(replicatedStorage.OsTime)
+end)
+local getGameOsTime = if okOsTime and type(osTimeModule) == "function"
+	then osTimeModule
+	else function()
+		return workspace:GetServerTimeNow()
+	end
 
 local challengeState = {
 	Active = false,
@@ -31,7 +41,8 @@ local challengeState = {
 	EndClock = 0,
 }
 
-local lastFreeSpawnAttempt = 0
+local lastSpawnAttempt = 0
+local lastSkipReason = nil
 
 -- Listen directly to StickBugEvent for live challenge status and target field hops
 task.spawn(function()
@@ -189,92 +200,196 @@ local function getActiveTargetField()
 	return false, nil
 end
 
-local function isFreeChallengeReady()
-	if not configState.stick_bug_spawn then
-		return false
+local function logSkipOnce(reason)
+	if lastSkipReason == reason then
+		return
 	end
-	if os.clock() - lastFreeSpawnAttempt < 120 then
-		return false
+	lastSkipReason = reason
+	local console = sessionState.Console
+	if console then
+		console.Log("Stick Bug:", reason)
+	end
+end
+
+local function getAvailableStartMode()
+	if not configState.stick_bug_spawn and not configState.stick_bug_tickets then
+		return nil, nil
+	end
+	if os.clock() - lastSpawnAttempt < 30 then
+		return nil, nil
 	end
 
 	local cache = gameBridge.Cache()
 	if type(cache) ~= "table" then
-		return false
+		return nil, nil
 	end
 
-	if not gameBridge.StatTools.HasFlag(cache, "StickBugTranslated") then
-		return false
-	end
-
-	local sysTimes = cache.SystemTimes
-	local lastFree = if type(sysTimes) == "table" then tonumber(sysTimes.StickBugFreeEntry) else nil
-	if lastFree and workspace:GetServerTimeNow() - lastFree < FREE_ENTRY_COOLDOWN then
-		return false
+	local okFlag, hasTranslator = pcall(gameBridge.StatTools.HasFlag, cache, "StickBugTranslated")
+	if not okFlag or not hasTranslator then
+		logSkipOnce("Translator not given to Stick Bug NPC yet")
+		return nil, nil
 	end
 
 	local npcs = workspace:FindFirstChild("NPCs")
 	local sbNpc = if npcs then npcs:FindFirstChild("Stick Bug") else nil
 	if not sbNpc then
-		return false
+		logSkipOnce("Stick Bug NPC not found")
+		return nil, nil
 	end
 	local avail = sbNpc:FindFirstChild("Available")
 	if avail and avail:IsA("BoolValue") and not avail.Value then
-		return false
+		logSkipOnce("Stick Bug NPC is currently unavailable (challenge in progress or cooldown)")
+		return nil, nil
 	end
 
-	return true, sbNpc
+	local okCd, lastFreeRaw = pcall(gameBridge.StatTools.GetLastCooldownTime, cache, "StickBugFreeEntry")
+	local lastFree = if okCd then (tonumber(lastFreeRaw) or 0) else 0
+	local nowTime = getGameOsTime()
+	local freeReady = (nowTime - lastFree) >= FREE_ENTRY_COOLDOWN
+
+	if configState.stick_bug_spawn and freeReady then
+		lastSkipReason = nil
+		return "free", sbNpc
+	end
+
+	if configState.stick_bug_tickets then
+		local eggs = cache.Eggs
+		local tickets = if type(eggs) == "table" then (tonumber(eggs.Ticket) or 0) else 0
+		if tickets >= TICKET_ENTRY_COST then
+			lastSkipReason = nil
+			return "tickets", sbNpc
+		end
+		logSkipOnce(`Not enough Tickets ({tickets}/{TICKET_ENTRY_COST}) to start Stick Bug`)
+		return nil, nil
+	end
+
+	if configState.stick_bug_spawn and not freeReady then
+		local rem = math.max(0, math.floor(FREE_ENTRY_COOLDOWN - (nowTime - lastFree)))
+		local hrs = math.floor(rem / 3600)
+		local mins = math.floor((rem % 3600) / 60)
+		logSkipOnce(`Free entry on cooldown ({hrs}h {mins}m left) and Tickets start is off`)
+	end
+
+	return nil, nil
 end
 
-local function tryStartFreeChallenge(sbNpc)
-	lastFreeSpawnAttempt = os.clock()
+local function clickGuiButton(button, controller, async)
+	if not button or not controller then
+		return
+	end
+	for _, conn in ipairs(getconnections(button.MouseButton1Click)) do
+		local fn = conn.Function
+		if fn then
+			if async then
+				task.spawn(pcall, gameBridge.SecureCall, fn, controller)
+			else
+				pcall(gameBridge.SecureCall, fn, controller)
+			end
+		end
+	end
+end
+
+local function tryStartChallenge(mode, sbNpc)
+	lastSpawnAttempt = os.clock()
 	local platform = sbNpc:FindFirstChild("Platform")
 	if not platform or not platform:IsA("BasePart") then
 		return false
 	end
 
 	local console = sessionState.Console
+	local label = if mode == "tickets" then "50 Tickets challenge" else "free challenge"
 	if console then
-		console.Log("Stick Bug: Moving to Stick Bug NPC to start free challenge")
-		console.Status(true, "Stick Bug: Starting free challenge")
+		console.Log(`Stick Bug: Moving to Stick Bug NPC to start {label}`)
+		console.Status(true, `Stick Bug: Starting {label}`)
 	end
 
-	if not movement.Move(platform.Position + Vector3.new(0, 0, 4), "Stick Bug") then
+	if not movement.Move(platform.Position, "Stick Bug") then
+		if console then
+			console.Warn("Stick Bug: Failed to reach Stick Bug NPC platform")
+		end
 		return false
 	end
 	if isAborted() then
 		return false
 	end
 
-	pcall(function()
-		gameBridge.Button("NPCs", false, "Stick Bug")
-	end)
+	pcall(gameBridge.Button, "NPCs", nil, localPlayer, sbNpc)
 
 	local pgui = localPlayer:FindFirstChildOfClass("PlayerGui")
 	local screen = if pgui then pgui:FindFirstChild("ScreenGui") else nil
 	local npcGui = if screen then screen:FindFirstChild("NPC") else nil
 	local optionFrame = if npcGui then npcGui:FindFirstChild("OptionFrame") else nil
-	local npcController = pgui and pgui:FindFirstChild("Camera") and pgui.Camera:FindFirstChild("Controllers") and pgui.Camera.Controllers:FindFirstChild("NPC")
+	local questionBox = if screen then screen:FindFirstChild("QuestionBox") else nil
+	local npcController = pgui
+		and pgui:FindFirstChild("Camera")
+		and pgui.Camera:FindFirstChild("Controllers")
+		and pgui.Camera.Controllers:FindFirstChild("NPC")
 
-	local waitOpen = os.clock() + 3
+	local waitOpen = os.clock() + 4
 	while npcGui and not npcGui.Visible and os.clock() < waitOpen and not isAborted() do
 		task.wait(0.1)
 	end
 
-	local deadline = os.clock() + 12
-	while npcGui and npcGui.Visible and os.clock() < deadline and not isAborted() do
+	if not npcGui or not npcGui.Visible then
+		if console then
+			console.Warn("Stick Bug: NPC dialog did not open")
+		end
+		return false
+	end
+
+	local lastOptionClick = 0
+	local optionWaitDone = false
+	local deadline = os.clock() + 15
+	while npcGui.Visible and os.clock() < deadline and not isAborted() do
+		-- Handle SafeSelectionText confirmation ("Pay 50 Tickets?")
+		if questionBox and questionBox.Visible then
+			local box = questionBox:FindFirstChild("Box")
+			local yesBtn = if box then box:FindFirstChild("YesButton") else nil
+			if yesBtn then
+				clickGuiButton(yesBtn, npcController, false)
+			end
+			task.wait(0.25)
+			continue
+		end
+
 		if optionFrame and optionFrame.Visible then
+			-- NPC controller ignores option clicks within 0.2s of opening OptionFrame
+			if not optionWaitDone then
+				optionWaitDone = true
+				task.wait(0.25)
+				continue
+			end
+			if os.clock() - lastOptionClick < 0.7 then
+				task.wait(0.1)
+				continue
+			end
 			local picked = nil
+			local matchPaid = false
+			-- Always prefer free entry if visible and enabled
 			for _, child in ipairs(optionFrame:GetChildren()) do
 				if child:IsA("TextButton") and child.Visible then
 					local lower = string.lower(child.Text)
-					if string.find(lower, "free entry", 1, true) then
+					if configState.stick_bug_spawn and string.find(lower, "free entry", 1, true) and not string.find(lower, "(", 1, true) then
 						picked = child
 						break
 					end
 				end
 			end
+			-- Fallback to 50 Tickets if ticket start is enabled
+			if not picked and mode == "tickets" and configState.stick_bug_tickets then
+				for _, child in ipairs(optionFrame:GetChildren()) do
+					if child:IsA("TextButton") and child.Visible then
+						local lower = string.lower(child.Text)
+						if string.find(lower, "tickets", 1, true) and string.find(lower, "pay", 1, true) then
+							picked = child
+							matchPaid = true
+							break
+						end
+					end
+				end
+			end
+			-- Otherwise cancel cleanly
 			if not picked then
-				-- Cancel if free entry isn't available so we never spend tickets
 				for _, child in ipairs(optionFrame:GetChildren()) do
 					if child:IsA("TextButton") and child.Visible and string.find(string.lower(child.Text), "cancel", 1, true) then
 						picked = child
@@ -282,28 +397,24 @@ local function tryStartFreeChallenge(sbNpc)
 					end
 				end
 			end
+
 			if picked and npcController then
-				for _, conn in ipairs(getconnections(picked.MouseButton1Click)) do
-					if conn.Function then
-						pcall(gameBridge.SecureCall, conn.Function, npcController)
-					end
-				end
+				lastOptionClick = os.clock()
+				-- Paid option calls QuestionBox.Ask synchronously, so spawn it to avoid deadlocking
+				clickGuiButton(picked, npcController, matchPaid)
 			end
 			task.wait(0.25)
 		else
+			optionWaitDone = false
 			local overlay = npcGui:FindFirstChild("ButtonOverlay")
 			if overlay and npcController then
-				for _, conn in ipairs(getconnections(overlay.MouseButton1Click)) do
-					if conn.Function then
-						pcall(gameBridge.SecureCall, conn.Function, npcController)
-					end
-				end
+				clickGuiButton(overlay, npcController, false)
 			end
-			task.wait(0.15)
+			task.wait(0.2)
 		end
 	end
 
-	task.wait(0.5)
+	task.wait(0.6)
 	return (getActiveTargetField())
 end
 
@@ -391,9 +502,9 @@ tasks.Add("stick_bug", function()
 
 	local active = getActiveTargetField()
 	if not active then
-		local ready, sbNpc = isFreeChallengeReady()
-		if ready and sbNpc then
-			active = tryStartFreeChallenge(sbNpc)
+		local startMode, sbNpc = getAvailableStartMode()
+		if startMode and sbNpc then
+			active = tryStartChallenge(startMode, sbNpc)
 		end
 	end
 
@@ -544,10 +655,16 @@ tasks.Add("stick_bug", function()
 end)
 
 local function syncStickBug(enabled)
-	tasks.Cancel("stick_bug", enabled == true, sessionState.Task1, "Cancelled", true)
+	if enabled then
+		lastSpawnAttempt = 0
+		lastSkipReason = nil
+	end
+	tasks.Cancel("stick_bug", configState.stick_bug == true, sessionState.Task1, "Cancelled", true)
 end
 
 syncStickBug(configState.stick_bug)
 config.OnChange("stick_bug", syncStickBug)
+config.OnChange("stick_bug_spawn", syncStickBug)
+config.OnChange("stick_bug_tickets", syncStickBug)
 
 return nil
