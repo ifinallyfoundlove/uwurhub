@@ -35,6 +35,10 @@ local getGameOsTime = if okOsTime and type(osTimeModule) == "function"
 		return workspace:GetServerTimeNow()
 	end
 
+local okStatTools, rawStatTools = pcall(function()
+	return require(replicatedStorage.StatTools)
+end)
+
 local challengeState = {
 	Active = false,
 	TargetField = nil,
@@ -230,8 +234,15 @@ local function getAvailableStartMode()
 		return nil, nil
 	end
 
-	local okFlag, hasTranslator = pcall(gameBridge.StatTools.HasFlag, cache, "StickBugTranslated")
-	if not okFlag or not hasTranslator then
+	local hasTranslator = false
+	if okStatTools and type(rawStatTools) == "table" and type(rawStatTools.HasFlag) == "function" then
+		local okFlag, res = pcall(rawStatTools.HasFlag, cache, "StickBugTranslated")
+		hasTranslator = okFlag and res == true
+	else
+		local flags = cache.Flags
+		hasTranslator = type(flags) == "table" and flags.StickBugTranslated ~= nil
+	end
+	if not hasTranslator then
 		logSkipOnce("Translator not given to Stick Bug NPC yet")
 		return nil, nil
 	end
@@ -248,8 +259,11 @@ local function getAvailableStartMode()
 		return nil, nil
 	end
 
-	local okCd, lastFreeRaw = pcall(gameBridge.StatTools.GetLastCooldownTime, cache, "StickBugFreeEntry")
-	local lastFree = if okCd then (tonumber(lastFreeRaw) or 0) else 0
+	local lastFree = 0
+	if okStatTools and type(rawStatTools) == "table" and type(rawStatTools.GetLastCooldownTime) == "function" then
+		local okCd, lastFreeRaw = pcall(rawStatTools.GetLastCooldownTime, cache, "StickBugFreeEntry")
+		lastFree = if okCd then (tonumber(lastFreeRaw) or 0) else 0
+	end
 	local nowTime = getGameOsTime()
 	local freeReady = (nowTime - lastFree) >= FREE_ENTRY_COOLDOWN
 

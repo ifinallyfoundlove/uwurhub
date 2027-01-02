@@ -199,7 +199,12 @@ return function(defaultTitle)
 					return
 				end
 
-				task.spawn(chunk)
+				task.spawn(function()
+					if setthreadidentity then
+						pcall(setthreadidentity, 8)
+					end
+					chunk()
+				end)
 			end)
 		end)
 

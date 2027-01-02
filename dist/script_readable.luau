@@ -13691,12 +13691,12 @@ do
 		local warnColor = Color3.fromRGB(255, 230, 30)
 		local errorColor = Color3.fromRGB(255, 0, 0)
 		local tableColor = Color3.fromRGB(200, 200, 255)
-		local baseIdentity = if getthreadidentity then getthreadidentity() else nil
+		local baseIdentity = math.max(8, if getthreadidentity then getthreadidentity() else 8)
 
 		local function ensureHighIdentity()
-			if baseIdentity and setthreadidentity and getthreadidentity then
+			if setthreadidentity and getthreadidentity then
 				if getthreadidentity() < baseIdentity then
-					setthreadidentity(baseIdentity)
+					pcall(setthreadidentity, baseIdentity)
 				end
 			end
 		end
@@ -13769,20 +13769,22 @@ do
 
 			local function clearLogs()
 				ensureHighIdentity()
-				for _, label in activeLabels do
-					label.Parent = nil
-					table.insert(labelPool, label)
-				end
-				table.clear(activeLabels)
+				pcall(function()
+					for _, label in activeLabels do
+						label.Parent = nil
+						table.insert(labelPool, label)
+					end
+					table.clear(activeLabels)
 
-				if statusLabel then
-					statusLabel.Parent = nil
-					table.insert(labelPool, statusLabel)
-					statusLabel = nil
+					if statusLabel then
+						statusLabel.Parent = nil
+						table.insert(labelPool, statusLabel)
+						statusLabel = nil
 
-					lastStatusText = nil
-					shouldArchiveStatus = false
-				end
+						lastStatusText = nil
+						shouldArchiveStatus = false
+					end
+				end)
 			end
 
 			local function copyLogs()
@@ -13812,32 +13814,34 @@ do
 
 			local function appendLines(lines, textColor)
 				ensureHighIdentity()
-				local autoScroll = shouldAutoScroll()
-				local nextOrder = if #activeLabels == 0 then 1 else activeLabels[#activeLabels].LayoutOrder + 1
+				pcall(function()
+					local autoScroll = shouldAutoScroll()
+					local nextOrder = if #activeLabels == 0 then 1 else activeLabels[#activeLabels].LayoutOrder + 1
 
-				for _, lineText in lines do
-					local recycled = if #activeLabels == maxLogs then table.remove(activeLabels, 1) else nil
-					local label = recycled or acquireLabel()
+					for _, lineText in lines do
+						local recycled = if #activeLabels == maxLogs then table.remove(activeLabels, 1) else nil
+						local label = recycled or acquireLabel()
 
-					label.LayoutOrder = nextOrder
-					nextOrder += 1
+						label.LayoutOrder = nextOrder
+						nextOrder += 1
 
-					label.TextColor3 = textColor
-					label.Text = lineText
+						label.TextColor3 = textColor
+						label.Text = lineText
 
-					if not recycled then
-						label.Parent = scrollBox
+						if not recycled then
+							label.Parent = scrollBox
+						end
+						table.insert(activeLabels, label)
 					end
-					table.insert(activeLabels, label)
-				end
 
-				if statusLabel then
-					statusLabel.LayoutOrder = nextOrder
-				end
+					if statusLabel then
+						statusLabel.LayoutOrder = nextOrder
+					end
 
-				if autoScroll then
-					scrollToBottom()
-				end
+					if autoScroll then
+						scrollToBottom()
+					end
+				end)
 			end
 
 			local function logFormatted(level, textColor, ...)
@@ -13891,25 +13895,27 @@ do
 					logFormatted("Info", infoColor, lastStatusText)
 				end
 
-				local label = statusLabel or acquireLabel()
-				if not statusLabel then
-					label.LayoutOrder = if #activeLabels == 0 then 1 else activeLabels[#activeLabels].LayoutOrder + 1
-					label.TextColor3 = infoColor
-					statusLabel = label
-				end
-
-				label.Text = statusText
-				shouldArchiveStatus = not ephemeral
-				lastStatusText = statusText
-
-				if not label.Parent then
-					local autoScroll = shouldAutoScroll()
-					label.Parent = scrollBox
-
-					if autoScroll then
-						scrollToBottom()
+				pcall(function()
+					local label = statusLabel or acquireLabel()
+					if not statusLabel then
+						label.LayoutOrder = if #activeLabels == 0 then 1 else activeLabels[#activeLabels].LayoutOrder + 1
+						label.TextColor3 = infoColor
+						statusLabel = label
 					end
-				end
+
+					label.Text = statusText
+					shouldArchiveStatus = not ephemeral
+					lastStatusText = statusText
+
+					if not label.Parent then
+						local autoScroll = shouldAutoScroll()
+						label.Parent = scrollBox
+
+						if autoScroll then
+							scrollToBottom()
+						end
+					end
+				end)
 			end
 
 			return {
@@ -15903,7 +15909,12 @@ do
 							return
 						end
 
-						task.spawn(chunk)
+						task.spawn(function()
+							if setthreadidentity then
+								pcall(setthreadidentity, 8)
+							end
+							chunk()
+						end)
 					end)
 				end)
 
@@ -68624,6 +68635,10 @@ do
 				return workspace:GetServerTimeNow()
 			end
 
+		local okStatTools, rawStatTools = pcall(function()
+			return require(replicatedStorage.StatTools)
+		end)
+
 		local challengeState = {
 			Active = false,
 			TargetField = nil,
@@ -68819,8 +68834,15 @@ do
 				return nil, nil
 			end
 
-			local okFlag, hasTranslator = pcall(gameBridge.StatTools.HasFlag, cache, "StickBugTranslated")
-			if not okFlag or not hasTranslator then
+			local hasTranslator = false
+			if okStatTools and type(rawStatTools) == "table" and type(rawStatTools.HasFlag) == "function" then
+				local okFlag, res = pcall(rawStatTools.HasFlag, cache, "StickBugTranslated")
+				hasTranslator = okFlag and res == true
+			else
+				local flags = cache.Flags
+				hasTranslator = type(flags) == "table" and flags.StickBugTranslated ~= nil
+			end
+			if not hasTranslator then
 				logSkipOnce("Translator not given to Stick Bug NPC yet")
 				return nil, nil
 			end
@@ -68837,8 +68859,11 @@ do
 				return nil, nil
 			end
 
-			local okCd, lastFreeRaw = pcall(gameBridge.StatTools.GetLastCooldownTime, cache, "StickBugFreeEntry")
-			local lastFree = if okCd then (tonumber(lastFreeRaw) or 0) else 0
+			local lastFree = 0
+			if okStatTools and type(rawStatTools) == "table" and type(rawStatTools.GetLastCooldownTime) == "function" then
+				local okCd, lastFreeRaw = pcall(rawStatTools.GetLastCooldownTime, cache, "StickBugFreeEntry")
+				lastFree = if okCd then (tonumber(lastFreeRaw) or 0) else 0
+			end
 			local nowTime = getGameOsTime()
 			local freeReady = (nowTime - lastFree) >= FREE_ENTRY_COOLDOWN
 
