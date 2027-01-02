@@ -163,6 +163,7 @@ return ui.Tab("Toys", "rbxassetid://10747361919", {
 			ui.Switch("Auto Unlock Hive Combos", "hive_combos", false, {
 				Tooltip = "Walks to your hive and unlocks undiscovered Hive Combos around the chosen anchor cell",
 			}),
+			ui.Label("Rolling for: Idle", "hive_combos_status"),
 			ui.Button("Choose Place (5x10 Hive Grid)", "hive_combos_grid_open"),
 			ui.Slider("Anchor Column (X)", "hive_combos_col", 1, 5, 1),
 			ui.Slider("Anchor Row (Y)", "hive_combos_row", 1, 10, 1),

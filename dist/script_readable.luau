@@ -12451,6 +12451,7 @@ do
 					ui.Switch("Auto Unlock Hive Combos", "hive_combos", false, {
 						Tooltip = "Walks to your hive and unlocks undiscovered Hive Combos around the chosen anchor cell",
 					}),
+					ui.Label("Rolling for: Idle", "hive_combos_status"),
 					ui.Button("Choose Place (5x10 Hive Grid)", "hive_combos_grid_open"),
 					ui.Slider("Anchor Column (X)", "hive_combos_col", 1, 5, 1),
 					ui.Slider("Anchor Row (Y)", "hive_combos_row", 1, 10, 1),
@@ -66261,6 +66262,13 @@ do
 
 		local isRunning = false
 
+		local function setStatusLabel(text)
+			local updateFn = config.GetUpdateEvent("hive_combos_status")
+			if updateFn then
+				updateFn(text)
+			end
+		end
+
 		local function getClientStatCache()
 			local ok, mod = pcall(function()
 				return require(replicatedStorage.ClientStatCache)
@@ -66526,6 +66534,7 @@ do
 			end
 
 			if not ensureNearHive(requireAutofarm) then
+				setStatusLabel("Rolling for: Idle")
 				isRunning = false
 				if not requireAutofarm then
 					config.Set("hive_combos", false)
@@ -66569,6 +66578,7 @@ do
 				end
 
 				local combo = chosenPlan.Combo
+				setStatusLabel(`Rolling for: {combo.Name}`)
 				if console then
 					console.Log(`Hive Combos: Working on "{combo.Name}" ({#chosenPlan.Swaps} swaps, {#chosenPlan.Rolls} rolls)`)
 					console.Status(true, `Hive Combos: {combo.Name}`)
@@ -66582,6 +66592,7 @@ do
 						swapFailed = true
 						break
 					end
+					setStatusLabel(`Rolling for: {combo.Name} (Swapping {s.Bee} Bee)`)
 					local okSwap, reason = swapSlots(statCache, s.FromCol, s.FromRow, s.ToCol, s.ToRow)
 					if okSwap then
 						table.insert(appliedSwaps, s)
@@ -66613,6 +66624,7 @@ do
 					end
 
 					local maxCap = if comboData.BeeRarity[r.TargetBee] == "Legendary" then 1500 else 400
+					setStatusLabel(`Rolling for: {combo.Name} ({r.TargetBee} Bee)`)
 					local okRoll, why = rollCellToBee(statCache, r.Col, r.Row, r.TargetBee, maxCap, requireAutofarm)
 					if not okRoll then
 						rollFailed = true
@@ -66638,6 +66650,7 @@ do
 
 				-- Step 4: Always restore swapped bees back to original slots
 				if #appliedSwaps > 0 then
+					setStatusLabel(`Rolling for: {combo.Name} (Restoring swaps)`)
 					restoreSwaps(statCache, appliedSwaps)
 				end
 
@@ -66660,11 +66673,13 @@ do
 					if isAborted(requireAutofarm) then
 						break
 					end
+					setStatusLabel(`Rolling for: Restoring {orig.Bee} Bee`)
 					rollCellToBee(statCache, orig.Col, orig.Row, orig.Bee, 1500, requireAutofarm)
 				end
 			end
 
 			restoreAutoJellySettings(statCache, savedAutoJelly)
+			setStatusLabel(if unlockedThisRun > 0 then `Rolling for: Idle (Unlocked {unlockedThisRun})` else "Rolling for: Idle")
 			isRunning = false
 
 			if sessionState.Notify then
