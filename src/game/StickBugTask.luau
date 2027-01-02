@@ -15,6 +15,8 @@ local preRender = runService.PreRender
 local gameBridge = Modules.GameBridge()
 local fields = Modules.Fields()
 local movement = Modules.MovementController()
+local movementLib = Modules.Movement()
+local redCannonTravel = Modules.RedCannonTravel()
 local farm = Modules.FarmRunner().Farm
 local lootHelper = Modules.LootHelper()
 local autoMaterials = Modules.AutoMaterials()
@@ -289,6 +291,61 @@ local function clickGuiButton(button, controller, async)
 	end
 end
 
+local function moveToStickBugNpc(platform)
+	local root = sessionState.Root
+	local hum = sessionState.Humanoid
+	if not root or not hum then
+		return false
+	end
+
+	local targetPos = platform.Position
+	local function isOnMushroom()
+		local r = sessionState.Root
+		if not r then
+			return false
+		end
+		local dx = r.Position.X - targetPos.X
+		local dz = r.Position.Z - targetPos.Z
+		return r.Position.Y >= targetPos.Y - 6 and (dx * dx + dz * dz) <= 35 * 35
+	end
+
+	-- NavNodes has no node on top of Stick Bug's giant mushroom (Y=46.4), so glide from Red Cannon
+	if not isOnMushroom() then
+		local redCannon = workspace.Toys:FindFirstChild("Red Cannon")
+		local rcPlatform = if redCannon then redCannon:FindFirstChild("Platform") else nil
+		if not rcPlatform or not rcPlatform:IsA("BasePart") then
+			return false
+		end
+
+		for attempt = 1, 2 do
+			if isAborted() then
+				return false
+			end
+			if not movement.Move(rcPlatform.Position, "Red Cannon") then
+				return false
+			end
+			if isAborted() then
+				return false
+			end
+			if redCannonTravel(targetPos, 0.55, 4.0) and isOnMushroom() then
+				break
+			end
+			task.wait(0.3)
+		end
+	end
+
+	if not isOnMushroom() then
+		return false
+	end
+
+	root = sessionState.Root
+	hum = sessionState.Humanoid
+	if not root or not hum then
+		return false
+	end
+	return movementLib.WalkTo(hum, root, targetPos, 7, false)
+end
+
 local function tryStartChallenge(mode, sbNpc)
 	lastSpawnAttempt = os.clock()
 	local platform = sbNpc:FindFirstChild("Platform")
@@ -303,7 +360,7 @@ local function tryStartChallenge(mode, sbNpc)
 		console.Status(true, `Stick Bug: Starting {label}`)
 	end
 
-	if not movement.Move(platform.Position, "Stick Bug") then
+	if not moveToStickBugNpc(platform) then
 		if console then
 			console.Warn("Stick Bug: Failed to reach Stick Bug NPC platform")
 		end
