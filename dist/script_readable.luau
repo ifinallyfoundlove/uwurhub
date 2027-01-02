@@ -13664,6 +13664,15 @@ do
 		local warnColor = Color3.fromRGB(255, 230, 30)
 		local errorColor = Color3.fromRGB(255, 0, 0)
 		local tableColor = Color3.fromRGB(200, 200, 255)
+		local baseIdentity = if getthreadidentity then getthreadidentity() else nil
+
+		local function ensureHighIdentity()
+			if baseIdentity and setthreadidentity and getthreadidentity then
+				if getthreadidentity() < baseIdentity then
+					setthreadidentity(baseIdentity)
+				end
+			end
+		end
 
 		local function joinArgs(...)
 			local argCount = select("#", ...)
@@ -13696,6 +13705,10 @@ do
 			local scrollScheduled = false
 
 			local function isAtBottom()
+				ensureHighIdentity()
+				if not scrollBox or not scrollBox.Parent then
+					return true
+				end
 				return scrollBox.CanvasPosition.Y >= scrollBox.AbsoluteCanvasSize.Y - scrollBox.AbsoluteWindowSize.Y - 1
 			end
 
@@ -13711,9 +13724,15 @@ do
 				scrollScheduled = true
 				RunService.Heartbeat:Once(function()
 					scrollScheduled = false
-					local targetY = math.max(0, listLayout.AbsoluteContentSize.Y - scrollBox.AbsoluteWindowSize.Y)
-					scrollBox.CanvasPosition = Vector2.new(scrollBox.CanvasPosition.X, targetY)
-					wasAtBottom = true
+					ensureHighIdentity()
+					if not scrollBox or not scrollBox.Parent or not listLayout or not listLayout.Parent then
+						return
+					end
+					pcall(function()
+						local targetY = math.max(0, listLayout.AbsoluteContentSize.Y - scrollBox.AbsoluteWindowSize.Y)
+						scrollBox.CanvasPosition = Vector2.new(scrollBox.CanvasPosition.X, targetY)
+						wasAtBottom = true
+					end)
 				end)
 			end
 
