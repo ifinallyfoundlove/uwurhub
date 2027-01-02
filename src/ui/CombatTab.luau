@@ -103,7 +103,9 @@ return ui.Tab("Combat", "rbxassetid://10734975692", {
 
 	ui.Folder("Stick Bug", {
 		ui.Switch("Auto Kill Stick Bug", "stick_bug", false),
-		ui.Switch("Collect Loot", "stick_bug_loot", true, { Indent = true, ShowIf = { Id = "stick_bug" } }),
+		ui.Switch("Collect Stick Bug Loot", "stick_bug_loot", true, { Indent = true, ShowIf = { Id = "stick_bug" } }),
+		ui.Switch("Collect Stick Nymph Loot", "stick_bug_nymph_loot", true, { Indent = true, ShowIf = { Id = "stick_bug" } }),
+		ui.Switch("Collect Defense Totem Loot", "stick_bug_totem_loot", true, { Indent = true, ShowIf = { Id = "stick_bug" } }),
 		ui.Switch("Kill Defense Totems", "stick_bug_totems", true, { Indent = true, ShowIf = { Id = "stick_bug" } }),
 		ui.Switch("Kill Stick Nymphs", "stick_bug_nymphs", true, { Indent = true, ShowIf = { Id = "stick_bug" } }),
 		ui.Switch("Auto Start Free Challenge", "stick_bug_spawn", false, {

@@ -11833,7 +11833,9 @@ do
 
 			ui.Folder("Stick Bug", {
 				ui.Switch("Auto Kill Stick Bug", "stick_bug", false),
-				ui.Switch("Collect Loot", "stick_bug_loot", true, { Indent = true, ShowIf = { Id = "stick_bug" } }),
+				ui.Switch("Collect Stick Bug Loot", "stick_bug_loot", true, { Indent = true, ShowIf = { Id = "stick_bug" } }),
+				ui.Switch("Collect Stick Nymph Loot", "stick_bug_nymph_loot", true, { Indent = true, ShowIf = { Id = "stick_bug" } }),
+				ui.Switch("Collect Defense Totem Loot", "stick_bug_totem_loot", true, { Indent = true, ShowIf = { Id = "stick_bug" } }),
 				ui.Switch("Kill Defense Totems", "stick_bug_totems", true, { Indent = true, ShowIf = { Id = "stick_bug" } }),
 				ui.Switch("Kill Stick Nymphs", "stick_bug_nymphs", true, { Indent = true, ShowIf = { Id = "stick_bug" } }),
 				ui.Switch("Auto Start Free Challenge", "stick_bug_spawn", false, {
@@ -69434,6 +69436,10 @@ do
 			local lastField = nil
 			local lastStickBugPos = nil
 			local lastStickBugField = nil
+			local wasFocusingTotem = false
+			local prevFieldNymphCount = 0
+			local lootBurstUntil = 0
+			local lootBurstLabel = nil
 
 			while not isAborted() do
 				local stillActive, targetField = getActiveTargetField()
@@ -69464,16 +69470,32 @@ do
 					continue
 				end
 
-				-- If Stick Bug hopped to a new field (just died on currentField), prioritize Token Link + Stick Bug loot first
-				if currentField and focusField ~= currentField and configState.stick_bug_loot then
-					if console then
-						console.Status(true, `Stick Bug: Looting {currentField}`)
+				-- Detect Defense Totem death or Stick Bug hop and loot according to the respective toggle
+				local isNowFocusingTotem = modeLabel == "Stick Bug: Destroying Defense Totem"
+				if currentField and focusField ~= currentField then
+					local shouldLootPrev = if wasFocusingTotem
+						then configState.stick_bug_totem_loot == true
+						else configState.stick_bug_loot == true
+					if shouldLootPrev then
+						local lootLabel = if wasFocusingTotem then "Totem loot" else "Stick Bug loot"
+						if console then
+							console.Status(true, `Stick Bug: Looting {lootLabel} ({currentField})`)
+						end
+						lootHelper(currentField, if wasFocusingTotem then 1.8 else 2.5, if wasFocusingTotem then 8 else 12, nil, { WaitTreats = true })
+						if isAborted() then
+							break
+						end
 					end
-					lootHelper(currentField, 2.5, 12, nil, { WaitTreats = true })
-					if isAborted() then
-						break
+					prevFieldNymphCount = 0
+					lootBurstUntil = 0
+				elseif wasFocusingTotem and not isNowFocusingTotem and currentField then
+					-- Totem in the same field was just destroyed
+					if configState.stick_bug_totem_loot then
+						lootBurstUntil = math.max(lootBurstUntil, os.clock() + 4.5)
+						lootBurstLabel = "Totem loot"
 					end
 				end
+				wasFocusingTotem = isNowFocusingTotem
 
 				if currentField ~= focusField then
 					fields.Set(focusField, false)
@@ -69547,8 +69569,12 @@ do
 						end
 					end
 				end
+				local currentFieldNymphs = 0
 				for _, n in ipairs(nymphs) do
 					if n.Root and n.Root.Parent then
+						if n.Field == focusField then
+							currentFieldNymphs += 1
+						end
 						local nPos = n.Root.Position
 						local dxN = nPos.X - rootPos.X
 						local dzN = nPos.Z - rootPos.Z
@@ -69568,6 +69594,11 @@ do
 						end
 					end
 				end
+				if currentFieldNymphs < prevFieldNymphCount and configState.stick_bug_nymph_loot then
+					lootBurstUntil = math.max(lootBurstUntil, os.clock() + 3.5)
+					lootBurstLabel = "Stick Nymph loot"
+				end
+				prevFieldNymphCount = currentFieldNymphs
 
 				triggerCombatMaterials()
 
@@ -69581,21 +69612,21 @@ do
 					continue
 				end
 
-				-- If Stick Bug just died/despawned in this field and dropped loot, immediately prioritize Token Link + loot tokens
+				-- Prioritize Token Link + loot tokens right after Stick Bug, Totem, or Stick Nymph kill
 				local fieldBucket = trackedItems.Field[focusField]
-				local hasStickLoot = configState.stick_bug_loot
-					and not stickBugRoot
-					and not isFocusingTotem
-					and fieldBucket
+				local fieldHasDrops = fieldBucket
 					and (
 						next(fieldBucket.Sticker) ~= nil
 						or next(fieldBucket.ItemToken) ~= nil
 						or next(fieldBucket.TreatToken) ~= nil
 					)
+				local hasStickLoot = configState.stick_bug_loot and not stickBugRoot and not isFocusingTotem and fieldHasDrops
+				local hasKillBurstLoot = os.clock() < lootBurstUntil and fieldHasDrops
 
-				if hasStickLoot then
+				if hasStickLoot or hasKillBurstLoot then
 					if console then
-						console.Status(true, `Stick Bug: Collecting drops at {focusField}`)
+						local label = if hasStickLoot then "Stick Bug drops" else (lootBurstLabel or "drops")
+						console.Status(true, `Stick Bug: Collecting {label} at {focusField}`)
 					end
 					local startFrame = sessionState.Frame
 					farm({
