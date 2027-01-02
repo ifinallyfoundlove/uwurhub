@@ -4,8 +4,11 @@ local config = Modules.ConfigManager()
 local configState = config.State
 local sessionState = Modules.SessionState()
 local context = sessionState.Context
-local heartbeat = Modules.Services().RunService.Heartbeat
-local preRender = Modules.Services().RunService.PreRender
+local services = Modules.Services()
+local heartbeat = services.RunService.Heartbeat
+local preRender = services.RunService.PreRender
+local lighting = services.Lighting
+local connections = Modules.ConnectionManager()
 local gameBridge = Modules.GameBridge()
 local movement = Modules.MovementController()
 local walk = Modules.Movement()
@@ -828,14 +831,205 @@ local function killViciousBee(data)
 	return "killed"
 end
 
-tasks.Add("vicious", function()
-	local vicious = items.Vicious
-	if not configState.vicious or not vicious then
-		updateBabyLovePrio("vicious", false)
-		if not vicious then
-			tasks.EnabledTasks.vicious = nil
+local VICIOUS_SPAWN_FIELDS = {
+	"Clover Field",
+	"Spider Field",
+	"Cactus Field",
+	"Rose Field",
+	"Mountain Top Field",
+	"Pepper Patch",
+}
+local nextViciousPatrolAt = 0
+local wasNightForVicious = false
+
+local function isNightTime()
+	local ct = lighting.ClockTime
+	return ct >= 18.5 or ct <= 6.0
+end
+
+local function isViciousSearchBlockedByDaily()
+	if not configState.vicious_daily or configState.vicious_ignore then
+		return false
+	end
+	local okCache, cache = pcall(gameBridge.Cache)
+	local last = if okCache and type(cache) == "table" and type(cache.SystemTimes) == "table"
+		then cache.SystemTimes.DailyVStingers
+		else nil
+	return last ~= nil and workspace:GetServerTimeNow() - last <= 24 * 3600
+end
+
+local function findWaitingThorn()
+	local particles = workspace:FindFirstChild("Particles")
+	local wts = if particles then particles:FindFirstChild("WTs") else nil
+	if not wts then
+		return nil, nil
+	end
+	for _, child in ipairs(wts:GetChildren()) do
+		if child:IsA("BasePart") and string.find(child.Name, "Thorn", 1, true) then
+			local fName = fields.Find(child.Position)
+			if fName and fields.List()[fName] and fieldSafetyCheck(fName) then
+				return child, fName
+			end
 		end
+	end
+	return nil, nil
+end
+
+local function wakeWaitingThorn(thornPart, fieldName)
+	local console = sessionState.Console
+	if console then
+		console.Log(`Vicious Bee: Found WaitingThorn in {fieldName} — waking up`)
+		console.Status(true, `Vicious Bee: Waking thorn in {fieldName}`)
+	end
+
+	local prevFieldName = sessionState.FarmingFieldName or sessionState.FieldName
+	fields.Set(fieldName, false)
+
+	if not movement.Move(thornPart.Position, fieldName) then
+		if prevFieldName and prevFieldName ~= fieldName then
+			fields.Set(prevFieldName, false)
+		end
+		return false
+	end
+
+	-- Walk directly onto the WaitingThorn to trigger Vicious Bee spawn (native MoveTo, zero Tween/WalkSpeed)
+	local deadline = os.clock() + 6.0
+	local lastMoveTo = 0
+	while os.clock() < deadline and not context.Cancelled and not isPlayerDead() and configState.autofarm and configState.vicious do
+		if items.Vicious then
+			break
+		end
+		if not thornPart.Parent then
+			break
+		end
+		local root = sessionState.Root
+		local hum = sessionState.Humanoid
+		if not root or not hum then
+			break
+		end
+		local tPos = thornPart.Position
+		local now = os.clock()
+		if now - lastMoveTo >= 0.25 then
+			hum:MoveTo(Vector3.new(tPos.X, root.Position.Y, tPos.Z))
+			lastMoveTo = now
+		end
+		preRender:Wait()
+	end
+
+	stopMoving()
+
+	-- Wait briefly for Vicious Bee monster to finish spawning
+	local spawnWait = os.clock() + 4.0
+	while not items.Vicious and os.clock() < spawnWait and not context.Cancelled and not isPlayerDead() do
+		task.wait(0.15)
+	end
+
+	if not items.Vicious and prevFieldName and prevFieldName ~= fieldName then
+		fields.Set(prevFieldName, false)
+	end
+	return items.Vicious ~= nil
+end
+
+local function searchAndWakeVicious()
+	if not configState.vicious_search or isViciousSearchBlockedByDaily() then
+		return false
+	end
+
+	local thorn, thornField = findWaitingThorn()
+	if thorn and thornField then
+		return wakeWaitingThorn(thorn, thornField)
+	end
+
+	local nightNow = isNightTime()
+	if not nightNow then
+		wasNightForVicious = false
+		return false
+	end
+	if not wasNightForVicious then
+		wasNightForVicious = true
+		nextViciousPatrolAt = 0
+	end
+
+	if os.clock() < nextViciousPatrolAt then
+		return false
+	end
+
+	local console = sessionState.Console
+	local prevFieldName = sessionState.FarmingFieldName or sessionState.FieldName
+	nextViciousPatrolAt = os.clock() + 90
+
+	for _, fName in ipairs(VICIOUS_SPAWN_FIELDS) do
+		if context.Cancelled or isPlayerDead() or not configState.autofarm or not configState.vicious or not configState.vicious_search then
+			break
+		end
+		if items.Vicious then
+			return true
+		end
+		if not fields.List()[fName] or not fieldSafetyCheck(fName) then
+			continue
+		end
+
+		local liveThorn, liveField = findWaitingThorn()
+		if liveThorn and liveField then
+			return wakeWaitingThorn(liveThorn, liveField)
+		end
+
+		if console then
+			console.Status(true, `Vicious Bee: Searching {fName}`)
+		end
+
+		fields.Set(fName, false)
+		local fPos = sessionState.FieldPosition
+		if fPos and movement.Move(fPos, fName) then
+			local checkEnd = os.clock() + 0.6
+			while os.clock() < checkEnd and not context.Cancelled and not isPlayerDead() do
+				if items.Vicious then
+					return true
+				end
+				local foundThorn, foundField = findWaitingThorn()
+				if foundThorn and foundField then
+					return wakeWaitingThorn(foundThorn, foundField)
+				end
+				task.wait(0.1)
+			end
+		end
+	end
+
+	if not items.Vicious and prevFieldName then
+		fields.Set(prevFieldName, false)
+	end
+	return items.Vicious ~= nil
+end
+
+local wtParticles = workspace:FindFirstChild("Particles")
+local wtFolder = if wtParticles then wtParticles:FindFirstChild("WTs") else nil
+if wtFolder then
+	connections.Add("vicious_wt_added", wtFolder.ChildAdded:Connect(function(child)
+		if configState.vicious and configState.vicious_search and string.find(child.Name, "Thorn", 1, true) then
+			tasks.Cancel("vicious", true, sessionState.Task1, "Cancelled", true)
+		end
+	end))
+end
+
+tasks.Add("vicious", function()
+	if not configState.vicious then
+		updateBabyLovePrio("vicious", false)
 		return true
+	end
+
+	local vicious = items.Vicious
+	if not vicious then
+		if configState.vicious_search then
+			searchAndWakeVicious()
+			vicious = items.Vicious
+		end
+		if not vicious then
+			updateBabyLovePrio("vicious", false)
+			if not configState.vicious_search then
+				tasks.EnabledTasks.vicious = nil
+			end
+			return true
+		end
 	end
 	local viciousInst = resolveMonsterInstance(vicious)
 	if not viciousInst or not isMobAlive(viciousInst) then
@@ -904,11 +1098,13 @@ local function syncVicious()
 		updateBabyLovePrio("vicious", false)
 	end
 	local hasVicious = resolveMonsterInstance(items.Vicious) ~= nil
-	tasks.Cancel("vicious", configState.vicious == true and hasVicious, sessionState.Task1, "Cancelled", true)
+	local shouldEnable = configState.vicious == true and (hasVicious or configState.vicious_search == true)
+	tasks.Cancel("vicious", shouldEnable, sessionState.Task1, "Cancelled", true)
 end
 
 syncVicious()
 config.OnChange("vicious", syncVicious)
+config.OnChange("vicious_search", syncVicious)
 config.OnChange("vicious_daily", syncVicious)
 config.OnChange("vicious_gifted", syncVicious)
 config.OnChange("vicious_ignore", syncVicious)

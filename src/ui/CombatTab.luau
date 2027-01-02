@@ -67,6 +67,11 @@ return ui.Tab("Combat", "rbxassetid://10734975692", {
 
 	ui.Folder("Vicious Bee", {
 		ui.Switch("Auto Kill Vicious Bee", "vicious", false),
+		ui.Switch("Search & Wake Vicious Bee", "vicious_search", true, {
+			Indent = true,
+			ShowIf = { Id = "vicious" },
+			Tooltip = "Finds WaitingThorn at night (and patrols Vicious fields) to wake Vicious Bee automatically",
+		}),
 		ui.Switch("Collect Loot", "vicious_loot", true, { Indent = true, ShowIf = { Id = "vicious" } }),
 		ui.Switch("Wait For Baby Love", "vicious_baby_love", false, { Indent = true, ShowIf = { Id = "vicious" } }),
 		ui.Switch("Daily Reward Only", "vicious_daily", false, { Indent = true }),

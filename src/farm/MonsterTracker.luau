@@ -193,7 +193,9 @@ local function onMonsterRemoved(monster)
 	elseif vicious and vicious.Instance == monster then
 		items.Vicious = nil
 		enabledTasks.avoid_vicious = nil
-		enabledTasks.vicious = nil
+		if not (state.vicious and state.vicious_search) then
+			enabledTasks.vicious = nil
+		end
 	elseif items.Aphid[monster] then
 		items.Aphid[monster] = nil
 		if not next(items.Aphid) then
