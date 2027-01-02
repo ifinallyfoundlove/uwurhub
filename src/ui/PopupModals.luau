@@ -24,6 +24,7 @@ return {
 	RbcBeePriority = wrapSchemaModal(Modules.RbcBeePriorityTab()),
 	RbcUpgrades = wrapSchemaModal(Modules.RbcUpgradesTab()),
 	CogAmulet = wrapSchemaModal(Modules.CogAmuletTab()),
+	HiveCombos = Modules.HiveComboModal(),
 
 	Schemas = {
 		Modules.BloomPrioritiesTab(),

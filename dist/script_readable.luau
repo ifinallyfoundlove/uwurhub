@@ -1026,6 +1026,7 @@ do
 				"menus",
 				"rbc",
 				"hive",
+				"hive_combos",
 				"amulet",
 				"crab",
 				"tunnel_bear",
@@ -11089,6 +11090,7 @@ do
 			RbcBeePriority = wrapSchemaModal(Modules.RbcBeePriorityTab()),
 			RbcUpgrades = wrapSchemaModal(Modules.RbcUpgradesTab()),
 			CogAmulet = wrapSchemaModal(Modules.CogAmuletTab()),
+			HiveCombos = Modules.HiveComboModal(),
 
 			Schemas = {
 				Modules.BloomPrioritiesTab(),
@@ -11259,6 +11261,10 @@ do
 
 			onChange("amulet_cog_open", function()
 				popupModals.CogAmulet(window)
+			end)
+
+			onChange("hive_combos_grid_open", function()
+				popupModals.HiveCombos(window)
 			end)
 		end
 	end
@@ -12404,6 +12410,44 @@ do
 				ui.Folder("Nectar Condenser", {
 					ui.Switch("Auto Nectar Condenser", "condenser", false),
 					ui.Dropdown("Nectars", "condenser_nectars", nectarTypes, nil, { Multiple = true }),
+				}, { Right = true, Enabled_D = true }),
+			}),
+
+			ui.NavBar("Hive", {
+				ui.Folder("Hive Combos", {
+					ui.Switch("Auto Unlock Hive Combos", "hive_combos", false, {
+						Tooltip = "Walks to your hive and unlocks undiscovered Hive Combos around the chosen anchor cell",
+					}),
+					ui.Button("Choose Place (5x10 Hive Grid)", "hive_combos_grid_open"),
+					ui.Slider("Anchor Column (X)", "hive_combos_col", 1, 5, 1),
+					ui.Slider("Anchor Row (Y)", "hive_combos_row", 1, 10, 1),
+				}, { Enabled = true }),
+
+				ui.Folder("Hive Combo Methods", {
+					ui.Switch("Use Slot-Swappers (Borrow & Return)", "hive_combos_swapper", true, {
+						Tooltip = "Temporarily swaps existing bees into place with Slot-Swappers and swaps them right back",
+					}),
+					ui.Switch("Use Royal Jelly", "hive_combos_rj", true, {
+						Tooltip = "Rolls safe working cells with Royal Jelly to discover combos (turn off for Slot-Swapper only mode)",
+					}),
+					ui.Switch("Allow Legendary Rolls (High RJ)", "hive_combos_legendary", false, {
+						Indent = true,
+						ShowIf = { Id = "hive_combos_rj" },
+					}),
+					ui.Switch("Buy Royal Jelly When Out", "hive_combos_buy_rj", false, {
+						Indent = true,
+						ShowIf = { Id = "hive_combos_rj" },
+					}),
+					ui.Switch("Restore Rolled Bees After", "hive_combos_restore", true, {
+						Indent = true,
+						ShowIf = { Id = "hive_combos_rj" },
+					}),
+					ui.Switch("Allow Rolling Gifted Bees", "hive_combos_roll_gifted", false, {
+						Indent = true,
+						ShowIf = { Id = "hive_combos_rj" },
+						Confirm = "Allow rolling over Gifted bees in the working area? Press again within 4s to confirm.",
+						ConfirmOn = "Enable",
+					}),
 				}, { Right = true, Enabled_D = true }),
 			}),
 		})
@@ -65134,6 +65178,1409 @@ do
 	end
 end
 
+-- [HiveComboData] src/data/HiveComboData.luau
+do
+	local function __mod()
+		-- @module HiveComboData: Complete BSS Hive Combo definitions (204 combos) and bee rarity/RJ roll metadata
+
+		local BEE_RARITY = {
+			Basic = "Common",
+			Bomber = "Rare", Brave = "Rare", Bumble = "Rare", Cool = "Rare", Hasty = "Rare",
+			Looker = "Rare", Rad = "Rare", Rascal = "Rare", Stubborn = "Rare",
+			Bubble = "Epic", Bucko = "Epic", Commander = "Epic", Demo = "Epic", Exhausted = "Epic",
+			Fire = "Epic", Frosty = "Epic", Honey = "Epic", Rage = "Epic", Riley = "Epic", Shocked = "Epic",
+			Baby = "Legendary", Carpenter = "Legendary", Demon = "Legendary", Diamond = "Legendary",
+			Lion = "Legendary", Music = "Legendary", Ninja = "Legendary", Shy = "Legendary",
+			Buoyant = "Mythic", Fuzzy = "Mythic", Precise = "Mythic", Spicy = "Mythic", Tadpole = "Mythic", Vector = "Mythic",
+			Bear = "Event", Cobalt = "Event", Crimson = "Event", Digital = "Event", Festive = "Event",
+			Gummy = "Event", Photon = "Event", Puppy = "Event", Tabby = "Event", Vicious = "Event", Windy = "Event",
+		}
+
+		-- Approximate expected Royal Jellies to roll a specific bee of each rarity
+		local EXPECTED_RJ = {
+			Rare = 13,
+			Epic = 41,
+			Legendary = 267,
+			Mythic = 150000,
+		}
+
+		local COMBOS = {
+			{ Id = "HC301", Name = "Battle Momentum", Level = 1, Mutation = nil, Reward = "5x Stinger", Slots = { { 1, 1, "Hasty", false }, { 1, 2, "Ninja", false }, { 1, 3, "Lion", false } } },
+			{ Id = "HC302", Name = "Jugglers", Level = 1, Mutation = nil, Reward = "1x AtomicTreat", Slots = { { 1, 1, "Bomber", false }, { 1, 2, "Puppy", false }, { 1, 3, "Bomber", false } } },
+			{ Id = "HC303", Name = "Detonation Team", Level = 1, Mutation = nil, Reward = "5x Micro-Converter", Slots = { { 1, 2, "Commander", false }, { 2, 1, "Demo", false }, { 2, 2, "Bomber", false } } },
+			{ Id = "HC304", Name = "Honey Fountain", Level = 1, Mutation = nil, Reward = "3x Oil", Slots = { { 1, 1, "Carpenter", false }, { 2, 1, "Stubborn", false }, { 2, 2, "Honey", false } } },
+			{ Id = "HC305", Name = "Colors Of The World Unite", Level = 1, Mutation = nil, Reward = "1x SuperSmoothie", Slots = { { 1, 2, "Crimson", false }, { 2, 1, "Demo", false }, { 2, 2, "Lion", false }, { 3, 2, "Cobalt", false } } },
+			{ Id = "HC306", Name = "Mythic Trio", Level = 1, Mutation = nil, Reward = "1x SuperSmoothie", Slots = { { 1, 2, "Tadpole", false }, { 2, 1, "Vector", false }, { 3, 2, "Spicy", false } } },
+			{ Id = "HC307", Name = "Snowball Fighters", Level = 1, Mutation = nil, Reward = "3x BlueExtract", Slots = { { 1, 1, "Bumble", false }, { 2, 1, "Frosty", false }, { 3, 1, "Ninja", false } } },
+			{ Id = "HC308", Name = "Molotovers", Level = 1, Mutation = nil, Reward = "1x LoadedDice", Slots = { { 1, 2, "Rascal", false }, { 2, 1, "Demo", false }, { 3, 2, "Demon", false } } },
+			{ Id = "HC309", Name = "Limit Breakers", Level = 1, Mutation = nil, Reward = "1x Glitter", Slots = { { 1, 1, "Diamond", false }, { 1, 2, "Windy", false }, { 2, 1, "Shy", false } } },
+			{ Id = "HC310", Name = "Locked In", Level = 1, Mutation = nil, Reward = "1x TropicalDrink", Slots = { { 1, 1, "Looker", false }, { 2, 1, "Photon", false }, { 3, 2, "Precise", false } } },
+			{ Id = "HC311", Name = "Flow State", Level = 1, Mutation = "Energy", Reward = "1x PurplePotion", Slots = { { 1, 2, "Music", true }, { 2, 1, "Commander", true }, { 3, 1, "Looker", true } } },
+			{ Id = "HC312", Name = "Cat Nap", Level = 1, Mutation = nil, Reward = "1x NightBell", Slots = { { 1, 1, "Stubborn", true }, { 1, 2, "Exhausted", true }, { 2, 2, "Tabby", true } } },
+			{ Id = "HC313", Name = "Malice", Level = 1, Mutation = nil, Reward = "10x Stinger", Slots = { { 1, 2, "Demon", false }, { 1, 3, "Vicious", false }, { 2, 1, "Demon", false } } },
+			{ Id = "HC314", Name = "Rare Squad", Level = 1, Mutation = nil, Reward = "1x StarJelly", Slots = { { 1, 1, "Brave", false }, { 2, 1, "Cool", false }, { 3, 1, "Stubborn", false }, { 4, 1, "Rad", false }, { 5, 1, "Looker", false } } },
+			{ Id = "HC315", Name = "Epic Squad", Level = 1, Mutation = nil, Reward = "1x StarJelly", Slots = { { 1, 1, "Bubble", false }, { 2, 1, "Riley", false }, { 3, 1, "Honey", false }, { 4, 1, "Bucko", false }, { 5, 1, "Fire", false } } },
+			{ Id = "HC316", Name = "Legendary Squad", Level = 1, Mutation = nil, Reward = "1x StarJelly", Slots = { { 1, 1, "Music", false }, { 2, 1, "Lion", false }, { 3, 1, "Baby", false }, { 4, 1, "Ninja", false }, { 5, 1, "Carpenter", false } } },
+			{ Id = "HC317", Name = "Basic Squad", Level = 1, Mutation = nil, Reward = "1x StarJelly", Slots = { { 1, 1, "Basic", false }, { 2, 1, "Basic", false }, { 3, 1, "Basic", false }, { 4, 1, "Basic", false }, { 5, 1, "Basic", false } } },
+			{ Id = "HC318", Name = "Gummy Force", Level = 1, Mutation = nil, Reward = "3x Glue", Slots = { { 1, 2, "Commander", true }, { 1, 3, "Precise", true }, { 2, 1, "Bomber", true }, { 2, 3, "Gummy", true } } },
+			{ Id = "HC319", Name = "The Radicals", Level = 1, Mutation = nil, Reward = "3x RedExtract", Slots = { { 1, 1, "Rad", false }, { 1, 2, "Rad", false }, { 1, 3, "Rad", false }, { 2, 2, "Riley", false } } },
+			{ Id = "HC320", Name = "The Non-Chalanters", Level = 1, Mutation = nil, Reward = "3x BlueExtract", Slots = { { 1, 2, "Bucko", false }, { 2, 1, "Cool", false }, { 2, 2, "Cool", false }, { 2, 3, "Cool", false } } },
+			{ Id = "HC321", Name = "Hot Potato", Level = 1, Mutation = nil, Reward = "3x RedExtract", Slots = { { 1, 2, "Demon", true }, { 1, 3, "Fire", true }, { 2, 1, "Fuzzy", true }, { 2, 2, "Demon", true } } },
+			{ Id = "HC322", Name = "Ray Of Light", Level = 1, Mutation = nil, Reward = "2x Glue", Slots = { { 1, 1, "Fuzzy", false }, { 1, 2, "Photon", true }, { 1, 3, "Fuzzy", false } } },
+			{ Id = "HC323", Name = "The Observed", Level = 1, Mutation = nil, Reward = "2x Oil", Slots = { { 1, 1, "Basic", false }, { 1, 2, "Looker", false }, { 2, 1, "Looker", false } } },
+			{ Id = "HC324", Name = "The Defenders", Level = 1, Mutation = nil, Reward = "5x Stinger", Slots = { { 1, 2, "Brave", false }, { 2, 1, "Basic", false }, { 2, 2, "Brave", false } } },
+			{ Id = "HC325", Name = "Peekaboo", Level = 1, Mutation = nil, Reward = "5x FieldDice", Slots = { { 1, 2, "Shocked", false }, { 2, 1, "Baby", false }, { 3, 1, "Looker", false } } },
+			{ Id = "HC326", Name = "Traffic Jam", Level = 1, Mutation = nil, Reward = "50x Strawberry", Slots = { { 1, 2, "Rage", false }, { 2, 1, "Stubborn", false }, { 2, 2, "Stubborn", false } } },
+			{ Id = "HC327", Name = "Hot Air Balloon", Level = 1, Mutation = nil, Reward = "3x RedBalloon", Slots = { { 1, 1, "Demon", true }, { 1, 2, "Fire", true }, { 2, 2, "Buoyant", false }, { 3, 2, "Fire", true } } },
+			{ Id = "HC328", Name = "The Infants", Level = 1, Mutation = nil, Reward = "1x StarJelly", Slots = { { 1, 1, "Puppy", true }, { 1, 2, "Tadpole", true }, { 1, 3, "Baby", true } } },
+			{ Id = "HC329", Name = "The Synthesizers", Level = 1, Mutation = nil, Reward = "5x Micro-Converter", Slots = { { 1, 3, "Digital", false }, { 2, 1, "Music", false }, { 2, 2, "Music", false }, { 3, 1, "Cool", false } } },
+			{ Id = "HC330", Name = "Triangle Trap", Level = 1, Mutation = nil, Reward = "10x Stinger", Slots = { { 1, 1, "Vector", false }, { 2, 1, "Vicious", false }, { 2, 2, "Vector", false }, { 3, 1, "Vector", false } } },
+			{ Id = "HC331", Name = "Pyronado", Level = 1, Mutation = nil, Reward = "1x AtomicTreat", Slots = { { 1, 1, "Demon", false }, { 2, 1, "Windy", false }, { 2, 2, "Fire", false }, { 3, 1, "Spicy", false } } },
+			{ Id = "HC332", Name = "Explosively Cool", Level = 1, Mutation = nil, Reward = "2x BlueExtract", Slots = { { 1, 2, "Cool", false }, { 2, 1, "Bomber", false }, { 3, 2, "Cool", false } } },
+			{ Id = "HC333", Name = "Call of The Pride", Level = 1, Mutation = nil, Reward = "3x SmoothDice", Slots = { { 1, 1, "Lion", false }, { 2, 1, "Tabby", false }, { 3, 2, "Lion", false } } },
+			{ Id = "HC334", Name = "Tis The Season", Level = 1, Mutation = nil, Reward = "10x Snowflake", Slots = { { 1, 2, "Frosty", true }, { 2, 1, "Frosty", true }, { 2, 2, "Festive", true }, { 3, 2, "Frosty", true } } },
+			{ Id = "HC336", Name = "Wish Upon A Star", Level = 1, Mutation = nil, Reward = "1x Glitter", Slots = { { 1, 2, "Music", true }, { 1, 3, "Music", true }, { 2, 1, "Music", true } } },
+			{ Id = "HC337", Name = "Timmy's Wish", Level = 1, Mutation = nil, Reward = "1x StarJelly", Slots = { { 1, 1, "Lion", true }, { 2, 1, "Lion", true }, { 2, 2, "Lion", true } } },
+			{ Id = "HC338", Name = "Wishful Wealth", Level = 1, Mutation = nil, Reward = "50x Honeysuckle", Slots = { { 1, 1, "Honey", true }, { 2, 1, "Honey", true }, { 3, 2, "Honey", true } } },
+			{ Id = "HC339", Name = "Fervent Wish", Level = 1, Mutation = "Ability Rate", Reward = "1x CausticWax", Slots = { { 1, 2, "Fire", true }, { 1, 3, "Spicy", true }, { 2, 1, "Diamond", true }, { 3, 2, "Spicy", true } } },
+			{ Id = "HC340", Name = "Floating Wish", Level = 1, Mutation = "Ability Rate", Reward = "1x BlackBalloon", Slots = { { 1, 1, "Tadpole", true }, { 1, 3, "Buoyant", true }, { 2, 1, "Bumble", true }, { 2, 2, "Shocked", true } } },
+			{ Id = "HC341", Name = "Leader's Wish", Level = 1, Mutation = nil, Reward = "3x Glue", Slots = { { 1, 1, "Carpenter", true }, { 1, 2, "Bucko", true }, { 2, 2, "Commander", true }, { 3, 1, "Lion", true }, { 3, 2, "Riley", true } } },
+			{ Id = "HC342", Name = "Chubby Cheeks", Level = 1, Mutation = nil, Reward = "3x BlueExtract", Slots = { { 1, 2, "Bumble", true }, { 2, 1, "Bumble", true }, { 3, 2, "Bumble", true } } },
+			{ Id = "HC343", Name = "Mischief Maker", Level = 1, Mutation = nil, Reward = "1x RedBalloon", Slots = { { 1, 1, "Rascal", false }, { 1, 2, "Rascal", false }, { 2, 1, "Rascal", false } } },
+			{ Id = "HC344", Name = "Swift Scooper", Level = 1, Mutation = nil, Reward = "3x Oil", Slots = { { 1, 3, "Hasty", false }, { 2, 1, "Hasty", false }, { 2, 2, "Hasty", false } } },
+			{ Id = "HC345", Name = "Crater Conversion", Level = 1, Mutation = nil, Reward = "5x Enzymes", Slots = { { 1, 1, "Exhausted", false }, { 2, 1, "Demo", false }, { 3, 1, "Exhausted", false }, { 4, 1, "Demo", false } } },
+			{ Id = "HC346", Name = "Myth-O-Logy", Level = 1, Mutation = nil, Reward = "1x SuperSmoothie", Slots = { { 1, 2, "Precise", false }, { 1, 3, "Tadpole", false }, { 2, 1, "Fuzzy", false }, { 2, 3, "Vector", false }, { 3, 2, "Buoyant", false }, { 3, 3, "Spicy", false } } },
+			{ Id = "HC347", Name = "Traitor", Level = 1, Mutation = nil, Reward = "3x HardWax", Slots = { { 1, 2, "Demon", false }, { 2, 1, "Riley", false }, { 3, 1, "Bubble", false } } },
+			{ Id = "HC348", Name = "Cayennester", Level = 1, Mutation = nil, Reward = "3x RedBalloon", Slots = { { 1, 1, "Spicy", false }, { 1, 2, "Bumble", false }, { 1, 3, "Spicy", false } } },
+			{ Id = "HC349", Name = "Tough Crowd", Level = 1, Mutation = nil, Reward = "5x Stinger", Slots = { { 1, 1, "Looker", false }, { 2, 1, "Commander", false }, { 3, 2, "Rage", false } } },
+			{ Id = "HC350", Name = "Microboosters", Level = 1, Mutation = nil, Reward = "3x FieldDice", Slots = { { 1, 2, "Cool", false }, { 2, 1, "Basic", false }, { 3, 2, "Rad", false } } },
+			{ Id = "HC351", Name = "Bumble Buddies", Level = 1, Mutation = nil, Reward = "3x PinkBalloon", Slots = { { 1, 1, "Bumble", false }, { 2, 1, "Basic", false }, { 3, 1, "Bumble", false } } },
+			{ Id = "HC352", Name = "Sillies", Level = 1, Mutation = nil, Reward = "5x JellyBeans", Slots = { { 1, 1, "Rascal", false }, { 2, 1, "Basic", false }, { 3, 1, "Bumble", false }, { 3, 2, "Bubble", false } } },
+			{ Id = "HC353", Name = "TNT Time", Level = 1, Mutation = nil, Reward = "3x Oil", Slots = { { 1, 3, "Bomber", false }, { 2, 1, "Bomber", false }, { 2, 2, "Demo", false } } },
+			{ Id = "HC354", Name = "Red Handed", Level = 1, Mutation = nil, Reward = "3x RedExtract", Slots = { { 1, 1, "Bumble", false }, { 1, 2, "Shy", false }, { 2, 1, "Shy", false } } },
+			{ Id = "HC355", Name = "Big Jug", Level = 1, Mutation = nil, Reward = "1x TropicalDrink", Slots = { { 1, 1, "Carpenter", false }, { 2, 1, "Bumble", false }, { 3, 2, "Bomber", false } } },
+			{ Id = "HC356", Name = "Flower Power", Level = 1, Mutation = nil, Reward = "3x BloomShaker", Slots = { { 1, 1, "Shy", true }, { 1, 2, "Fuzzy", true }, { 2, 1, "Baby", true }, { 3, 1, "Fuzzy", true }, { 3, 2, "Shy", true } } },
+			{ Id = "HC358", Name = "Teddy Toss", Level = 1, Mutation = nil, Reward = "10x JellyBeans", Slots = { { 1, 2, "Shy", true }, { 2, 1, "Exhausted", true }, { 2, 2, "Bear", true }, { 3, 2, "Baby", true } } },
+			{ Id = "HC359", Name = "Furry Frenzy", Level = 1, Mutation = nil, Reward = "1x BloomShaker", Slots = { { 1, 1, "Fuzzy", false }, { 2, 1, "Bear", false }, { 3, 1, "Lion", false } } },
+			{ Id = "HC360", Name = "Frisbee Team", Level = 1, Mutation = nil, Reward = "1x AtomicTreat", Slots = { { 1, 1, "Bucko", false }, { 2, 1, "Commander", false }, { 3, 1, "Puppy", false } } },
+			{ Id = "HC361", Name = "Big Snowman", Level = 1, Mutation = nil, Reward = "3x SoftWax", Slots = { { 1, 2, "Looker", false }, { 2, 1, "Frosty", false }, { 2, 2, "Frosty", false } } },
+			{ Id = "HC362", Name = "Hateful Heart", Level = 1, Mutation = nil, Reward = "5x Micro-Converter", Slots = { { 1, 2, "Bumble", false }, { 2, 1, "Demon", false }, { 2, 2, "Demon", false } } },
+			{ Id = "HC363", Name = "Secret Assault", Level = 1, Mutation = nil, Reward = "5x Stinger", Slots = { { 1, 1, "Ninja", false }, { 1, 2, "Ninja", false }, { 2, 2, "Ninja", false } } },
+			{ Id = "HC364", Name = "Unbelievable Bloat", Level = 1, Mutation = nil, Reward = "3x PinkBalloon", Slots = { { 1, 2, "Shocked", false }, { 2, 1, "Bumble", false }, { 2, 2, "Bumble", false }, { 3, 2, "Shocked", false } } },
+			{ Id = "HC365", Name = "Sensei's Speed", Level = 1, Mutation = nil, Reward = "5x Stinger", Slots = { { 1, 1, "Brave", false }, { 2, 1, "Ninja", false }, { 3, 1, "Brave", false } } },
+			{ Id = "HC366", Name = "Unexpected Surprise", Level = 1, Mutation = "Critical Chance", Reward = "1x WhiteBalloon", Slots = { { 1, 2, "Shy", true }, { 2, 1, "Buoyant", false }, { 3, 2, "Shocked", true } } },
+			{ Id = "HC367", Name = "Inciner-Hate", Level = 1, Mutation = nil, Reward = "5x Micro-Converter", Slots = { { 1, 1, "Demon", false }, { 1, 2, "Demon", false }, { 1, 3, "Photon", false } } },
+			{ Id = "HC368", Name = "Soda Sippers", Level = 1, Mutation = "Convert Rate", Reward = "1x RefreshingVial", Slots = { { 1, 2, "Bubble", false }, { 1, 3, "Stubborn", false }, { 2, 1, "Fuzzy", false } } },
+			{ Id = "HC369", Name = "Pre-Workout", Level = 1, Mutation = "Attack", Reward = "1x InvigoratingVial", Slots = { { 1, 1, "Fuzzy", false }, { 2, 1, "Rage", false }, { 2, 2, "Lion", false } } },
+			{ Id = "HC370", Name = "Meal Replacement", Level = 1, Mutation = "Convert Rate", Reward = "1x SatisfyingVial", Slots = { { 1, 1, "Rad", false }, { 1, 2, "Honey", false }, { 2, 2, "Fuzzy", false } } },
+			{ Id = "HC371", Name = "Brilliant Blend", Level = 1, Mutation = "Ability Rate", Reward = "1x MotivatingVial", Slots = { { 1, 3, "Fuzzy", false }, { 2, 1, "Commander", false }, { 2, 2, "Diamond", false } } },
+			{ Id = "HC372", Name = "Sleepy-Time Tea", Level = 1, Mutation = "Convert Rate", Reward = "1x NightBell", Slots = { { 1, 3, "Baby", false }, { 2, 1, "Exhausted", false }, { 2, 2, "Fuzzy", false } } },
+			{ Id = "HC373", Name = "Nectar Of The Gods", Level = 1, Mutation = "Convert Rate", Reward = "1x NectarShowerVial", Slots = { { 1, 1, "Shy", true }, { 2, 1, "Fuzzy", true }, { 3, 1, "Shy", true } } },
+			{ Id = "HC374", Name = "King Of Fighters", Level = 1, Mutation = "Attack", Reward = "10x Stinger", Slots = { { 1, 1, "Brave", true }, { 1, 2, "Rage", true }, { 1, 3, "Lion", true } } },
+			{ Id = "HC375", Name = "Red Team Go!", Level = 1, Mutation = nil, Reward = "3x BlueExtract", Slots = { { 1, 2, "Rad", false }, { 2, 1, "Rascal", false }, { 3, 2, "Riley", false } } },
+			{ Id = "HC376", Name = "Blue Team Go!", Level = 1, Mutation = nil, Reward = "3x BlueExtract", Slots = { { 1, 1, "Bucko", false }, { 2, 1, "Bumble", false }, { 3, 1, "Cool", false } } },
+			{ Id = "HC377", Name = "The Undyed", Level = 1, Mutation = nil, Reward = "5x Gumdrops", Slots = { { 1, 2, "Hasty", false }, { 2, 1, "Brave", false }, { 3, 2, "Bomber", false } } },
+			{ Id = "HC378", Name = "The Handsome", Level = 1, Mutation = nil, Reward = "25x Honeysuckle", Slots = { { 1, 2, "Honey", false }, { 2, 1, "Honey", false }, { 3, 1, "Honey", false } } },
+			{ Id = "HC379", Name = "Red Riches", Level = 1, Mutation = "Convert Rate", Reward = "3x RedBalloon", Slots = { { 1, 1, "Diamond", false }, { 2, 1, "Diamond", false }, { 3, 2, "Riley", false } } },
+			{ Id = "HC380", Name = "Crystal Snowballs", Level = 1, Mutation = "Convert Rate", Reward = "1x Glitter", Slots = { { 1, 1, "Diamond", false }, { 1, 2, "Diamond", false }, { 2, 1, "Frosty", false } } },
+			{ Id = "HC381", Name = "Winds Of Wealth", Level = 1, Mutation = nil, Reward = "1x Glitter", Slots = { { 1, 1, "Honey", true }, { 1, 2, "Windy", true }, { 1, 3, "Diamond", true } } },
+			{ Id = "HC382", Name = "Hot Shot", Level = 1, Mutation = nil, Reward = "3x RedExtract", Slots = { { 1, 1, "Demon", false }, { 2, 1, "Crimson", false }, { 3, 2, "Precise", false } } },
+			{ Id = "HC383", Name = "Stuck In Our Ways", Level = 1, Mutation = nil, Reward = "1x Glue", Slots = { { 1, 2, "Stubborn", false }, { 2, 1, "Demo", false }, { 3, 1, "Stubborn", false } } },
+			{ Id = "HC384", Name = "Popular Pupil", Level = 1, Mutation = nil, Reward = "3x BlueExtract", Slots = { { 1, 1, "Cool", false }, { 2, 1, "Cool", false }, { 3, 2, "Cobalt", false } } },
+			{ Id = "HC385", Name = "My Mixtape", Level = 1, Mutation = nil, Reward = "3x RedBalloon", Slots = { { 1, 2, "Spicy", false }, { 1, 3, "Fire", false }, { 2, 1, "Music", false } } },
+			{ Id = "HC386", Name = "Chain Of Stars", Level = 1, Mutation = nil, Reward = "1x StarJelly", Slots = { { 1, 1, "Diamond", true }, { 2, 1, "Basic", true }, { 3, 1, "Photon", true }, { 4, 1, "Rad", true } } },
+			{ Id = "HC387", Name = "Happy Cat", Level = 1, Mutation = nil, Reward = "1x AtomicTreat", Slots = { { 1, 2, "Tabby", true }, { 2, 1, "Rascal", true }, { 2, 2, "Fuzzy", true } } },
+			{ Id = "HC388", Name = "Emboldening Song", Level = 1, Mutation = nil, Reward = "5x Whirligig", Slots = { { 1, 2, "Buoyant", false }, { 1, 3, "Bumble", false }, { 2, 1, "Music", false } } },
+			{ Id = "HC389", Name = "Normies", Level = 1, Mutation = nil, Reward = "5x FieldDice", Slots = { { 1, 1, "Hasty", false }, { 1, 2, "Stubborn", false }, { 1, 3, "Bomber", false }, { 1, 4, "Bumble", false }, { 1, 5, "Brave", false } } },
+			{ Id = "HC390", Name = "Forest Fire", Level = 1, Mutation = nil, Reward = "3x HardWax", Slots = { { 1, 1, "Demon", false }, { 2, 1, "Bear", false }, { 3, 1, "Fire", false } } },
+			{ Id = "HC391", Name = "Hyper Pop", Level = 1, Mutation = "Energy", Reward = "5x PinkBalloon", Slots = { { 1, 2, "Tadpole", true }, { 1, 3, "Stubborn", true }, { 2, 1, "Music", true } } },
+			{ Id = "HC392", Name = "Melting Malice", Level = 1, Mutation = nil, Reward = "3x HardWax", Slots = { { 1, 2, "Demon", true }, { 2, 1, "Demon", true }, { 3, 2, "Demon", true } } },
+			{ Id = "HC393", Name = "Red Buds", Level = 1, Mutation = nil, Reward = "1x BloomShaker", Slots = { { 1, 1, "Riley", false }, { 1, 2, "Rad", false }, { 1, 3, "Shy", false } } },
+			{ Id = "HC394", Name = "Blue Buds", Level = 1, Mutation = nil, Reward = "1x BloomShaker", Slots = { { 1, 1, "Bucko", false }, { 1, 2, "Bumble", false }, { 1, 3, "Shy", false } } },
+			{ Id = "HC395", Name = "Buzz Buds", Level = 1, Mutation = nil, Reward = "1x BloomShaker", Slots = { { 1, 3, "Shy", false }, { 2, 1, "Shocked", false }, { 2, 2, "Demo", false } } },
+			{ Id = "HC396", Name = "Sip Of Life", Level = 1, Mutation = "Gather Amount", Reward = "1x TicketPlanter", Slots = { { 1, 2, "Shy", true }, { 2, 1, "Gummy", true }, { 3, 2, "Shy", true } } },
+			{ Id = "HC397", Name = "The Three Kings", Level = 1, Mutation = nil, Reward = "100x Pineapple", Slots = { { 1, 1, "Lion", false }, { 1, 2, "Lion", false }, { 2, 1, "Lion", false } } },
+			{ Id = "HC398", Name = "Safari", Level = 1, Mutation = nil, Reward = "5x FieldDice", Slots = { { 1, 2, "Hasty", false }, { 2, 1, "Looker", false }, { 3, 2, "Shocked", false }, { 4, 1, "Lion", false } } },
+			{ Id = "HC399", Name = "Little Legion", Level = 1, Mutation = nil, Reward = "5x Stinger", Slots = { { 1, 1, "Stubborn", false }, { 2, 1, "Brave", false }, { 2, 2, "Hasty", false }, { 3, 1, "Bomber", false } } },
+			{ Id = "HC400", Name = "Epic Winners", Level = 1, Mutation = nil, Reward = "1x StarJelly", Slots = { { 1, 1, "Frosty", true }, { 2, 1, "Commander", true }, { 3, 1, "Honey", true }, { 4, 1, "Exhausted", true }, { 5, 1, "Rage", true } } },
+			{ Id = "HC401", Name = "Prairie Dogs", Level = 1, Mutation = nil, Reward = "1x AtomicTreat", Slots = { { 1, 1, "Looker", false }, { 1, 2, "Commander", false }, { 1, 3, "Puppy", false } } },
+			{ Id = "HC402", Name = "Tri-Top Triad", Level = 1, Mutation = nil, Reward = "1x PurplePotion", Slots = { { 1, 1, "Bucko", true }, { 2, 1, "Vector", true }, { 3, 1, "Riley", true } } },
+			{ Id = "HC403", Name = "Courage", Level = 1, Mutation = nil, Reward = "5x Stinger", Slots = { { 1, 2, "Brave", false }, { 2, 1, "Brave", false }, { 2, 2, "Brave", false }, { 3, 2, "Brave", false } } },
+			{ Id = "HC404", Name = "Lucky Stars", Level = 1, Mutation = nil, Reward = "1x StarJelly", Slots = { { 1, 2, "Diamond", true }, { 2, 1, "Festive", true }, { 2, 2, "Baby", true }, { 3, 2, "Honey", true } } },
+			{ Id = "HC405", Name = "Rock Star", Level = 1, Mutation = "Critical Chance", Reward = "1x StarJelly", Slots = { { 1, 2, "Buoyant", true }, { 1, 3, "Spicy", true }, { 1, 4, "Vector", true }, { 2, 1, "Music", true }, { 2, 2, "Music", true } } },
+			{ Id = "HC406", Name = "Baby Hate", Level = 1, Mutation = "Convert Rate", Reward = "5x Stinger", Slots = { { 1, 2, "Demon", false }, { 2, 1, "Baby", false }, { 2, 2, "Demon", false } } },
+			{ Id = "HC407", Name = "Melting Point", Level = 1, Mutation = "Convert Rate", Reward = "5x SoftWax", Slots = { { 1, 2, "Frosty", false }, { 2, 1, "Honey", false }, { 3, 1, "Demon", false } } },
+			{ Id = "HC408", Name = "Evapor-Hate", Level = 1, Mutation = nil, Reward = "5x Micro-Converter", Slots = { { 1, 1, "Cool", false }, { 2, 1, "Demon", false }, { 3, 2, "Bucko", false } } },
+			{ Id = "HC409", Name = "Fusion Bomb", Level = 1, Mutation = nil, Reward = "1x SwirledWax", Slots = { { 1, 1, "Bubble", false }, { 2, 1, "Bomber", false }, { 3, 1, "Fire", false } } },
+			{ Id = "HC410", Name = "Lickity Split", Level = 1, Mutation = nil, Reward = "1x BlackBalloon", Slots = { { 1, 3, "Bomber", false }, { 2, 2, "Tadpole", false }, { 3, 2, "Demo", false }, { 4, 1, "Buoyant", false } } },
+			{ Id = "HC411", Name = "Demo Derby", Level = 1, Mutation = nil, Reward = "5x FieldDice", Slots = { { 1, 3, "Demo", false }, { 2, 1, "Hasty", false }, { 2, 2, "Demo", false }, { 2, 3, "Hasty", false } } },
+			{ Id = "HC412", Name = "Distraction", Level = 1, Mutation = nil, Reward = "5x FieldDice", Slots = { { 1, 1, "Demo", false }, { 1, 2, "Demo", false }, { 1, 3, "Looker", false }, { 2, 1, "Looker", false } } },
+			{ Id = "HC413", Name = "Brave Bomber", Level = 1, Mutation = nil, Reward = "5x FieldDice", Slots = { { 1, 1, "Brave", false }, { 1, 2, "Demo", false }, { 2, 1, "Demo", false }, { 2, 2, "Brave", false } } },
+			{ Id = "HC414", Name = "Buzzble Buddies", Level = 1, Mutation = nil, Reward = "5x FieldDice", Slots = { { 1, 2, "Demo", false }, { 1, 3, "Bubble", false }, { 2, 1, "Bubble", false }, { 2, 2, "Demo", false } } },
+			{ Id = "HC415", Name = "Red Faction", Level = 1, Mutation = nil, Reward = "5x RedExtract", Slots = { { 1, 1, "Precise", true }, { 1, 2, "Riley", true }, { 2, 2, "Rad", true } } },
+			{ Id = "HC416", Name = "Static Fur", Level = 1, Mutation = "Gather Amount", Reward = "3x Glue", Slots = { { 1, 1, "Lion", false }, { 2, 1, "Fuzzy", false }, { 3, 2, "Basic", false } } },
+			{ Id = "HC417", Name = "Quick Converters", Level = 1, Mutation = "Convert Rate", Reward = "5x Enzymes", Slots = { { 1, 1, "Brave", false }, { 1, 2, "Diamond", false }, { 1, 3, "Honey", false } } },
+			{ Id = "HC418", Name = "Bloat Buddies", Level = 1, Mutation = nil, Reward = "3x BlueExtract", Slots = { { 1, 1, "Shocked", false }, { 2, 1, "Bumble", false }, { 3, 2, "Bubble", false } } },
+			{ Id = "HC419", Name = "Viscous Bee", Level = 1, Mutation = "Attack", Reward = "10x Stinger", Slots = { { 1, 2, "Honey", false }, { 2, 1, "Vicious", false }, { 3, 1, "Honey", false } } },
+			{ Id = "HC420", Name = "Money Mark", Level = 1, Mutation = nil, Reward = "10x Honeysuckle", Slots = { { 1, 1, "Honey", false }, { 1, 2, "Stubborn", false }, { 1, 3, "Honey", false } } },
+			{ Id = "HC421", Name = "Detonation Marks", Level = 1, Mutation = nil, Reward = "5x Micro-Converter", Slots = { { 1, 1, "Demo", false }, { 1, 2, "Honey", false }, { 2, 1, "Bomber", false }, { 2, 2, "Carpenter", false } } },
+			{ Id = "HC422", Name = "The Diligent", Level = 1, Mutation = "Gather Amount", Reward = "5x Micro-Converter", Slots = { { 1, 1, "Fuzzy", false }, { 1, 2, "Demon", false }, { 1, 3, "Vector", false } } },
+			{ Id = "HC423", Name = "Getting Revenge", Level = 1, Mutation = nil, Reward = "10x Stinger", Slots = { { 1, 1, "Precise", false }, { 1, 2, "Vector", false }, { 2, 1, "Bucko", false } } },
+			{ Id = "HC424", Name = "Chain Of Command", Level = 1, Mutation = nil, Reward = "1x TropicalDrink", Slots = { { 1, 2, "Commander", true }, { 2, 1, "Shocked", true }, { 3, 1, "Commander", true } } },
+			{ Id = "HC425", Name = "Anger Unmanagement", Level = 1, Mutation = "Attack", Reward = "5x Stinger", Slots = { { 1, 1, "Rage", false }, { 1, 2, "Looker", false }, { 1, 3, "Rage", false } } },
+			{ Id = "HC426", Name = "The Furious", Level = 1, Mutation = "Critical Chance", Reward = "3x HardWax", Slots = { { 1, 2, "Precise", true }, { 2, 1, "Rage", true }, { 2, 2, "Rage", true } } },
+			{ Id = "HC427", Name = "Candlestack", Level = 1, Mutation = nil, Reward = "1x RedBalloon", Slots = { { 1, 1, "Fire", false }, { 1, 2, "Fire", false }, { 1, 3, "Fire", false } } },
+			{ Id = "HC428", Name = "Better Off Alone", Level = 1, Mutation = nil, Reward = "1x StarJelly", Slots = { { 1, 2, "Diamond", true }, { 2, 1, "Lion", true }, { 3, 2, "Demon", true } } },
+			{ Id = "HC429", Name = "Imploders", Level = 1, Mutation = nil, Reward = "5x FieldDice", Slots = { { 1, 2, "Bubble", false }, { 2, 1, "Hasty", false }, { 2, 2, "Commander", false } } },
+			{ Id = "HC430", Name = "Tri-Toss", Level = 1, Mutation = nil, Reward = "1x LoadedDice", Slots = { { 1, 1, "Demo", false }, { 1, 2, "Vector", false }, { 2, 1, "Commander", false } } },
+			{ Id = "HC431", Name = "Goo Unit", Level = 1, Mutation = nil, Reward = "25x Gumdrops", Slots = { { 1, 1, "Honey", false }, { 2, 1, "Brave", false }, { 3, 2, "Gummy", false } } },
+			{ Id = "HC432", Name = "Bounce Brigade", Level = 1, Mutation = nil, Reward = "5x JellyBeans", Slots = { { 1, 2, "Buoyant", false }, { 1, 3, "Demo", false }, { 2, 1, "Bomber", false }, { 2, 2, "Precise", false } } },
+			{ Id = "HC433", Name = "Boundary Bouncers", Level = 1, Mutation = nil, Reward = "5x JellyBeans", Slots = { { 1, 2, "Rascal", false }, { 2, 1, "Carpenter", false }, { 3, 1, "Exhausted", false } } },
+			{ Id = "HC434", Name = "The Pluckers", Level = 1, Mutation = nil, Reward = "5x PinkBalloon", Slots = { { 1, 3, "Shy", true }, { 2, 1, "Tadpole", false }, { 2, 2, "Tadpole", false }, { 3, 1, "Stubborn", true } } },
+			{ Id = "HC435", Name = "Super Rangers", Level = 1, Mutation = nil, Reward = "1x SuperSmoothie", Slots = { { 1, 2, "Crimson", true }, { 2, 1, "Photon", true }, { 3, 2, "Cobalt", true } } },
+			{ Id = "HC436", Name = "Big Brothers", Level = 1, Mutation = nil, Reward = "5x Stinger", Slots = { { 1, 2, "Ninja", true }, { 2, 1, "Baby", true }, { 3, 1, "Brave", true } } },
+			{ Id = "HC437", Name = "Feel The Force", Level = 1, Mutation = "Gather Amount", Reward = "5x Micro-Converter", Slots = { { 1, 1, "Lion", false }, { 2, 1, "Bomber", false }, { 2, 2, "Ninja", false } } },
+			{ Id = "HC438", Name = "The Kindlers", Level = 1, Mutation = "Gather Amount", Reward = "3x RedBalloon", Slots = { { 1, 3, "Shy", true }, { 2, 1, "Carpenter", true }, { 2, 2, "Fire", true } } },
+			{ Id = "HC439", Name = "Rest Azured", Level = 1, Mutation = "Gather Amount", Reward = "1x NightBell", Slots = { { 1, 1, "Ninja", false }, { 1, 2, "Diamond", false }, { 1, 3, "Exhausted", false } } },
+			{ Id = "HC440", Name = "Spelunky Pup", Level = 1, Mutation = nil, Reward = "1x AtomicTreat", Slots = { { 1, 1, "Honey", false }, { 2, 1, "Puppy", false }, { 3, 1, "Rascal", false } } },
+			{ Id = "HC441", Name = "Petals in the Wind", Level = 1, Mutation = nil, Reward = "1x BloomShaker", Slots = { { 1, 1, "Fuzzy", true }, { 1, 2, "Shy", true }, { 2, 2, "Windy", true } } },
+			{ Id = "HC442", Name = "Natural Disaster", Level = 1, Mutation = nil, Reward = "5x Stinger", Slots = { { 1, 1, "Demo", false }, { 2, 1, "Demon", false }, { 2, 2, "Windy", false } } },
+			{ Id = "HC443", Name = "Brilliant Bombs", Level = 1, Mutation = nil, Reward = "1x Glitter", Slots = { { 1, 2, "Demo", true }, { 2, 1, "Bucko", true }, { 2, 2, "Diamond", true } } },
+			{ Id = "HC444", Name = "Flames of Fury", Level = 1, Mutation = "Critical Chance", Reward = "3x RedBalloon", Slots = { { 1, 1, "Spicy", true }, { 2, 1, "Rage", true }, { 3, 1, "Spicy", true } } },
+			{ Id = "HC445", Name = "Bet It All On Boosts", Level = 1, Mutation = "Ability Rate", Reward = "1x AtomicTreat", Slots = { { 1, 1, "Riley", true }, { 2, 1, "Hasty", true }, { 2, 2, "Honey", true }, { 3, 1, "Bucko", true } } },
+			{ Id = "HC446", Name = "Fleeting Focus", Level = 1, Mutation = "Ability Rate", Reward = "5x Whirligig", Slots = { { 1, 1, "Baby", false }, { 2, 1, "Looker", false }, { 2, 2, "Hasty", false } } },
+			{ Id = "HC447", Name = "The Sprinters", Level = 1, Mutation = "Ability Rate", Reward = "5x Whirligig", Slots = { { 1, 1, "Shy", false }, { 1, 2, "Ninja", false }, { 2, 2, "Hasty", false } } },
+			{ Id = "HC448", Name = "Tenuous Collaboration", Level = 1, Mutation = nil, Reward = "1x PurplePotion", Slots = { { 1, 2, "Bucko", false }, { 2, 1, "Cool", false }, { 2, 2, "Rad", false }, { 3, 2, "Riley", false } } },
+			{ Id = "HC449", Name = "Boosted Bombs", Level = 1, Mutation = "Ability Rate", Reward = "3x SmoothDice", Slots = { { 1, 2, "Bucko", false }, { 2, 1, "Demo", false }, { 3, 2, "Riley", false } } },
+			{ Id = "HC450", Name = "Balloon Barrage", Level = 1, Mutation = "Gather Amount", Reward = "5x Whirligig", Slots = { { 1, 1, "Bomber", false }, { 2, 1, "Buoyant", false }, { 3, 2, "Exhausted", false } } },
+			{ Id = "HC451", Name = "Epic Jugglers", Level = 1, Mutation = "Ability Rate", Reward = "1x LoadedDice", Slots = { { 1, 1, "Shocked", false }, { 1, 2, "Frosty", false }, { 1, 3, "Exhausted", false }, { 1, 4, "Commander", false } } },
+			{ Id = "HC452", Name = "Gotta Go Fast", Level = 1, Mutation = "Movespeed", Reward = "3x Oil", Slots = { { 1, 1, "Hasty", false }, { 2, 1, "Ninja", false }, { 3, 2, "Lion", false } } },
+			{ Id = "HC453", Name = "Blitzkrieg Pop", Level = 1, Mutation = "Movespeed", Reward = "1x BlackBalloon", Slots = { { 1, 2, "Demo", false }, { 1, 3, "Precise", false }, { 2, 1, "Tadpole", false }, { 2, 2, "Ninja", false }, { 3, 2, "Hasty", false } } },
+			{ Id = "HC454", Name = "Fast Fetchers", Level = 1, Mutation = "Movespeed", Reward = "3x Oil", Slots = { { 1, 2, "Hasty", false }, { 2, 1, "Puppy", false }, { 3, 1, "Demo", false } } },
+			{ Id = "HC455", Name = "Tiny Dancers", Level = 1, Mutation = "Gather Amount", Reward = "1x TropicalDrink", Slots = { { 1, 2, "Precise", false }, { 2, 1, "Baby", false }, { 3, 1, "Bomber", false } } },
+			{ Id = "HC456", Name = "Rascal Traps", Level = 1, Mutation = nil, Reward = "1x BloomShaker", Slots = { { 1, 1, "Rascal", false }, { 1, 2, "Shy", false }, { 2, 1, "Basic", false } } },
+			{ Id = "HC457", Name = "Bluems", Level = 1, Mutation = nil, Reward = "1x BloomShaker", Slots = { { 1, 2, "Basic", false }, { 2, 1, "Cool", false }, { 2, 2, "Shy", false } } },
+			{ Id = "HC458", Name = "Honey Buds", Level = 1, Mutation = nil, Reward = "3x Enzymes", Slots = { { 1, 3, "Shy", false }, { 2, 1, "Stubborn", false }, { 2, 2, "Honey", false } } },
+			{ Id = "HC459", Name = "Duping Dippers", Level = 1, Mutation = "Ability Rate", Reward = "1x CausticWax", Slots = { { 1, 2, "Digital", false }, { 2, 1, "Basic", false }, { 2, 2, "Shy", false } } },
+			{ Id = "HC460", Name = "Cosmic Coconuts", Level = 1, Mutation = nil, Reward = "10x Coconut", Slots = { { 1, 1, "Looker", true }, { 1, 2, "Fuzzy", true }, { 1, 3, "Carpenter", true } } },
+			{ Id = "HC461", Name = "Lobbing Links", Level = 1, Mutation = nil, Reward = "5x Whirligig", Slots = { { 1, 3, "Rage", false }, { 2, 1, "Exhausted", false }, { 2, 2, "Music", false }, { 3, 3, "Shocked", false } } },
+			{ Id = "HC462", Name = "Blunter Gatherers", Level = 1, Mutation = "Gather Amount", Reward = "3x BlueExtract", Slots = { { 1, 1, "Cool", false }, { 2, 1, "Fuzzy", false }, { 3, 2, "Bubble", false } } },
+			{ Id = "HC463", Name = "Hive Hustle", Level = 1, Mutation = "Convert Rate", Reward = "3x Enzymes", Slots = { { 1, 2, "Honey", false }, { 2, 1, "Festive", false }, { 2, 2, "Basic", false } } },
+			{ Id = "HC464", Name = "Loose Tooth", Level = 1, Mutation = "Critical Chance", Reward = "10x Stinger", Slots = { { 1, 2, "Shocked", false }, { 2, 1, "Lion", false }, { 2, 2, "Lion", false } } },
+			{ Id = "HC465", Name = "Extra Oomphers", Level = 1, Mutation = nil, Reward = "2x HardWax", Slots = { { 1, 1, "Ninja", true }, { 1, 2, "Rascal", true }, { 2, 1, "Frosty", true } } },
+			{ Id = "HC466", Name = "Liquid Gold", Level = 1, Mutation = nil, Reward = "2x Oil", Slots = { { 1, 1, "Diamond", true }, { 2, 1, "Tadpole", true }, { 2, 2, "Honey", true } } },
+			{ Id = "HC467", Name = "Leafy Landmines", Level = 1, Mutation = nil, Reward = "3x JellyBeans", Slots = { { 1, 1, "Bomber", false }, { 1, 2, "Looker", false }, { 2, 1, "Rascal", false } } },
+			{ Id = "HC468", Name = "Blue Barrage", Level = 1, Mutation = "Gather Amount", Reward = "3x BlueExtract", Slots = { { 1, 1, "Buoyant", false }, { 1, 2, "Demo", false }, { 1, 3, "Buoyant", false } } },
+			{ Id = "HC469", Name = "Instant Gratification", Level = 1, Mutation = "Instant Conversion", Reward = "1x CausticWax", Slots = { { 1, 2, "Honey", true }, { 2, 1, "Vector", true }, { 2, 2, "Precise", true }, { 3, 2, "Demon", true } } },
+			{ Id = "HC470", Name = "Pentamarks", Level = 1, Mutation = "Gather Amount", Reward = "1x LoadedDice", Slots = { { 1, 1, "Vector", true }, { 1, 2, "Stubborn", true }, { 2, 1, "Basic", true }, { 3, 1, "Hasty", true }, { 3, 2, "Vector", true } } },
+			{ Id = "HC471", Name = "Frog's Farewell", Level = 1, Mutation = "Gather Amount", Reward = "1x SwirledWax", Slots = { { 1, 1, "Tadpole", false }, { 1, 2, "Tadpole", false }, { 2, 1, "Tadpole", false }, { 2, 2, "Bomber", false } } },
+			{ Id = "HC472", Name = "Greyscale", Level = 1, Mutation = nil, Reward = "1x TropicalDrink", Slots = { { 1, 2, "Brave", false }, { 2, 1, "Vector", false }, { 3, 1, "Shy", false } } },
+			{ Id = "HC473", Name = "Bullies", Level = 1, Mutation = "Attack", Reward = "5x Stinger", Slots = { { 1, 1, "Rascal", false }, { 2, 1, "Baby", false }, { 3, 1, "Rascal", false } } },
+			{ Id = "HC474", Name = "Yellow Magic Orchestra", Level = 1, Mutation = nil, Reward = "3x Enzymes", Slots = { { 1, 2, "Hasty", false }, { 1, 3, "Honey", false }, { 2, 1, "Music", false } } },
+			{ Id = "HC475", Name = "Walk On The Wild Side", Level = 1, Mutation = nil, Reward = "1x CausticWax", Slots = { { 1, 2, "Vicious", true }, { 1, 3, "Lion", true }, { 1, 4, "Spicy", true }, { 2, 1, "Music", true }, { 2, 2, "Ninja", true } } },
+			{ Id = "HC476", Name = "Forever Young", Level = 1, Mutation = "Ability Rate", Reward = "1x SwirledWax", Slots = { { 1, 2, "Basic", true }, { 2, 1, "Baby", true }, { 2, 2, "Basic", true }, { 2, 3, "Diamond", true }, { 3, 2, "Basic", true } } },
+			{ Id = "HC477", Name = "Boom, Boom, Boom, Boom!!", Level = 1, Mutation = nil, Reward = "1x BlackBalloon", Slots = { { 1, 1, "Commander", true }, { 2, 1, "Buoyant", false }, { 3, 2, "Bomber", true }, { 4, 2, "Demo", true } } },
+			{ Id = "HC478", Name = "Puddle Buddies", Level = 1, Mutation = nil, Reward = "3x BlueExtract", Slots = { { 1, 3, "Bumble", false }, { 2, 2, "Bubble", false }, { 3, 2, "Tadpole", false }, { 4, 1, "Cool", false } } },
+			{ Id = "HC479", Name = "Knock On Wood", Level = 1, Mutation = nil, Reward = "10x Coconut", Slots = { { 1, 1, "Carpenter", false }, { 2, 1, "Commander", false }, { 2, 2, "Basic", false } } },
+			{ Id = "HC480", Name = "Furry Friends", Level = 1, Mutation = nil, Reward = "1x SmoothDice", Slots = { { 1, 2, "Tabby", false }, { 2, 1, "Bear", false }, { 3, 2, "Puppy", false } } },
+			{ Id = "HC481", Name = "Wish Upon a Mark", Level = 1, Mutation = nil, Reward = "1x Glitter", Slots = { { 1, 1, "Stubborn", true }, { 1, 2, "Shocked", true }, { 1, 3, "Cool", true }, { 1, 4, "Carpenter", true } } },
+			{ Id = "HC482", Name = "Sprout Slayers", Level = 1, Mutation = "Gather Amount", Reward = "3x MagicBean", Slots = { { 1, 1, "Looker", false }, { 1, 2, "Riley", false }, { 1, 3, "Lion", false } } },
+			{ Id = "HC483", Name = "I Want My Honey And I Want It Now", Level = 1, Mutation = "Convert Rate", Reward = "3x Enzymes", Slots = { { 1, 2, "Honey", true }, { 2, 1, "Stubborn", true }, { 2, 2, "Diamond", true }, { 3, 2, "Gummy", true } } },
+			{ Id = "HC484", Name = "Fighter Jet", Level = 1, Mutation = "Movespeed", Reward = "1x WhiteBalloon", Slots = { { 1, 4, "Vector", true }, { 2, 1, "Commander", true }, { 2, 2, "Carpenter", true }, { 2, 3, "Precise", true }, { 3, 4, "Vector", true } } },
+			{ Id = "HC485", Name = "Trampoline", Level = 1, Mutation = nil, Reward = "10x Coconut", Slots = { { 1, 1, "Vector", false }, { 1, 2, "Demo", false }, { 1, 3, "Vector", false } } },
+			{ Id = "HC486", Name = "True Blue", Level = 1, Mutation = nil, Reward = "3x BlueExtract", Slots = { { 1, 2, "Diamond", false }, { 1, 3, "Frosty", false }, { 2, 1, "Cool", false }, { 2, 2, "Bucko", false }, { 3, 2, "Ninja", false }, { 3, 3, "Bubble", false } } },
+			{ Id = "HC487", Name = "Bubblegum Grenades", Level = 1, Mutation = nil, Reward = "1x Glue", Slots = { { 1, 2, "Bubble", false }, { 2, 1, "Stubborn", true }, { 2, 2, "Gummy", false }, { 3, 2, "Demo", false } } },
+			{ Id = "HC488", Name = "Degunkulation", Level = 1, Mutation = "Ability Rate", Reward = "2x Glue", Slots = { { 1, 2, "Vector", true }, { 1, 3, "Vector", true }, { 2, 1, "Honey", true } } },
+			{ Id = "HC489", Name = "On The Mark", Level = 1, Mutation = nil, Reward = "3x Glue", Slots = { { 1, 1, "Carpenter", true }, { 2, 1, "Carpenter", true }, { 3, 2, "Fuzzy", true } } },
+			{ Id = "HC490", Name = "The Accelerators", Level = 1, Mutation = nil, Reward = "1x PurplePotion", Slots = { { 1, 2, "Rad", true }, { 2, 1, "Hasty", true }, { 3, 2, "Cool", true } } },
+			{ Id = "HC491", Name = "Fleeting Tune", Level = 1, Mutation = nil, Reward = "2x Oil", Slots = { { 1, 2, "Hasty", false }, { 1, 3, "Exhausted", false }, { 2, 1, "Music", false } } },
+			{ Id = "HC492", Name = "The Overclockers", Level = 1, Mutation = nil, Reward = "1x RoboPass", Slots = { { 1, 1, "Hasty", true }, { 1, 2, "Digital", true }, { 1, 3, "Ninja", true } } },
+			{ Id = "HC493", Name = "Aphid Hunters", Level = 1, Mutation = nil, Reward = "5x Stinger", Slots = { { 1, 1, "Looker", false }, { 1, 2, "Lion", false }, { 2, 1, "Commander", false } } },
+			{ Id = "HC494", Name = "White Out", Level = 1, Mutation = "Instant Conversion", Reward = "2x Glue", Slots = { { 1, 2, "Vector", false }, { 2, 1, "Fuzzy", false }, { 3, 1, "Bomber", false } } },
+			{ Id = "HC495", Name = "Out Of Reach", Level = 1, Mutation = nil, Reward = "1x AtomicTreat", Slots = { { 1, 1, "Shocked", true }, { 1, 2, "Exhausted", true }, { 2, 2, "Rage", true } } },
+			{ Id = "HC496", Name = "Fertile Fields", Level = 1, Mutation = "Gather Amount", Reward = "1x Glitter", Slots = { { 1, 1, "Basic", false }, { 2, 1, "Bear", false }, { 3, 2, "Festive", false }, { 4, 2, "Fuzzy", false } } },
+			{ Id = "HC497", Name = "Double Time", Level = 1, Mutation = nil, Reward = "5x JellyBeans", Slots = { { 1, 2, "Stubborn", true }, { 2, 1, "Looker", true }, { 2, 2, "Digital", true } } },
+			{ Id = "HC498", Name = "Reaction Time", Level = 1, Mutation = nil, Reward = "10x Whirligig", Slots = { { 1, 2, "Looker", true }, { 2, 1, "Stubborn", true }, { 2, 2, "Bucko", true }, { 3, 2, "Hasty", true } } },
+			{ Id = "HC499", Name = "Shuriken Shards", Level = 1, Mutation = nil, Reward = "3x BlueExtract", Slots = { { 1, 1, "Ninja", true }, { 2, 1, "Bubble", true }, { 3, 2, "Ninja", true } } },
+			{ Id = "HC500", Name = "The Main Event", Level = 1, Mutation = nil, Reward = "1x SuperSmoothie", Slots = { { 1, 2, "Gummy", false }, { 1, 3, "Tabby", false }, { 2, 1, "Bear", false }, { 2, 3, "Photon", false }, { 3, 2, "Festive", false }, { 3, 3, "Puppy", false } } },
+			{ Id = "HC501", Name = "Bleached Boosters", Level = 1, Mutation = nil, Reward = "1x TropicalDrink", Slots = { { 1, 2, "Lion", true }, { 1, 3, "Bomber", true }, { 2, 1, "Fuzzy", true }, { 2, 2, "Baby", true }, { 3, 2, "Carpenter", true } } },
+			{ Id = "HC502", Name = "Culling Polygons", Level = 1, Mutation = "Energy", Reward = "5x Micro-Converter", Slots = { { 1, 1, "Spicy", false }, { 2, 1, "Vector", false }, { 3, 1, "Bubble", false } } },
+			{ Id = "HC503", Name = "Lobflation", Level = 1, Mutation = nil, Reward = "1x WhiteBalloon", Slots = { { 1, 1, "Buoyant", false }, { 1, 2, "Honey", false }, { 2, 2, "Buoyant", false } } },
+			{ Id = "HC504", Name = "Cool Catchers", Level = 1, Mutation = nil, Reward = "3x JellyBeans", Slots = { { 1, 1, "Puppy", false }, { 2, 1, "Cool", false }, { 2, 2, "Frosty", false } } },
+			{ Id = "HC505", Name = "Dazzling Drain", Level = 1, Mutation = nil, Reward = "1x Glitter", Slots = { { 1, 3, "Buoyant", true }, { 2, 2, "Diamond", true }, { 3, 2, "Vector", true }, { 4, 1, "Diamond", true } } },
+			{ Id = "HC506", Name = "Fleeting Marks", Level = 1, Mutation = "Movespeed", Reward = "20x Whirligig", Slots = { { 1, 2, "Carpenter", true }, { 2, 1, "Precise", true }, { 3, 2, "Hasty", true }, { 3, 3, "Vector", true } } },
+		}
+
+		return {
+			Combos = COMBOS,
+			BeeRarity = BEE_RARITY,
+			ExpectedRJ = EXPECTED_RJ,
+		}
+	end
+	Modules.HiveComboData = function()
+		local cached = Modules.cache.HiveComboData
+		if not cached then
+			cached = { value = __mod() }
+			Modules.cache.HiveComboData = cached
+		end
+		return cached.value
+	end
+end
+
+-- [HiveComboSolver] src/game/HiveComboSolver.luau
+do
+	local function __mod()
+		-- @module HiveComboSolver: Exact hex-grid placement, cost estimation, and swap/roll planning for BSS Hive Combos
+		local comboData = Modules.HiveComboData()
+		local gameBridge = Modules.GameBridge()
+
+		local COMBOS = comboData.Combos
+		local BEE_RARITY = comboData.BeeRarity
+		local EXPECTED_RJ = comboData.ExpectedRJ
+
+		local function cellKey(col, row)
+			return col * 100 + row
+		end
+
+		local function isCellUnlocked(col, row, unlockedCells)
+			if col < 1 or col > 5 or row < 1 or row > 10 then
+				return false
+			end
+			local limit = if type(unlockedCells) == "number" then unlockedCells else 25
+			return (row - 1) * 5 + (col - 1) + 1 <= limit
+		end
+
+		local function readHiveCells(honeycomb)
+			local cells = {}
+			if type(honeycomb) ~= "table" then
+				return cells
+			end
+			for xKey, colTable in pairs(honeycomb) do
+				local col = if type(xKey) == "string" then tonumber(string.sub(xKey, 2)) else nil
+				if col and type(colTable) == "table" then
+					for yKey, cell in pairs(colTable) do
+						local row = if type(yKey) == "string" then tonumber(string.sub(yKey, 2)) else nil
+						if row and type(cell) == "table" and cell.Type and cell.Type ~= "Empty" then
+							cells[cellKey(col, row)] = cell
+						end
+					end
+				end
+			end
+			return cells
+		end
+
+		local function isBeeGifted(cell)
+			if type(cell) ~= "table" or type(cell.Traits) ~= "table" then
+				return false
+			end
+			return table.find(cell.Traits, "Gifted") ~= nil
+		end
+
+		local function beeHasMutationGroup(cell, groupName)
+			if not groupName then
+				return true
+			end
+			if type(cell) ~= "table" or type(cell.Mutas) ~= "table" then
+				return false
+			end
+			local ok, beeMutations = pcall(function()
+				return require(game.ReplicatedStorage.BeeStats.BeeMutations)
+			end)
+			if not ok or not beeMutations then
+				return false
+			end
+			for mutaName in pairs(cell.Mutas) do
+				local def = beeMutations.GetMutationDef(mutaName)
+				if def and def.Group == groupName then
+					return true
+				end
+			end
+			return false
+		end
+
+		-- Exact hex offset placement matching ReplicatedStorage.HiveCombos.placeSlots
+		local function placeComboAt(combo, anchorCol, anchorRow)
+			local first = combo.Slots[1]
+			if not first then
+				return nil
+			end
+			local baseCol, baseRow = first[1], first[2]
+			local baseDoubleY = if baseCol % 2 == 0 then baseRow * 2 + 1 else baseRow * 2
+			local anchorDoubleY = if anchorCol % 2 == 0 then anchorRow * 2 + 1 else anchorRow * 2
+
+			local placed = {}
+			for i, slot in ipairs(combo.Slots) do
+				local sCol, sRow = slot[1], slot[2]
+				local sDoubleY = if sCol % 2 == 0 then sRow * 2 + 1 else sRow * 2
+				local stepCol = sCol - baseCol
+				local stepDoubleY = sDoubleY - baseDoubleY
+
+				local targetCol = anchorCol + stepCol
+				local targetDoubleY = anchorDoubleY + stepDoubleY
+				if targetCol % 2 == 0 then
+					targetDoubleY -= 1
+				end
+				if targetDoubleY % 2 ~= 0 then
+					return nil
+				end
+				local targetRow = targetDoubleY / 2
+				if targetCol < 1 or targetCol > 5 or targetRow < 1 or targetRow > 10 then
+					return nil
+				end
+				placed[i] = {
+					Col = targetCol,
+					Row = targetRow,
+					Bee = slot[3],
+					Gifted = slot[4] == true,
+				}
+			end
+			return placed
+		end
+
+		local function isComboDiscovered(cache, combo)
+			local hc = if type(cache) == "table" then cache.HiveCombos else nil
+			local disc = if type(hc) == "table" then hc.Discovered else nil
+			if type(disc) ~= "table" then
+				return false
+			end
+			return table.find(disc, combo.Id) ~= nil or table.find(disc, combo.Name) ~= nil
+		end
+
+		local function canRollCell(cell, options)
+			if not cell then
+				return false
+			end
+			local rarity = BEE_RARITY[cell.Type]
+			if rarity == "Event" then
+				return false
+			end
+			if rarity == "Mythic" and not options.AllowRollMythic then
+				return false
+			end
+			if isBeeGifted(cell) and not options.AllowRollGifted then
+				return false
+			end
+			return true
+		end
+
+		local function canRollTargetBee(beeType, needGifted, needMutation, options)
+			if not options.UseRoyalJelly then
+				return false, 0
+			end
+			if needGifted or needMutation then
+				return false, 0
+			end
+			local rarity = BEE_RARITY[beeType]
+			if rarity == "Rare" or rarity == "Epic" then
+				return true, EXPECTED_RJ[rarity] or 40
+			end
+			if rarity == "Legendary" and options.AllowLegendaryRJ then
+				return true, EXPECTED_RJ.Legendary or 267
+			end
+			return false, 0
+		end
+
+		-- Check if a single combo can be formed at (anchorCol, anchorRow)
+		local function planComboPlacement(combo, anchorCol, anchorRow, hiveCells, unlockedCells, options)
+			local placed = placeComboAt(combo, anchorCol, anchorRow)
+			if not placed then
+				return nil
+			end
+
+			-- Verify all slots are unlocked and occupied (cannot jelly empty cells)
+			local targetKeys = {}
+			for _, slot in ipairs(placed) do
+				if not isCellUnlocked(slot.Col, slot.Row, unlockedCells) then
+					return nil
+				end
+				local k = cellKey(slot.Col, slot.Row)
+				if not hiveCells[k] then
+					return nil
+				end
+				targetKeys[k] = true
+			end
+
+			-- Track which existing hive cells have been claimed as swap sources
+			local usedSources = {}
+			local swaps = {}
+			local rolls = {}
+			local estRJ = 0
+			local alreadyMatched = 0
+
+			for _, slot in ipairs(placed) do
+				local k = cellKey(slot.Col, slot.Row)
+				local current = hiveCells[k]
+				local lvlOk = (current.Lvl or 1) >= combo.Level
+				local giftedOk = (not slot.Gifted) or isBeeGifted(current)
+				local mutaOk = beeHasMutationGroup(current, combo.Mutation)
+
+				if current.Type == slot.Bee and lvlOk and giftedOk and mutaOk then
+					alreadyMatched += 1
+					usedSources[k] = true
+					continue
+				end
+
+				-- Try borrowing an existing matching bee via Slot-Swapper first (if enabled)
+				local swapped = false
+				if options.UseSlotSwapper then
+					local bestSrcCol, bestSrcRow, bestSrcKey, bestScore
+					for srcKey, srcCell in pairs(hiveCells) do
+						if usedSources[srcKey] or targetKeys[srcKey] then
+							continue
+						end
+						if srcCell.Type ~= slot.Bee then
+							continue
+						end
+						if (srcCell.Lvl or 1) < combo.Level then
+							continue
+						end
+						if slot.Gifted and not isBeeGifted(srcCell) then
+							continue
+						end
+						if not beeHasMutationGroup(srcCell, combo.Mutation) then
+							continue
+						end
+						local score = if isBeeGifted(srcCell) and not slot.Gifted then 1 else 0
+						if not bestScore or score < bestScore then
+							bestScore = score
+							bestSrcKey = srcKey
+							bestSrcCol = math.floor(srcKey / 100)
+							bestSrcRow = srcKey % 100
+						end
+					end
+
+					if bestSrcKey then
+						usedSources[bestSrcKey] = true
+						table.insert(swaps, {
+							FromCol = bestSrcCol,
+							FromRow = bestSrcRow,
+							ToCol = slot.Col,
+							ToRow = slot.Row,
+							Bee = slot.Bee,
+						})
+						swapped = true
+					end
+				end
+
+				if swapped then
+					continue
+				end
+
+				-- Otherwise try rolling with Royal Jelly if this cell is safe to roll
+				if (current.Lvl or 1) < combo.Level then
+					return nil
+				end
+				if not canRollCell(current, options) then
+					return nil
+				end
+				local rollable, rjCost = canRollTargetBee(slot.Bee, slot.Gifted, combo.Mutation, options)
+				if not rollable then
+					return nil
+				end
+
+				table.insert(rolls, {
+					Col = slot.Col,
+					Row = slot.Row,
+					TargetBee = slot.Bee,
+					OriginalBee = current.Type,
+					OriginalGifted = isBeeGifted(current),
+					OriginalRarity = BEE_RARITY[current.Type] or "Rare",
+					EstRJ = rjCost,
+				})
+				estRJ += rjCost
+			end
+
+			return {
+				Combo = combo,
+				AnchorCol = anchorCol,
+				AnchorRow = anchorRow,
+				Placed = placed,
+				Swaps = swaps,
+				Rolls = rolls,
+				AlreadyMatched = alreadyMatched,
+				EstRJ = estRJ,
+				SwappersNeeded = #swaps * 2, -- swap in + swap back
+			}
+		end
+
+		-- Find the best placement for a combo that includes (anchorCol, anchorRow)
+		local function findBestPlacementNear(combo, anchorCol, anchorRow, hiveCells, unlockedCells, options)
+			local bestPlan
+			local bestCost = math.huge
+
+			-- Try placing any slot of the combo onto (anchorCol, anchorRow)
+			for row = 1, 10 do
+				for col = 1, 5 do
+					local placed = placeComboAt(combo, col, row)
+					if not placed then
+						continue
+					end
+					local touchesAnchor = false
+					for _, slot in ipairs(placed) do
+						if slot.Col == anchorCol and slot.Row == anchorRow then
+							touchesAnchor = true
+							break
+						end
+					end
+					if not touchesAnchor then
+						continue
+					end
+
+					local plan = planComboPlacement(combo, col, row, hiveCells, unlockedCells, options)
+					if plan then
+						local cost = plan.SwappersNeeded * 500 + plan.EstRJ + #plan.Rolls * 10
+						if cost < bestCost then
+							bestCost = cost
+							bestPlan = plan
+						end
+					end
+				end
+			end
+
+			return bestPlan
+		end
+
+		-- Evaluate all undiscovered combos achievable at anchor (anchorCol, anchorRow)
+		local function evaluateAnchor(anchorCol, anchorRow, options)
+			local cache = gameBridge.Cache()
+			if type(cache) ~= "table" or type(cache.Honeycomb) ~= "table" then
+				return nil
+			end
+
+			local hiveCells = readHiveCells(cache.Honeycomb)
+			local unlockedCells = cache.UnlockedCells or 25
+
+			local plans = {}
+			local whiteCells = {}
+			local purpleCells = {}
+			local totalEstRJ = 0
+			local maxSwappersSingle = 0
+			local totalSwappersAll = 0
+			local plainCount = 0
+			local giftedComboCount = 0
+
+			for _, combo in ipairs(COMBOS) do
+				if isComboDiscovered(cache, combo) then
+					continue
+				end
+
+				local plan = findBestPlacementNear(combo, anchorCol, anchorRow, hiveCells, unlockedCells, options)
+				if plan then
+					table.insert(plans, plan)
+					local hasGiftedReq = false
+					for _, slot in ipairs(combo.Slots) do
+						if slot[4] then
+							hasGiftedReq = true
+							break
+						end
+					end
+					if hasGiftedReq then
+						giftedComboCount += 1
+					else
+						plainCount += 1
+					end
+
+					totalEstRJ += plan.EstRJ
+					totalSwappersAll += plan.SwappersNeeded
+					if plan.SwappersNeeded > maxSwappersSingle then
+						maxSwappersSingle = plan.SwappersNeeded
+					end
+
+					for _, r in ipairs(plan.Rolls) do
+						whiteCells[cellKey(r.Col, r.Row)] = true
+					end
+					for _, s in ipairs(plan.Swaps) do
+						purpleCells[cellKey(s.FromCol, s.FromRow)] = true
+					end
+				end
+			end
+
+			-- Sort plans: cheapest (0 swaps & fewest RJ) first
+			table.sort(plans, function(a, b)
+				if a.SwappersNeeded ~= b.SwappersNeeded then
+					return a.SwappersNeeded < b.SwappersNeeded
+				end
+				if a.EstRJ ~= b.EstRJ then
+					return a.EstRJ < b.EstRJ
+				end
+				return #a.Combo.Slots < #b.Combo.Slots
+			end)
+
+			local rolledBees, rolledGifted, rolledMythic = 0, 0, 0
+			for k in pairs(whiteCells) do
+				local c = hiveCells[k]
+				if c then
+					rolledBees += 1
+					if isBeeGifted(c) then
+						rolledGifted += 1
+					end
+					if BEE_RARITY[c.Type] == "Mythic" then
+						rolledMythic += 1
+					end
+				end
+			end
+
+			local borrowedBees = 0
+			for _ in pairs(purpleCells) do
+				borrowedBees += 1
+			end
+
+			local ownedRJ = (cache.Eggs and cache.Eggs.RoyalJelly) or 0
+			local ownedSwappers = (cache.Eggs and cache.Eggs["Slot-Swapper"]) or 0
+
+			return {
+				AnchorCol = anchorCol,
+				AnchorRow = anchorRow,
+				Plans = plans,
+				TotalCombos = #plans,
+				PlainCombos = plainCount,
+				GiftedCombos = giftedComboCount,
+				WhiteCells = whiteCells,
+				PurpleCells = purpleCells,
+				RolledBees = rolledBees,
+				RolledGifted = rolledGifted,
+				RolledMythic = rolledMythic,
+				BorrowedBees = borrowedBees,
+				TotalEstRJ = totalEstRJ,
+				TotalSwappers = totalSwappersAll,
+				OwnedRJ = ownedRJ,
+				OwnedSwappers = ownedSwappers,
+				HiveCells = hiveCells,
+				UnlockedCells = unlockedCells,
+			}
+		end
+
+		local function getHiveSnapshot()
+			local cache = gameBridge.Cache()
+			if type(cache) ~= "table" or type(cache.Honeycomb) ~= "table" then
+				return nil
+			end
+			local discoveredCount = 0
+			if type(cache.HiveCombos) == "table" and type(cache.HiveCombos.Discovered) == "table" then
+				discoveredCount = #cache.HiveCombos.Discovered
+			end
+			return {
+				Cells = readHiveCells(cache.Honeycomb),
+				UnlockedCells = cache.UnlockedCells or 25,
+				DiscoveredCount = discoveredCount,
+				TotalCombos = #COMBOS,
+				OwnedRJ = (cache.Eggs and cache.Eggs.RoyalJelly) or 0,
+				OwnedSwappers = (cache.Eggs and cache.Eggs["Slot-Swapper"]) or 0,
+			}
+		end
+
+		return {
+			CellKey = cellKey,
+			IsCellUnlocked = isCellUnlocked,
+			IsBeeGifted = isBeeGifted,
+			ReadHiveCells = readHiveCells,
+			PlaceComboAt = placeComboAt,
+			IsComboDiscovered = isComboDiscovered,
+			EvaluateAnchor = evaluateAnchor,
+			FindBestPlacementNear = findBestPlacementNear,
+			GetHiveSnapshot = getHiveSnapshot,
+		}
+	end
+	Modules.HiveComboSolver = function()
+		local cached = Modules.cache.HiveComboSolver
+		if not cached then
+			cached = { value = __mod() }
+			Modules.cache.HiveComboSolver = cached
+		end
+		return cached.value
+	end
+end
+
+-- [HiveComboModal] src/ui/HiveComboModal.luau
+do
+	local function __mod()
+		-- @module HiveComboModal: Interactive 5x10 staggered hex-grid modal for choosing a Hive Combo anchor and previewing costs
+		local config = Modules.ConfigManager()
+		local configState = config.State
+
+		local createModal = Modules.SearchModal()
+		local createHeaderButton = Modules.BarButton()
+		local solver = Modules.HiveComboSolver()
+		local comboData = Modules.HiveComboData()
+
+		local activeModal
+
+		local RARITY_COLORS = {
+			Common = Color3.fromRGB(92, 92, 98),
+			Rare = Color3.fromRGB(72, 114, 152),
+			Epic = Color3.fromRGB(168, 134, 54),
+			Legendary = Color3.fromRGB(62, 166, 174),
+			Mythic = Color3.fromRGB(142, 86, 186),
+			Event = Color3.fromRGB(96, 168, 92),
+		}
+
+		local COLOR_LOCKED = Color3.fromRGB(28, 28, 34)
+		local COLOR_EMPTY = Color3.fromRGB(45, 45, 54)
+		local COLOR_WHITE_ROLL = Color3.fromRGB(230, 232, 240)
+		local COLOR_PURPLE_SWAP = Color3.fromRGB(168, 102, 235)
+		local COLOR_ANCHOR_STROKE = Color3.fromRGB(255, 212, 66)
+		local COLOR_GIFTED_STROKE = Color3.fromRGB(255, 236, 138)
+
+		local function getOptions()
+			return {
+				UseRoyalJelly = configState.hive_combos_rj == true,
+				UseSlotSwapper = configState.hive_combos_swapper == true,
+				AllowLegendaryRJ = configState.hive_combos_legendary == true,
+				AllowRollGifted = configState.hive_combos_roll_gifted == true,
+				AllowRollMythic = false,
+			}
+		end
+
+		local function formatNumber(n)
+			n = math.floor(tonumber(n) or 0)
+			if n >= 1000000 then
+				return string.format("%.2fM", n / 1000000)
+			elseif n >= 1000 then
+				return string.format("%.1fK", n / 1000)
+			end
+			return tostring(n)
+		end
+
+		return function(uiContext)
+			if activeModal then
+				activeModal:Destroy()
+				activeModal = nil
+				return
+			end
+
+			local modal = createModal(uiContext.Screen, uiContext.Main, "Hive Combos — Choose Place (5x10)")
+			activeModal = modal.Instance
+
+			local box = modal.Box
+			if box:FindFirstChild("TextBox") then
+				box.TextBox:Destroy()
+			end
+
+			-- Status header label
+			local headerLabel = Instance.new("TextLabel")
+			headerLabel.Name = "HeaderInfo"
+			headerLabel.BackgroundTransparency = 1
+			headerLabel.Font = Enum.Font.GothamBold
+			headerLabel.TextSize = 13
+			headerLabel.TextColor3 = Color3.fromRGB(235, 236, 242)
+			headerLabel.TextXAlignment = Enum.TextXAlignment.Left
+			headerLabel.Size = UDim2.new(1, -16, 0, 20)
+			headerLabel.LayoutOrder = 1
+			headerLabel.Parent = box
+
+			-- Legend row
+			local legendLabel = Instance.new("TextLabel")
+			legendLabel.Name = "Legend"
+			legendLabel.BackgroundTransparency = 1
+			legendLabel.Font = Enum.Font.GothamMedium
+			legendLabel.TextSize = 11
+			legendLabel.TextColor3 = Color3.fromRGB(185, 188, 200)
+			legendLabel.TextXAlignment = Enum.TextXAlignment.Left
+			legendLabel.TextWrapped = true
+			legendLabel.Text = "Gold border = Anchor | White = Rolled (RJ) | Purple = Borrowed & Returned (Slot-Swapper)"
+			legendLabel.Size = UDim2.new(1, -16, 0, 26)
+			legendLabel.LayoutOrder = 2
+			legendLabel.Parent = box
+
+			-- 5x10 Staggered Hex Grid Container
+			local cellW, cellH = 54, 28
+			local gapX, gapY = 4, 3
+			local stepX = cellW + gapX
+			local stepY = cellH + gapY
+			local gridW = 5 * stepX
+			local gridH = math.ceil(10.5 * stepY) + 6
+
+			local gridContainer = Instance.new("Frame")
+			gridContainer.Name = "HiveGrid"
+			gridContainer.BackgroundColor3 = Color3.fromRGB(22, 22, 28)
+			gridContainer.BorderSizePixel = 0
+			gridContainer.Size = UDim2.new(0, gridW + 12, 0, gridH + 12)
+			gridContainer.LayoutOrder = 3
+			gridContainer.Parent = box
+
+			local gridCorner = Instance.new("UICorner")
+			gridCorner.CornerRadius = UDim.new(0, 8)
+			gridCorner.Parent = gridContainer
+
+			-- Cost Preview Box
+			local previewLabel = Instance.new("TextLabel")
+			previewLabel.Name = "CostPreview"
+			previewLabel.BackgroundColor3 = Color3.fromRGB(26, 26, 34)
+			previewLabel.BorderSizePixel = 0
+			previewLabel.Font = Enum.Font.GothamMedium
+			previewLabel.TextSize = 12
+			previewLabel.TextColor3 = Color3.fromRGB(232, 234, 240)
+			previewLabel.TextXAlignment = Enum.TextXAlignment.Left
+			previewLabel.TextYAlignment = Enum.TextYAlignment.Top
+			previewLabel.TextWrapped = true
+			previewLabel.AutomaticSize = Enum.AutomaticSize.Y
+			previewLabel.Size = UDim2.new(1, -16, 0, 80)
+			previewLabel.LayoutOrder = 4
+			previewLabel.Parent = box
+
+			local previewPad = Instance.new("UIPadding")
+			previewPad.PaddingLeft = UDim.new(0, 8)
+			previewPad.PaddingRight = UDim.new(0, 8)
+			previewPad.PaddingTop = UDim.new(0, 6)
+			previewPad.PaddingBottom = UDim.new(0, 6)
+			previewPad.Parent = previewLabel
+
+			local previewCorner = Instance.new("UICorner")
+			previewCorner.CornerRadius = UDim.new(0, 6)
+			previewCorner.Parent = previewLabel
+
+			local cellButtons = {}
+			local refreshGrid
+
+			for col = 1, 5 do
+				for row = 1, 10 do
+					local btn = Instance.new("TextButton")
+					btn.Name = `Cell_{col}_{row}`
+					btn.AutoButtonColor = false
+					btn.BorderSizePixel = 0
+					btn.Font = Enum.Font.GothamBold
+					btn.TextSize = 10
+					btn.TextTruncate = Enum.TextTruncate.AtEnd
+					btn.Size = UDim2.new(0, cellW, 0, cellH)
+					local yOffset = (10 - row + (if col % 2 == 0 then 0 else 0.5)) * stepY
+					btn.Position = UDim2.new(0, 6 + (col - 1) * stepX, 0, 6 + math.floor(yOffset))
+					btn.Parent = gridContainer
+
+					local corner = Instance.new("UICorner")
+					corner.CornerRadius = UDim.new(0, 6)
+					corner.Parent = btn
+
+					local stroke = Instance.new("UIStroke")
+					stroke.Name = "Stroke"
+					stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+					stroke.Thickness = 1
+					stroke.Color = Color3.fromRGB(52, 52, 64)
+					stroke.Parent = btn
+
+					btn.Activated:Connect(function()
+						local snap = solver.GetHiveSnapshot()
+						if not snap or not solver.IsCellUnlocked(col, row, snap.UnlockedCells) then
+							return
+						end
+						config.Set("hive_combos_col", col)
+						config.Set("hive_combos_row", row)
+						refreshGrid()
+					end)
+
+					cellButtons[solver.CellKey(col, row)] = btn
+				end
+			end
+
+			refreshGrid = function()
+				local snap = solver.GetHiveSnapshot()
+				if not snap then
+					headerLabel.Text = "Claim a hive first to view your 5x10 grid."
+					previewLabel.Text = "No hive data available."
+					return
+				end
+
+				headerLabel.Text = `Discovered: {snap.DiscoveredCount}/{snap.TotalCombos}  |  RJ: {formatNumber(snap.OwnedRJ)}  |  Slot-Swappers: {snap.OwnedSwappers}`
+
+				local anchorCol = tonumber(configState.hive_combos_col) or 1
+				local anchorRow = tonumber(configState.hive_combos_row) or 1
+				local eval = solver.EvaluateAnchor(anchorCol, anchorRow, getOptions())
+
+				for col = 1, 5 do
+					for row = 1, 10 do
+						local k = solver.CellKey(col, row)
+						local btn = cellButtons[k]
+						local stroke = btn:FindFirstChild("Stroke")
+						local unlocked = solver.IsCellUnlocked(col, row, snap.UnlockedCells)
+						local cell = snap.Cells[k]
+						local isAnchor = col == anchorCol and row == anchorRow
+
+						if not unlocked then
+							btn.BackgroundColor3 = COLOR_LOCKED
+							btn.TextColor3 = Color3.fromRGB(90, 90, 102)
+							btn.Text = "Locked"
+							if stroke then
+								stroke.Thickness = 1
+								stroke.Color = Color3.fromRGB(40, 40, 48)
+							end
+						elseif not cell then
+							btn.BackgroundColor3 = COLOR_EMPTY
+							btn.TextColor3 = Color3.fromRGB(150, 152, 164)
+							btn.Text = `{col},{row}`
+							if stroke then
+								stroke.Thickness = if isAnchor then 2 else 1
+								stroke.Color = if isAnchor then COLOR_ANCHOR_STROKE else Color3.fromRGB(64, 64, 76)
+							end
+						else
+							local isWhite = eval and eval.WhiteCells[k] == true
+							local isPurple = eval and eval.PurpleCells[k] == true
+							local gifted = solver.IsBeeGifted(cell)
+							local rarity = comboData.BeeRarity[cell.Type] or "Rare"
+
+							if isWhite then
+								btn.BackgroundColor3 = COLOR_WHITE_ROLL
+								btn.TextColor3 = Color3.fromRGB(20, 22, 28)
+							elseif isPurple then
+								btn.BackgroundColor3 = COLOR_PURPLE_SWAP
+								btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+							else
+								btn.BackgroundColor3 = RARITY_COLORS[rarity] or COLOR_EMPTY
+								btn.TextColor3 = Color3.fromRGB(245, 246, 250)
+							end
+
+							btn.Text = (if gifted then "*" else "") .. tostring(cell.Type)
+							if stroke then
+								if isAnchor then
+									stroke.Thickness = 2.5
+									stroke.Color = COLOR_ANCHOR_STROKE
+								elseif gifted then
+									stroke.Thickness = 1.5
+									stroke.Color = COLOR_GIFTED_STROKE
+								else
+									stroke.Thickness = 1
+									stroke.Color = Color3.fromRGB(52, 52, 64)
+								end
+							end
+						end
+					end
+				end
+
+				if not eval or eval.TotalCombos == 0 then
+					previewLabel.Text = `Anchor ({anchorCol}, {anchorRow}): No unlockable undiscovered combos with current settings.\nTry another cell or enable Use Royal Jelly / Use Slot-Swappers.`
+					return
+				end
+
+				local lines = {
+					`Anchor: Col {anchorCol}, Row {anchorRow}`,
+					`Combos to unlock: {eval.TotalCombos} (Plain: {eval.PlainCombos}, Gifted-req: {eval.GiftedCombos})`,
+					`White (rolled): {eval.RolledBees} bees (Gifted: {eval.RolledGifted}, Mythic: {eval.RolledMythic}) | Est. RJ: ~{formatNumber(eval.TotalEstRJ)}`,
+					`Purple (Slot-Swapper): {eval.BorrowedBees} bees borrowed & returned | Swappers needed: {eval.TotalSwappers} (Owned: {eval.OwnedSwappers})`,
+				}
+
+				local sample = {}
+				for i = 1, math.min(5, #eval.Plans) do
+					local p = eval.Plans[i]
+					table.insert(sample, `{p.Combo.Name} ({p.Combo.Reward})`)
+				end
+				if #sample > 0 then
+					table.insert(lines, "Next up: " .. table.concat(sample, ", "))
+				end
+
+				previewLabel.Text = table.concat(lines, "\n")
+			end
+
+			local refreshBtn = createHeaderButton(modal.Bar, "Refresh", UDim2.new(1, -155, 0, 3.5))
+			refreshBtn.Activated:Connect(refreshGrid)
+
+			local unsubs = {
+				config.Subscribe("hive_combos_col", refreshGrid),
+				config.Subscribe("hive_combos_row", refreshGrid),
+				config.Subscribe("hive_combos_rj", refreshGrid),
+				config.Subscribe("hive_combos_swapper", refreshGrid),
+				config.Subscribe("hive_combos_legendary", refreshGrid),
+				config.Subscribe("hive_combos_roll_gifted", refreshGrid),
+			}
+
+			refreshGrid()
+
+			modal.Instance.Destroying:Once(function()
+				activeModal = nil
+				for _, unsub in ipairs(unsubs) do
+					if unsub then
+						unsub()
+					end
+				end
+			end)
+		end
+	end
+	Modules.HiveComboModal = function()
+		local cached = Modules.cache.HiveComboModal
+		if not cached then
+			cached = { value = __mod() }
+			Modules.cache.HiveComboModal = cached
+		end
+		return cached.value
+	end
+end
+
+-- [HiveComboTask] src/game/HiveComboTask.luau
+do
+	local function __mod()
+		-- @module HiveComboTask: Automatically discovers Hive Combos using Royal Jelly and/or Slot-Swappers with safe swap-back & restore
+		local tasks = Modules.TaskQueue()
+		local config = Modules.ConfigManager()
+		local configState = config.State
+
+		local sessionState = Modules.SessionState()
+		local context = sessionState.Context
+
+		local services = Modules.Services()
+		local localPlayer = services.LocalPlayer
+		local replicatedStorage = services.ReplicatedStorage
+
+		local gameBridge = Modules.GameBridge()
+		local movement = Modules.MovementController()
+		local solver = Modules.HiveComboSolver()
+		local comboData = Modules.HiveComboData()
+
+		local function getEventsModule()
+			local ok, mod = pcall(function()
+				return require(replicatedStorage.Events)
+			end)
+			return if ok then mod else nil
+		end
+
+		local function getClientStatCache()
+			local ok, mod = pcall(function()
+				return require(replicatedStorage.ClientStatCache)
+			end)
+			return if ok then mod else nil
+		end
+
+		local function getOptions()
+			return {
+				UseRoyalJelly = configState.hive_combos_rj == true,
+				UseSlotSwapper = configState.hive_combos_swapper == true,
+				AllowLegendaryRJ = configState.hive_combos_legendary == true,
+				AllowRollGifted = configState.hive_combos_roll_gifted == true,
+				AllowRollMythic = false, -- Always protect Mythic bees from accidental rolling
+			}
+		end
+
+		local function isAborted()
+			return not sessionState.Active
+				or not configState.autofarm
+				or not configState.hive_combos
+				or context.Cancelled
+				or not sessionState.Humanoid
+				or sessionState.Humanoid.Health <= 0
+		end
+
+		local function ensureNearHive()
+			local hiveObj = localPlayer:FindFirstChild("Honeycomb")
+			local hive = if hiveObj and hiveObj:IsA("ObjectValue") then hiveObj.Value else nil
+			if not hive then
+				return false
+			end
+
+			local spawnPosVal = hive:FindFirstChild("SpawnPos")
+			if not spawnPosVal or not spawnPosVal:IsA("CFrameValue") then
+				return false
+			end
+
+			local hivePos = spawnPosVal.Value.Position
+			local root = sessionState.Root
+			if not root then
+				return false
+			end
+
+			local dx = root.Position.X - hivePos.X
+			local dz = root.Position.Z - hivePos.Z
+			if dx * dx + dz * dz > 30 * 30 then
+				local target = hivePos + Vector3.new(0, 0, 6)
+				if not movement.Move(target, "Hive") then
+					return false
+				end
+			end
+
+			return not isAborted()
+		end
+
+		local function tryBuyRoyalJelly(amount)
+			if not configState.hive_combos_buy_rj then
+				return false
+			end
+			local buyAmt = math.clamp(amount or 100, 1, 1000)
+			local ok = pcall(function()
+				gameBridge.Event.ItemPackageEvent("Purchase", {
+					Category = "Eggs",
+					Type = "RoyalJelly",
+					Amount = buyAmt,
+				})
+			end)
+			if ok then
+				task.wait(0.35)
+			end
+			local cache = gameBridge.Cache()
+			return type(cache) == "table" and type(cache.Eggs) == "table" and (cache.Eggs.RoyalJelly or 0) > 0
+		end
+
+		local function swapSlots(eventsMod, statCache, x1, y1, x2, y2)
+			local ok, swapped, countOrReason, newHoneycomb, eggUses = pcall(function()
+				return eventsMod.ClientCall("SwapHiveSlots", x1, y1, x2, y2)
+			end)
+			if not ok or swapped ~= true then
+				return false, tostring(countOrReason)
+			end
+			if statCache then
+				pcall(function()
+					if type(countOrReason) == "number" then
+						statCache:Set({ "Eggs", "Slot-Swapper" }, countOrReason)
+					end
+					if type(newHoneycomb) == "table" then
+						statCache:Set("Honeycomb", newHoneycomb)
+					end
+					if type(eggUses) == "table" then
+						statCache:Set({ "Totals", "EggUses" }, eggUses)
+					end
+				end)
+			end
+			task.wait(0.45)
+			return true
+		end
+
+		local function rollCellToBee(eventsMod, statCache, col, row, targetBee, maxAttempts)
+			local console = sessionState.Console
+			local attempts = 0
+			local limit = maxAttempts or 1500
+
+			while attempts < limit and not isAborted() do
+				local cache = gameBridge.Cache()
+				local cells = if type(cache) == "table" then solver.ReadHiveCells(cache.Honeycomb) else {}
+				local current = cells[solver.CellKey(col, row)]
+				if current and current.Type == targetBee then
+					return true
+				end
+
+				local ownedRJ = if type(cache) == "table" and type(cache.Eggs) == "table" then (cache.Eggs.RoyalJelly or 0) else 0
+				if ownedRJ <= 0 then
+					if not tryBuyRoyalJelly(100) then
+						return false, "no_rj"
+					end
+				end
+
+				attempts += 1
+				if console and attempts % 25 == 1 then
+					console.Status(true, `Hive Combos: Rolling ({col},{row}) -> {targetBee} ({attempts})`)
+				end
+
+				local ok, newEggCount, success, newHoneycomb, discoveredBees, eggUses = pcall(function()
+					return eventsMod.ClientCall("ConstructHiveCellFromEgg", col, row, "RoyalJelly", 1, false, nil)
+				end)
+				if not ok or not success then
+					task.wait(0.25)
+					continue
+				end
+
+				if statCache then
+					pcall(function()
+						if type(newEggCount) == "number" then
+							statCache:Set({ "Eggs", "RoyalJelly" }, newEggCount)
+						end
+						if type(newHoneycomb) == "table" then
+							statCache:Set("Honeycomb", newHoneycomb)
+						end
+						if type(discoveredBees) == "table" then
+							statCache:Set("DiscoveredBees", discoveredBees)
+						end
+						if type(eggUses) == "table" then
+							statCache:Set({ "Totals", "EggUses" }, eggUses)
+						end
+					end)
+				end
+
+				if type(newHoneycomb) == "table" then
+					local updatedCells = solver.ReadHiveCells(newHoneycomb)
+					local updated = updatedCells[solver.CellKey(col, row)]
+					if updated and updated.Type == targetBee then
+						task.wait(0.15)
+						return true
+					end
+				end
+
+				task.wait(0.12)
+			end
+
+			return false, if isAborted() then "aborted" else "limit"
+		end
+
+		local function restoreSwaps(eventsMod, statCache, appliedSwaps)
+			for i = #appliedSwaps, 1, -1 do
+				local s = appliedSwaps[i]
+				swapSlots(eventsMod, statCache, s.ToCol, s.ToRow, s.FromCol, s.FromRow)
+			end
+		end
+
+		tasks.Add("hive_combos", function()
+			if not configState.hive_combos then
+				return true
+			end
+
+			local anchorCol = tonumber(configState.hive_combos_col) or 0
+			local anchorRow = tonumber(configState.hive_combos_row) or 0
+			if anchorCol < 1 or anchorCol > 5 or anchorRow < 1 or anchorRow > 10 then
+				if sessionState.Notify then
+					sessionState.Notify("Hive Combos", "Please select a starting cell in the 5x10 Hive Grid first.", { Type = "warning" })
+				end
+				config.Set("hive_combos", false)
+				return true
+			end
+
+			if not ensureNearHive() then
+				return false
+			end
+
+			local eventsMod = getEventsModule()
+			local statCache = getClientStatCache()
+			if not eventsMod then
+				return false
+			end
+
+			local console = sessionState.Console
+			local options = getOptions()
+			local unlockedThisRun = 0
+			local originalRolled = {} -- [cellKey] = { Col, Row, Bee }
+
+			while not isAborted() do
+				local eval = solver.EvaluateAnchor(anchorCol, anchorRow, options)
+				if not eval or #eval.Plans == 0 then
+					break
+				end
+
+				-- Pick the first affordable plan
+				local chosenPlan
+				for _, plan in ipairs(eval.Plans) do
+					if plan.SwappersNeeded > eval.OwnedSwappers then
+						continue
+					end
+					if #plan.Rolls > 0 and eval.OwnedRJ <= 0 and not configState.hive_combos_buy_rj then
+						continue
+					end
+					chosenPlan = plan
+					break
+				end
+
+				if not chosenPlan then
+					if sessionState.Notify then
+						sessionState.Notify(
+							"Hive Combos",
+							`Stopped: need more Royal Jelly or Slot-Swappers (unlocked {unlockedThisRun} combos).`,
+							{ Type = "warning" }
+						)
+					end
+					break
+				end
+
+				local combo = chosenPlan.Combo
+				if console then
+					console.Log(`Hive Combos: Working on "{combo.Name}" ({#chosenPlan.Swaps} swaps, {#chosenPlan.Rolls} rolls)`)
+					console.Status(true, `Hive Combos: {combo.Name}`)
+				end
+
+				-- Step 1: Execute Slot-Swappers (borrowing bees into target slots)
+				local appliedSwaps = {}
+				local swapFailed = false
+				for _, s in ipairs(chosenPlan.Swaps) do
+					if isAborted() then
+						swapFailed = true
+						break
+					end
+					local okSwap, reason = swapSlots(eventsMod, statCache, s.FromCol, s.FromRow, s.ToCol, s.ToRow)
+					if okSwap then
+						table.insert(appliedSwaps, s)
+					else
+						if console then
+							console.Warn(`Hive Combos: Swap failed ({reason}), restoring swaps`)
+						end
+						swapFailed = true
+						break
+					end
+				end
+
+				if swapFailed then
+					restoreSwaps(eventsMod, statCache, appliedSwaps)
+					break
+				end
+
+				-- Step 2: Execute Royal Jelly rolls on safe working slots
+				local rollFailed = false
+				local failReason
+				for _, r in ipairs(chosenPlan.Rolls) do
+					local k = solver.CellKey(r.Col, r.Row)
+					if not originalRolled[k] and not r.OriginalGifted then
+						local rarity = comboData.BeeRarity[r.OriginalBee]
+						if rarity == "Rare" or rarity == "Epic" or (rarity == "Legendary" and options.AllowLegendaryRJ) then
+							originalRolled[k] = { Col = r.Col, Row = r.Row, Bee = r.OriginalBee }
+						end
+					end
+
+					local maxCap = if comboData.BeeRarity[r.TargetBee] == "Legendary" then 1500 else 400
+					local okRoll, why = rollCellToBee(eventsMod, statCache, r.Col, r.Row, r.TargetBee, maxCap)
+					if not okRoll then
+						rollFailed = true
+						failReason = why
+						break
+					end
+				end
+
+				-- Step 3: Wait briefly for server to register discovery
+				if not rollFailed then
+					local deadline = os.clock() + 2.0
+					while os.clock() < deadline and not isAborted() do
+						if solver.IsComboDiscovered(gameBridge.Cache(), combo) then
+							break
+						end
+						task.wait(0.2)
+					end
+					unlockedThisRun += 1
+					if console then
+						console.Log(`Hive Combos: Unlocked "{combo.Name}" ({combo.Reward})`)
+					end
+				end
+
+				-- Step 4: Always restore swapped bees back to original slots
+				if #appliedSwaps > 0 then
+					restoreSwaps(eventsMod, statCache, appliedSwaps)
+				end
+
+				if rollFailed then
+					if failReason == "no_rj" and sessionState.Notify then
+						sessionState.Notify("Hive Combos", `Out of Royal Jelly after unlocking {unlockedThisRun} combos.`, { Type = "warning" })
+					end
+					break
+				end
+
+				task.wait(0.25)
+			end
+
+			-- Optional: Restore rolled working cells back to their original bees
+			if configState.hive_combos_restore and next(originalRolled) ~= nil and not isAborted() then
+				if console then
+					console.Log("Hive Combos: Restoring rolled bees...")
+				end
+				for _, orig in pairs(originalRolled) do
+					if isAborted() then
+						break
+					end
+					rollCellToBee(eventsMod, statCache, orig.Col, orig.Row, orig.Bee, 1500)
+				end
+			end
+
+			if sessionState.Notify then
+				sessionState.Notify("Hive Combos", `Finished! Unlocked {unlockedThisRun} Hive Combo(s).`, { Type = "success" })
+			end
+			config.Set("hive_combos", false)
+			return true
+		end)
+
+		local function syncHiveCombos(enabled)
+			tasks.Cancel("hive_combos", enabled == true, sessionState.Task1, "Cancelled", true)
+		end
+
+		syncHiveCombos(configState.hive_combos)
+		config.OnChange("hive_combos", syncHiveCombos)
+
+		return nil
+	end
+	Modules.HiveComboTask = function()
+		local cached = Modules.cache.HiveComboTask
+		if not cached then
+			cached = { value = __mod() }
+			Modules.cache.HiveComboTask = cached
+		end
+		return cached.value
+	end
+end
+
 -- [ModuleBootstrap] src/misc/ModuleBootstrap.luau
 do
 	local function __mod()
@@ -65198,6 +66645,7 @@ do
 		Modules.AvoidMobsTask()
 		Modules.MobsTask()
 		Modules.RbcTask()
+		Modules.HiveComboTask()
 		Modules.RemainingTasks()
 
 		return nil

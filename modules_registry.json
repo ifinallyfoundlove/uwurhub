@@ -2080,6 +2080,38 @@
     "summary": "Hunts selected Combat-tab and quest mobs by field with smart avoidance and drop looting."
   },
   {
+    "id": "hiveComboData",
+    "name": "HiveComboData",
+    "path": "src/data/HiveComboData.luau",
+    "category": "data",
+    "lines": 225,
+    "summary": "Complete BSS Hive Combo definitions (204 combos) and bee rarity/Royal Jelly metadata."
+  },
+  {
+    "id": "hiveComboSolver",
+    "name": "HiveComboSolver",
+    "path": "src/game/HiveComboSolver.luau",
+    "category": "game",
+    "lines": 370,
+    "summary": "Exact hex-grid placement, cost estimation, and swap/roll planning for BSS Hive Combos."
+  },
+  {
+    "id": "hiveComboModal",
+    "name": "HiveComboModal",
+    "path": "src/ui/HiveComboModal.luau",
+    "category": "ui",
+    "lines": 280,
+    "summary": "Interactive 5x10 staggered hex-grid modal for choosing a Hive Combo anchor and previewing costs."
+  },
+  {
+    "id": "hiveComboTask",
+    "name": "HiveComboTask",
+    "path": "src/game/HiveComboTask.luau",
+    "category": "game",
+    "lines": 340,
+    "summary": "Automatically discovers Hive Combos using Royal Jelly and/or Slot-Swappers with safe swap-back and restore."
+  },
+  {
     "id": "dJ",
     "name": "ModuleBootstrap",
     "path": "src/misc/ModuleBootstrap.luau",

@@ -5,6 +5,7 @@ return {
 		"menus",
 		"rbc",
 		"hive",
+		"hive_combos",
 		"amulet",
 		"crab",
 		"tunnel_bear",

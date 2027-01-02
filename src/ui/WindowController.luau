@@ -137,4 +137,8 @@ return function(window)
 	onChange("amulet_cog_open", function()
 		popupModals.CogAmulet(window)
 	end)
+
+	onChange("hive_combos_grid_open", function()
+		popupModals.HiveCombos(window)
+	end)
 end

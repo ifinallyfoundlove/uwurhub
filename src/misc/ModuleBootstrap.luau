@@ -59,6 +59,7 @@ Modules.CombatTasks()
 Modules.AvoidMobsTask()
 Modules.MobsTask()
 Modules.RbcTask()
+Modules.HiveComboTask()
 Modules.RemainingTasks()
 
 return nil

@@ -157,4 +157,42 @@ return ui.Tab("Toys", "rbxassetid://10747361919", {
 			ui.Dropdown("Nectars", "condenser_nectars", nectarTypes, nil, { Multiple = true }),
 		}, { Right = true, Enabled_D = true }),
 	}),
+
+	ui.NavBar("Hive", {
+		ui.Folder("Hive Combos", {
+			ui.Switch("Auto Unlock Hive Combos", "hive_combos", false, {
+				Tooltip = "Walks to your hive and unlocks undiscovered Hive Combos around the chosen anchor cell",
+			}),
+			ui.Button("Choose Place (5x10 Hive Grid)", "hive_combos_grid_open"),
+			ui.Slider("Anchor Column (X)", "hive_combos_col", 1, 5, 1),
+			ui.Slider("Anchor Row (Y)", "hive_combos_row", 1, 10, 1),
+		}, { Enabled = true }),
+
+		ui.Folder("Hive Combo Methods", {
+			ui.Switch("Use Slot-Swappers (Borrow & Return)", "hive_combos_swapper", true, {
+				Tooltip = "Temporarily swaps existing bees into place with Slot-Swappers and swaps them right back",
+			}),
+			ui.Switch("Use Royal Jelly", "hive_combos_rj", true, {
+				Tooltip = "Rolls safe working cells with Royal Jelly to discover combos (turn off for Slot-Swapper only mode)",
+			}),
+			ui.Switch("Allow Legendary Rolls (High RJ)", "hive_combos_legendary", false, {
+				Indent = true,
+				ShowIf = { Id = "hive_combos_rj" },
+			}),
+			ui.Switch("Buy Royal Jelly When Out", "hive_combos_buy_rj", false, {
+				Indent = true,
+				ShowIf = { Id = "hive_combos_rj" },
+			}),
+			ui.Switch("Restore Rolled Bees After", "hive_combos_restore", true, {
+				Indent = true,
+				ShowIf = { Id = "hive_combos_rj" },
+			}),
+			ui.Switch("Allow Rolling Gifted Bees", "hive_combos_roll_gifted", false, {
+				Indent = true,
+				ShowIf = { Id = "hive_combos_rj" },
+				Confirm = "Allow rolling over Gifted bees in the working area? Press again within 4s to confirm.",
+				ConfirmOn = "Enable",
+			}),
+		}, { Right = true, Enabled_D = true }),
+	}),
 })
