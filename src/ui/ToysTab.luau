@@ -196,4 +196,51 @@ return ui.Tab("Toys", "rbxassetid://10747361919", {
 			}),
 		}, { Right = true, Enabled_D = true }),
 	}),
+
+	ui.NavBar("SSA", {
+		ui.Folder("Supreme Star Amulet", {
+			ui.Switch("Auto Roll SSA", "ssa_roll", false, {
+				Tooltip = "Rolls Supreme Star Amulets and stops with the offer popup open when your desired passives & stats match",
+			}),
+			ui.Label("SSA Status: Idle", "ssa_status"),
+			ui.Switch("Guarantee Double Passive (500B)", "ssa_double", false, {
+				Tooltip = "Spends 500B Honey per roll for guaranteed 2 passives (off = 10B single roll)",
+			}),
+			ui.Dropdown("Required Passive 1", "ssa_passive_1", {
+				"Any",
+				"Pop Star",
+				"Scorching Star",
+				"Gummy Star",
+				"Star Saw",
+				"Star Shower",
+				"Guiding Star",
+			}, "Any"),
+			ui.Dropdown("Required Passive 2", "ssa_passive_2", {
+				"None (Any)",
+				"Pop Star",
+				"Scorching Star",
+				"Gummy Star",
+				"Star Saw",
+				"Star Shower",
+				"Guiding Star",
+			}, "None (Any)"),
+		}, { Enabled = true }),
+
+		ui.Folder("SSA Stat Filter", {
+			ui.Dropdown("Desired Stats", "ssa_stats", {
+				"Blue Pollen",
+				"Red Pollen",
+				"White Pollen",
+				"Pollen",
+				"Convert Rate",
+				"Critical Chance",
+				"Bee Ability Rate",
+				"Instant Conversion",
+				"Bee Gather Pollen",
+			}, nil, { Multiple = true }),
+			ui.Slider("Min Matching Stats", "ssa_min_stats", 0, 5, 4, {
+				Tooltip = "Minimum number of your selected stats required to stop (e.g. 4 = 4/5, 5 = 5/5)",
+			}),
+		}, { Right = true, Enabled_D = true }),
+	}),
 })

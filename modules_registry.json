@@ -2152,6 +2152,14 @@
     "summary": "Automatically chases Fireflies at night in accessible fields and collects Moon Charms and sticker loot."
   },
   {
+    "id": "ssaRollerTask",
+    "name": "SsaRollerTask",
+    "path": "src/game/SsaRollerTask.luau",
+    "category": "game",
+    "lines": 370,
+    "summary": "Automates Supreme Star Amulet rolling (10B or 500B Double Passive), checks rolled passives and stats, and stops with the offer popup open on match."
+  },
+  {
     "id": "dJ",
     "name": "ModuleBootstrap",
     "path": "src/misc/ModuleBootstrap.luau",

@@ -65,6 +65,7 @@ Modules.SunflowerAnomalyTask()
 Modules.RoseBrambleTask()
 Modules.StickBugTask()
 Modules.FirefliesTask()
+Modules.SsaRollerTask()
 Modules.RemainingTasks()
 
 return nil

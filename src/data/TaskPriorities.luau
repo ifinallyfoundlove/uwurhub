@@ -6,6 +6,7 @@ return {
 		"rbc",
 		"hive",
 		"hive_combos",
+		"ssa_roll",
 		"amulet",
 		"crab",
 		"tunnel_bear",
