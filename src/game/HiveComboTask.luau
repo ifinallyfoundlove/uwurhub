@@ -139,27 +139,75 @@ local AUTO_JELLY_KEYS = {
 	"RollToMythic",
 	"RollToGifted",
 	"RollToMutation",
+	"RollToMutationType",
 	"RollToRarity",
 }
 
-local function setPlayerSetting(statCache, key, value)
-	local cache = gameBridge.Cache()
-	if type(cache) == "table" and type(cache.Settings) == "table" then
-		cache.Settings[key] = value
-	end
-	pcall(function()
-		gameBridge.Event.PlayerSettingsEvent(key, value)
+local function getAutoJellyModules()
+	local boxScript = replicatedStorage:FindFirstChild("Gui") and replicatedStorage.Gui:FindFirstChild("AutoJellySettingsBox")
+	local toolsScript = replicatedStorage:FindFirstChild("AutoJellyTools")
+	local statToolsScript = replicatedStorage:FindFirstChild("ClientStatTools")
+
+	local okBox, boxMod = pcall(function()
+		return if boxScript then require(boxScript) else nil
 	end)
-	if statCache then
-		pcall(function()
-			statCache:Set({ "Settings", key }, value)
+	local okTools, toolsMod = pcall(function()
+		return if toolsScript then require(toolsScript) else nil
+	end)
+	local okStatTools, statToolsMod = pcall(function()
+		return if statToolsScript then require(statToolsScript) else nil
+	end)
+
+	return if okBox then boxMod else nil,
+		boxScript,
+		if okTools then toolsMod else nil,
+		if okStatTools then statToolsMod else nil,
+		statToolsScript
+end
+
+local function ensureSettingsTable()
+	local cache = gameBridge.Cache()
+	if type(cache) == "table" and type(cache.Settings) ~= "table" then
+		cache.Settings = {}
+	end
+	return cache
+end
+
+local function setPlayerSetting(statCache, key, value)
+	local cache = ensureSettingsTable()
+	local settings = if type(cache) == "table" and type(cache.Settings) == "table" then cache.Settings else nil
+	local current = if settings then settings[key] else nil
+	if (current == value) or (current == nil and value == false) then
+		return false
+	end
+
+	local _, _, _, statToolsMod, statToolsScript = getAutoJellyModules()
+	local ok = false
+	if statToolsMod and statToolsScript and type(statToolsMod.SetSetting) == "function" then
+		ok = pcall(function()
+			gameBridge.SecureCall(statToolsMod.SetSetting, statToolsScript, key, value)
 		end)
 	end
+
+	if not ok then
+		if settings then
+			settings[key] = value
+		end
+		pcall(function()
+			gameBridge.Event.PlayerSettingsEvent(key, value)
+		end)
+		if statCache then
+			pcall(function()
+				statCache:Set({ "Settings", key }, value)
+			end)
+		end
+	end
+	return true
 end
 
 local function snapshotAutoJellySettings()
 	local saved = {}
-	local cache = gameBridge.Cache()
+	local cache = ensureSettingsTable()
 	local settings = if type(cache) == "table" and type(cache.Settings) == "table" then cache.Settings else {}
 	for _, key in ipairs(AUTO_JELLY_KEYS) do
 		local v = settings[key]
@@ -172,21 +220,78 @@ local function restoreAutoJellySettings(statCache, saved)
 	if type(saved) ~= "table" then
 		return
 	end
+	local boxMod, boxScript = getAutoJellyModules()
+	if boxMod and boxScript and type(boxMod.TurnOff) == "function" then
+		pcall(function()
+			gameBridge.SecureCall(boxMod.TurnOff, boxScript)
+		end)
+		task.wait(0.08)
+	end
+
 	for _, key in ipairs(AUTO_JELLY_KEYS) do
-		setPlayerSetting(statCache, key, saved[key])
+		if setPlayerSetting(statCache, key, saved[key]) then
+			task.wait(0.05)
+		end
 	end
 end
 
 local function configureAutoJellyForBee(statCache, targetBee)
-	setPlayerSetting(statCache, "RollToLegendary", false)
-	setPlayerSetting(statCache, "RollToMythic", false)
-	setPlayerSetting(statCache, "RollToGifted", false)
-	setPlayerSetting(statCache, "RollToMutation", false)
-	setPlayerSetting(statCache, "RollToRarity", false)
-	setPlayerSetting(statCache, "RollToBeeType", targetBee)
-	setPlayerSetting(statCache, "RollToBeeTypeIgnoreHigher", true)
-	setPlayerSetting(statCache, "RollToBeeTypeStopRarity", false)
-	task.wait(0.15)
+	local cache = ensureSettingsTable()
+	local boxMod, boxScript, toolsMod = getAutoJellyModules()
+
+	if toolsMod and type(toolsMod.GetSettings) == "function" then
+		local okCur, cur = pcall(toolsMod.GetSettings, cache)
+		if okCur and type(cur) == "table" then
+			if cur.BeeType == targetBee
+				and #cur.BeeTypes == 1
+				and #cur.Rarities == 0
+				and not cur.Gifted
+				and not cur.Mutation
+				and not cur.StopForHigher
+			then
+				return true
+			end
+		end
+	end
+
+	-- Use the game's own AutoJellySettingsBox API so both server state AND in-game UI (Auto-Jelly panel + ON/OFF button) update cleanly
+	if boxMod and boxScript then
+		if type(boxMod.TurnOff) == "function" then
+			pcall(function()
+				gameBridge.SecureCall(boxMod.TurnOff, boxScript)
+			end)
+			task.wait(0.1)
+		end
+		if type(boxMod.ToggleBeeType) == "function" then
+			pcall(function()
+				gameBridge.SecureCall(boxMod.ToggleBeeType, boxScript, targetBee)
+			end)
+			task.wait(0.1)
+		end
+		if type(boxMod.SetStopForHigher) == "function" then
+			pcall(function()
+				gameBridge.SecureCall(boxMod.SetStopForHigher, boxScript, false)
+			end)
+			task.wait(0.1)
+		end
+	end
+
+	-- Fallback/verification: ensure RollToBeeType and companion flags are definitely set
+	cache = ensureSettingsTable()
+	local settings = if type(cache) == "table" and type(cache.Settings) == "table" then cache.Settings else {}
+	if settings.RollToBeeType ~= targetBee then
+		for _, key in ipairs({ "RollToLegendary", "RollToMythic", "RollToGifted", "RollToMutation", "RollToMutationType", "RollToRarity", "RollToBeeTypeStopRarity" }) do
+			if setPlayerSetting(statCache, key, false) then
+				task.wait(0.05)
+			end
+		end
+		setPlayerSetting(statCache, "RollToBeeType", targetBee)
+		task.wait(0.08)
+		setPlayerSetting(statCache, "RollToBeeTypeIgnoreHigher", true)
+		task.wait(0.08)
+	end
+
+	return true
 end
 
 local function rollCellToBee(statCache, col, row, targetBee, maxAttempts, requireAutofarm)
