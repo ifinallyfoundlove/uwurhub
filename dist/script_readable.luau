@@ -68951,6 +68951,9 @@ do
 					return false
 				end
 
+				-- Aim for the center of the giant mushroom cap (slightly past the front-edge Platform)
+				-- and use a generous steer duration (moveTowardFor exits early once within 4 studs)
+				local landingTarget = targetPos + Vector3.new(-4, 0, -10)
 				for attempt = 1, 2 do
 					if isAborted() then
 						return false
@@ -68961,7 +68964,7 @@ do
 					if isAborted() then
 						return false
 					end
-					if redCannonTravel(targetPos, 0.55, 4.0) and isOnMushroom() then
+					if redCannonTravel(landingTarget, 0.65, 6.0) and isOnMushroom() then
 						break
 					end
 					task.wait(0.3)
@@ -69056,22 +69059,22 @@ do
 					end
 					local picked = nil
 					local matchPaid = false
-					-- Always prefer free entry if visible and enabled
+					-- Always prefer free entry if visible, enabled, and not showing a cooldown timer "(HH:MM:SS)"
 					for _, child in ipairs(optionFrame:GetChildren()) do
 						if child:IsA("TextButton") and child.Visible then
 							local lower = string.lower(child.Text)
-							if configState.stick_bug_spawn and string.find(lower, "free entry", 1, true) and not string.find(lower, "(", 1, true) then
+							if configState.stick_bug_spawn and string.find(lower, "free", 1, true) and not string.find(lower, "(", 1, true) then
 								picked = child
 								break
 							end
 						end
 					end
-					-- Fallback to 50 Tickets if ticket start is enabled
-					if not picked and mode == "tickets" and configState.stick_bug_tickets then
+					-- Fallback to 50 Tickets whenever ticket start is enabled (even if free check thought free was ready)
+					if not picked and configState.stick_bug_tickets then
 						for _, child in ipairs(optionFrame:GetChildren()) do
 							if child:IsA("TextButton") and child.Visible then
 								local lower = string.lower(child.Text)
-								if string.find(lower, "tickets", 1, true) and string.find(lower, "pay", 1, true) then
+								if string.find(lower, "ticket", 1, true) then
 									picked = child
 									matchPaid = true
 									break
