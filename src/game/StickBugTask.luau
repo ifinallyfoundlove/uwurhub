@@ -749,6 +749,8 @@ tasks.Add("stick_bug", function()
 	local prevFieldName = sessionState.FarmingFieldName or sessionState.FieldName
 	local currentField = nil
 	local lastField = nil
+	local lastStickBugPos = nil
+	local lastStickBugField = nil
 
 	while not isAborted() do
 		local stillActive, targetField = getActiveTargetField()
@@ -816,10 +818,32 @@ tasks.Add("stick_bug", function()
 		local fieldPos = sessionState.FieldPosition
 		local fieldSize = sessionState.FieldSize
 
-		-- Build ground-projected avoid zones (Stick Bug + Stick/Festive Nymphs + red AoE warning rings)
+		if stickBugRoot and stickBugRoot.Parent then
+			lastStickBugPos = stickBugRoot.Position
+			lastStickBugField = fields.Find(stickBugRoot.Position) or targetField
+		end
+
+		-- Detect when Stick Bug is burrowed underground so we farm right over its spot instead of avoiding it
+		local groundY = if fieldPos then fieldPos.Y else (rootPos.Y - 3)
+		local isFocusingTotem = modeLabel == "Stick Bug: Destroying Defense Totem"
+		local isBurrowed = false
+		local burrowPos = nil
+		if not isFocusingTotem then
+			if stickBugRoot and stickBugRoot.Parent then
+				if stickBugRoot.Position.Y < groundY + 1.0 or stickBugRoot.Position.Y < rootPos.Y - 3.0 then
+					isBurrowed = true
+					burrowPos = stickBugRoot.Position
+				end
+			elseif lastStickBugPos and lastStickBugField == focusField then
+				isBurrowed = true
+				burrowPos = lastStickBugPos
+			end
+		end
+
+		-- Build ground-projected avoid zones (Stick Bug when above ground + Totems + Nymphs + red AoE warning rings)
 		local avoidZones = {}
 		local avoidMap = {}
-		if stickBugRoot and stickBugRoot.Parent then
+		if stickBugRoot and stickBugRoot.Parent and not isBurrowed then
 			local flatSB = Vector3.new(stickBugRoot.Position.X, rootPos.Y, stickBugRoot.Position.Z)
 			table.insert(avoidZones, { Pos = flatSB, Radius = STICK_BUG_AVOID_RADIUS })
 			avoidMap[flatSB] = STICK_BUG_AVOID_RADIUS
@@ -871,17 +895,28 @@ tasks.Add("stick_bug", function()
 			continue
 		end
 
+		if isBurrowed and burrowPos then
+			modeLabel = `Stick Bug (Burrowed)`
+		end
+
 		if console then
 			console.Status(true, `{modeLabel} at {focusField}`)
 		end
 
-		local farmOrigin = if focusPos
-			then pickSafePoint(focusPos, avoidZones, rootPos, fieldPos, fieldSize)
-			else fieldPos
+		local farmOrigin
+		local farmRange = 22
+		if isBurrowed and burrowPos then
+			farmOrigin = clampToField(Vector3.new(burrowPos.X, rootPos.Y, burrowPos.Z), fieldPos, fieldSize, 2)
+			farmRange = 14
+		elseif focusPos then
+			farmOrigin = pickSafePoint(focusPos, avoidZones, rootPos, fieldPos, fieldSize)
+		else
+			farmOrigin = fieldPos
+		end
 		local startFrame = sessionState.Frame
 		farm({
 			Origin = farmOrigin,
-			Range = 22,
+			Range = farmRange,
 			Avoid = if next(avoidMap) ~= nil then avoidMap else nil,
 			AvoidMobs = true,
 		})
